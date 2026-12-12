@@ -4,8 +4,8 @@ import {
   loadScanSettings,
   SCAN_SETTINGS_STORAGE_KEY,
   saveScanSettings,
-  type SettingsStorage,
 } from './scanSettings';
+import type { SettingsStorage } from './browserStorage';
 
 function memoryStorage(initial: Record<string, string> = {}): SettingsStorage & { saved: Record<string, string> } {
   const saved = { ...initial };

@@ -1,3 +1,5 @@
+import type { SettingsStorage } from './browserStorage';
+
 export interface ScanSettings {
   /** Folder paths to skip, matched at any depth. `logseq/bak` matches a two-folder sequence. */
   ignoredFolders: string[];
@@ -16,8 +18,6 @@ export const DEFAULT_SCAN_SETTINGS: ScanSettings = {
 };
 
 export const SCAN_SETTINGS_STORAGE_KEY = 'markanda.scanSettings';
-
-export type SettingsStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
 /**
  * Reads the saved settings. Any missing, malformed or wrongly typed field falls
@@ -46,15 +46,6 @@ export function saveScanSettings(storage: SettingsStorage | undefined, settings:
     storage?.setItem(SCAN_SETTINGS_STORAGE_KEY, JSON.stringify(settings));
   } catch {
     // Not saving is harmless: the in-memory settings still apply.
-  }
-}
-
-/** Returns undefined where reading `localStorage` throws, as it does when cookies are blocked. */
-export function browserLocalStorage(): SettingsStorage | undefined {
-  try {
-    return globalThis.localStorage;
-  } catch {
-    return undefined;
   }
 }
 

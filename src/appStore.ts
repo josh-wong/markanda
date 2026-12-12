@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 import type { FileSource, SourceFile } from './ingestion/fileSource';
 import { listUnignoredFiles } from './ingestion/ignoreRules';
+import { browserLocalStorage } from './ingestion/browserStorage';
 import {
-  browserLocalStorage,
   loadScanSettings,
   saveScanSettings,
   type ScanSettings,

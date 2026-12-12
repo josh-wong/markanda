@@ -1,4 +1,4 @@
-import { browserLocalStorage } from './scanSettings';
+import { browserLocalStorage } from './browserStorage';
 
 const HINT_DISMISSED_KEY = 'markanda.braveHintDismissed';
 
