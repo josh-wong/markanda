@@ -1,7 +1,6 @@
 # lint.yaml
 #
-# Runs ESLint through the `lint` script. The project has no package.json yet,
-# so this fails until the app is scaffolded with a `lint` script.
+# Runs ESLint through the `lint` script.
 name: Lint
 
 on:

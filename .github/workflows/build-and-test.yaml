@@ -1,8 +1,7 @@
 # build-and-test.yaml
 #
-# Builds the Vite app and runs the Vitest suite. The project has no
-# package.json yet, so this fails until the app is scaffolded with `build`
-# and `test` scripts.
+# Builds the Vite app and runs the Vitest suite through the `build` and
+# `test` scripts.
 name: Build and test
 
 on:
