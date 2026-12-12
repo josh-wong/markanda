@@ -21,8 +21,8 @@ temp/
 
 # Node and build output
 node_modules/
-dist/
-coverage/
-playwright-report/
-test-results/
+/dist/
+/coverage/
+/playwright-report/
+/test-results/
 *.tsbuildinfo
