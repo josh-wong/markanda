@@ -7,6 +7,7 @@ export function App() {
   const activeTab = useAppStore((state) => state.activeTab);
   const selectTab = useAppStore((state) => state.selectTab);
   const openedFolder = useAppStore((state) => state.openedFolder);
+  const openFolderError = useAppStore((state) => state.openFolderError);
 
   return (
     <>
@@ -14,6 +15,7 @@ export function App() {
         <span className="app-title">Markanda</span>
         <ScanSettingsDialog />
       </header>
+      {openFolderError && <p role="alert">{openFolderError}</p>}
       {openedFolder ? (
         <>
           <nav aria-label="Views">

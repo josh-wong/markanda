@@ -17,7 +17,6 @@ interface FirstRunScreenProps {
 
 export function FirstRunScreen({ consentPanel }: FirstRunScreenProps) {
   const openSource = useAppStore((state) => state.openSource);
-  const openFolderError = useAppStore((state) => state.openFolderError);
   const reportOpenFolderError = useAppStore((state) => state.reportOpenFolderError);
   const folderInputRef = useRef<HTMLInputElement>(null);
   const [isDragOver, setIsDragOver] = useState(false);
@@ -101,8 +100,6 @@ export function FirstRunScreen({ consentPanel }: FirstRunScreenProps) {
           onChange={(event) => void openFromFolderInput(event.currentTarget)}
         />
       </section>
-
-      {openFolderError && <p role="alert">{openFolderError}</p>}
 
       <BraveHint />
 

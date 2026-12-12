@@ -53,3 +53,31 @@ test('cancelling the settings dialog discards the edits', async ({ page }) => {
 
   await expect(page.getByLabel('Frontmatter key for the modified date')).toHaveValue('');
 });
+
+test('a failed re-list after saving settings shows its error beside the open folder', async ({ page }) => {
+  await page.addInitScript(() => {
+    let listingCount = 0;
+    const welcomeFile = new File(['# Welcome'], 'Welcome.md');
+    const vaultHandle = {
+      kind: 'directory',
+      name: 'Vault',
+      async *entries() {
+        listingCount += 1;
+        if (listingCount > 1) {
+          throw new Error('permission revoked');
+        }
+        yield ['Welcome.md', { kind: 'file', getFile: () => Promise.resolve(welcomeFile) }];
+      },
+    };
+    window.showDirectoryPicker = () => Promise.resolve(vaultHandle as unknown as FileSystemDirectoryHandle);
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Choose folder' }).click();
+  await expect(page.getByText('Opened Vault: 1 files to scan.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByLabel('Folders to ignore').fill('Daily');
+  await page.getByRole('button', { name: 'Save' }).click();
+
+  await expect(page.getByRole('alert')).toHaveText('Could not read that folder: permission revoked');
+});
