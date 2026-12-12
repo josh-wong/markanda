@@ -54,6 +54,12 @@ describe('isIgnoredPath with edited settings', () => {
     expect(isIgnoredPath('drafts/idea.md', settings)).toBe(true);
   });
 
+  test.each(['./drafts', 'drafts\\', '.\\drafts/'])('reads %j as the drafts folder', (entry) => {
+    const settings = { ignoredFolders: [entry], ignoreDotFolders: false };
+
+    expect(isIgnoredPath('drafts/idea.md', settings)).toBe(true);
+  });
+
   test('ignores nothing for a blank entry', () => {
     const settings = { ignoredFolders: ['', '/'], ignoreDotFolders: false };
 
