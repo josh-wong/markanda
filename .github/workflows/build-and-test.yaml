@@ -1,8 +1,7 @@
 # build-and-test.yaml
 #
-# Builds the Vite app and runs the Vitest suite. The project has no
-# package.json yet, so this fails until the app is scaffolded with `build`
-# and `test` scripts.
+# Builds the Vite app and runs the Vitest suite through the `build` and
+# `test` scripts, then runs the Playwright suite through `test:e2e`.
 name: Build and test
 
 on:
@@ -48,3 +47,26 @@ jobs:
 
       - name: Test
         run: npm test
+
+  e2e:
+    # A separate job keeps the slow browser install from delaying the unit-test job.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run end-to-end tests
+        run: npm run test:e2e

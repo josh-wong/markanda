@@ -26,3 +26,7 @@ node_modules/
 /playwright-report/
 /test-results/
 *.tsbuildinfo
+
+# Generated test data
+/bench-output/
+/fixtures/edge-cases/oversized.md

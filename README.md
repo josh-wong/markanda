@@ -18,6 +18,18 @@ The planning documents describe what Markanda will do and how it will be built.
 - [Design](docs/_planning/v1.0-design-doc.md) covers the architecture, data model, performance budget and tech stack.
 - [GUI mockup](docs/_planning/v1.0-mockup/README.md) shows the first-run, Overview and Frontmatter screens.
 
+## Development
+
+Install dependencies with `npm ci`, then use these scripts.
+
+- `npm run dev` starts the Vite dev server.
+- `npm run lint`, `npm run build` and `npm test` are the checks that CI runs.
+- `npm run test:e2e` runs the Playwright tests in Chromium. Run `npx playwright install chromium` once first.
+- `npm run bench:generate` writes synthetic folders of 1,000, 5,000 and 20,000 notes to `bench-output/`, which git ignores.
+- `npm run fixtures:generate-oversized` writes the over-2 MB fixture to `fixtures/edge-cases/`, which git also ignores.
+
+Sample folders for each note dialect and for parser edge cases live in `fixtures/`.
+
 ## Contributing
 
 Contributors and AI assistants follow [`AGENTS.md`](AGENTS.md) for commit, branch and pull request conventions. Open issues and pull requests with the templates in `.github`.
