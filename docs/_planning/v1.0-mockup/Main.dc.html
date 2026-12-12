@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Open a folder</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#2457D6}a:hover{color:#1B3FA0}
+</style>
+</helmet>
+<div style="min-height: 100%; background: #F4F5F7; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; color: #1D1F23; font-size: 15px; line-height: 1.5">
+  <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding: 14px 32px; background: #FFFFFF; border-bottom: 1px solid #DDE0E6">
+    <div style="display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px"><span style="font-weight: 700; font-size: 18px">Markanda</span><span style="color: #5B6068; font-size: 13px">Markdown Analytics Dashboard</span></div>
+    <div style="flex: 1"></div>
+    <button type="button" style="min-height: 40px; padding: 0 16px; background: #FFFFFF; border: 1px solid #C3C8D2; border-radius: 8px; font: inherit; color: #1D1F23">Settings</button>
+  </header>
+  <main style="max-width: 760px; margin: 0 auto; padding: 48px 32px; display: flex; flex-direction: column; gap: 24px">
+    <div>
+      <h1 style="margin: 0 0 8px; font-size: 32px; line-height: 1.2">Open a folder of Markdown notes</h1>
+      <p style="margin: 0; color: #4A4F57; font-size: 16px">See counts, frontmatter, tags and common words for any folder of Markdown files. Nothing is uploaded, and your notes are never changed.</p>
+    </div>
+    <div style="border: 2px dashed #8A93A6; border-radius: 12px; background: #FFFFFF; padding: 40px 24px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center">
+      <div style="font-size: 18px; font-weight: 600">Drop a folder here</div>
+      <div style="color: #5B6068">or</div>
+      <a href="Overview.dc.html" style="display: inline-block; padding: 12px 28px; background: #2457D6; color: #FFFFFF; border-radius: 8px; font-weight: 600; text-decoration: none">Choose folder</a>
+      <div style="color: #5B6068; font-size: 13px">Works with Obsidian, VS Code, Logseq, Typora, Hugo and any folder of .md files</div>
+    </div>
+    <section style="background: #EAF0FF; border: 1px solid #C5D3F5; border-radius: 12px; padding: 16px 20px">
+      <h2 style="margin: 0 0 4px; font-size: 15px">Using Brave?</h2>
+      <p style="margin: 0; color: #2E3447; font-size: 14px">Brave turns off direct folder access, so the app reads your folder through the browser's folder picker instead. Everything works, but you pick the folder again on each visit. To keep the folder between visits, turn on the File System Access setting in brave://flags.</p>
+    </section>
+    <section style="background: #FFFFFF; border: 1px solid #DDE0E6; border-radius: 12px; padding: 16px 20px">
+      <h2 style="margin: 0; font-size: 15px">What stays on your device</h2>
+      <ul style="margin: 8px 0 0; padding-left: 20px; color: #2E3447; font-size: 14px; display: flex; flex-direction: column; gap: 4px">
+        <li>Files are read in your browser and never leave it. They are never collected or saved anywhere.</li>
+        <li>Your notes, titles, tags and search words are never sent anywhere. Only if you allow it, this site counts anonymous usage, such as which tabs and filters get used.</li>
+        <li>Saved summaries hold counts and metadata, not note text. Clear them any time in Settings.</li>
+        <li>The source is public on GitHub, and every release is also available as a zip that runs offline. <a href="#">View source</a></li>
+      </ul>
+    </section>
+    <section aria-labelledby="analytics-title" style="background: #FFFFFF; border: 1px solid #DDE0E6; border-radius: 12px; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px">
+      <h2 id="analytics-title" style="margin: 0; font-size: 15px">Help improve Markanda?</h2>
+      <p style="margin: 0; color: #2E3447; font-size: 14px">Allow Google Analytics to count anonymous usage: visits, which tabs you open and which kinds of filter you use. It never sees your notes, file names, tags or the words you search for. Nothing from Google loads unless you choose Allow. You can change this any time from Analytics settings at the bottom of the page.</p>
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+        <button type="button" style="min-height: 40px; padding: 0 20px; background: #FFFFFF; border: 1px solid #2457D6; border-radius: 8px; font: inherit; font-weight: 600; color: #2457D6">Allow analytics</button>
+        <button type="button" style="min-height: 40px; padding: 0 20px; background: #FFFFFF; border: 1px solid #2457D6; border-radius: 8px; font: inherit; font-weight: 600; color: #2457D6">Decline</button>
+        <a href="#" style="font-size: 14px">Privacy notice</a>
+      </div>
+      <p style="margin: 0; color: #5B6068; font-size: 13px">A Global Privacy Control or Do Not Track signal from your browser counts as Decline.</p>
+    </section>
+  </main>
+  <footer style="max-width: 760px; margin: 0 auto; padding: 0 32px 32px; display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 13px; color: #5B6068">
+    <a href="#">Privacy notice</a>
+    <a href="#">Analytics settings</a>
+    <a href="#">Source on GitHub</a>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":860}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

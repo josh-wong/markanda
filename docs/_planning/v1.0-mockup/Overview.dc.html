@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Overview</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#2457D6}a:hover{color:#1B3FA0}
+.l0{background:#E8ECF4}.l1{background:#B9CBF2}.l2{background:#7FA1E8}.l3{background:#4A78DC}.l4{background:#2457D6}
+</style>
+</helmet>
+<div style="min-height: 100%; background: #F4F5F7; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; color: #1D1F23; font-size: 14px; line-height: 1.45">
+  <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding: 12px 32px; background: #FFFFFF; border-bottom: 1px solid #DDE0E6">
+    <div style="display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px"><span style="font-weight: 700; font-size: 18px">Markanda</span><span style="color: #5B6068; font-size: 13px">Markdown Analytics Dashboard</span></div>
+    <div style="display: flex; align-items: center; gap: 10px; padding: 6px 12px; border: 1px solid #DDE0E6; border-radius: 8px; background: #F4F5F7">
+      <span style="font-weight: 600">my-vault</span>
+      <span style="color: #5B6068">4,812 notes, scanned in 8.4 s</span>
+    </div>
+    <div style="flex: 1"></div>
+    <span style="padding: 4px 10px; border-radius: 999px; background: #FFF1D6; color: #6B4300; font-size: 12px; font-weight: 600">Sample data</span>
+    <button type="button" style="min-height: 40px; padding: 0 16px; background: #FFFFFF; border: 1px solid #C3C8D2; border-radius: 8px; font: inherit; color: #1D1F23">Rescan</button>
+    <button type="button" style="min-height: 40px; padding: 0 16px; background: #FFFFFF; border: 1px solid #C3C8D2; border-radius: 8px; font: inherit; color: #1D1F23">Settings</button>
+  </header>
+  <section aria-label="Filters" style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 32px; background: #FFFFFF; border-bottom: 1px solid #DDE0E6">
+    <span style="font-weight: 600; color: #4A4F57">Filters</span>
+    <span style="display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 4px 0 14px; border-radius: 999px; background: #E7EEFF; color: #1B3FA0; font-weight: 500">Created 2025 to 2026<button type="button" aria-label="Remove filter: Created 2025 to 2026" style="width: 28px; height: 28px; border: 0; border-radius: 50%; background: transparent; color: #1B3FA0; font-size: 18px; line-height: 1">×</button></span>
+    <span style="display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 4px 0 14px; border-radius: 999px; background: #E7EEFF; color: #1B3FA0; font-weight: 500">200 words or more<button type="button" aria-label="Remove filter: 200 words or more" style="width: 28px; height: 28px; border: 0; border-radius: 50%; background: transparent; color: #1B3FA0; font-size: 18px; line-height: 1">×</button></span>
+    <button type="button" style="min-height: 36px; padding: 0 14px; border: 1px dashed #8A93A6; border-radius: 999px; background: #FFFFFF; font: inherit; color: #2E3447">+ Add filter</button>
+    <input type="search" aria-label="Search words in notes" placeholder="Search words in notes" style="min-height: 36px; width: 240px; padding: 0 12px; border: 1px solid #C3C8D2; border-radius: 8px; font: inherit">
+    <div style="flex: 1"></div>
+    <span style="color: #4A4F57"><strong style="color: #1D1F23">1,240</strong> of 4,812 notes match</span>
+    <button type="button" style="min-height: 36px; padding: 0 12px; border: 0; background: transparent; font: inherit; color: #2457D6; font-weight: 600">Clear all</button>
+  </section>
+  <nav aria-label="Views" style="display: flex; gap: 4px; padding: 0 32px; background: #FFFFFF; border-bottom: 1px solid #DDE0E6; overflow-x: auto">
+    <a href="Overview.dc.html" aria-current="page" style="padding: 12px 14px 9px; border-bottom: 3px solid #2457D6; color: #2457D6; font-weight: 600; text-decoration: none">Overview</a>
+    <button type="button" style="padding: 12px 14px 9px; border: 0; border-bottom: 3px solid transparent; background: transparent; font: inherit; color: #4A4F57">Time</button>
+    <a href="Frontmatter.dc.html" style="padding: 12px 14px 9px; border-bottom: 3px solid transparent; color: #4A4F57; text-decoration: none">Frontmatter</a>
+    <button type="button" style="padding: 12px 14px 9px; border: 0; border-bottom: 3px solid transparent; background: transparent; font: inherit; color: #4A4F57">Tags</button>
+    <button type="button" style="padding: 12px 14px 9px; border: 0; border-bottom: 3px solid transparent; background: transparent; font: inherit; color: #4A4F57">Words</button>
+    <button type="button" style="padding: 12px 14px 9px; border: 0; border-bottom: 3px solid transparent; background: transparent; font: inherit; color: #4A4F57">Links</button>
+    <button type="button" style="padding: 12px 14px 9px; border: 0; border-bottom: 3px solid transparent; background: transparent; font: inherit; color: #4A4F57">Hygiene</button>
+    <button type="button" style="padding: 12px 14px 9px; border: 0; border-bottom: 3px solid transparent; background: transparent; font: inherit; color: #4A4F57">Notes</button>
+  </nav>
+  <main style="max-width: 1296px; margin: 0 auto; padding: 24px 32px 32px; display: flex; flex-direction: column; gap: 16px">
+    <section style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; background: #FFF6E0; border: 1px solid #F0D79A; border-radius: 12px; padding: 12px 20px; color: #4A3200">
+      <span style="flex: 1 1 420px"><strong>Many notes share one modified date.</strong> About 1,900 notes were modified on 3 Mar 2026, so they were probably copied or synced. Modified dates may not show when you wrote them.</span>
+      <button type="button" style="min-height: 36px; padding: 0 14px; border: 1px solid #C79A2E; border-radius: 8px; background: #FFFFFF; font: inherit; color: #4A3200">Dismiss</button>
+    </section>
+    <div style="display: flex; flex-wrap: wrap; gap: 16px">
+      <section style="flex: 1 1 200px; background: #FFFFFF; border: 1px solid #DDE0E6; border-radius: 12px; padding: 16px 20px">
+        <div style="color: #5B6068; font-size: 13px">Notes</div>
+        <div style="font-size: 30px; font-weight: 700; line-height: 1.2">1,240</div>
+        <div style="color: #5B6068; font-size: 13px">of 4,812 in the folder</div>
+      </section>
+      <section style="flex: 1 1 200px; background: #FFFFFF; border: 1px solid #DDE0E6; border-radius: 12px; padding: 16px 20px">
+        <div style="color: #5B6068; font-size: 13px">Words</div>
+        <div style="font-size: 30px; font-weight: 700; line-height: 1.2">611,400</div>
+        <div style="color: #5B6068; font-size: 13px">493 per note on average</div>
+      </section>
+      <section style="flex: 1 1 200px; background: #FFFFFF; border: 1px solid #DDE0E6; border-radius: 12px; padding: 16px 20px">
+        <div style="color: #5B6068; font-size: 13px">Median note</div>
+        <div style="font-size: 30px; font-weight: 700; line-height: 1.2">412 words</div>
+        <div style="color: #5B6068; font-size: 13px">about 2 minutes to read</div>
+      </section>
+      <section style="flex: 1 1 200px; background: #FFFFFF; border: 1px solid #DDE0E6; border-radius: 12px; padding: 16px 20px">
+        <div style="color: #5B6068; font-size: 13px">Size on disk</div>
+        <div style="font-size: 30px; font-weight: 700; line-height: 1.2">3.1 MB</div>
+        <div style="color: #5B6068; font-size: 13px">across 8 top-level folders</div>
+      </section>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 16px">
+      <section style="flex: 2 1 560px; min-width: 0; background: #FFFFFF; border: 1px solid #DDE0E6; border-radius: 12px; padding: 20px">
+        <div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 12px">
+          <h2 style="margin: 0; font-size: 15px">Notes created and modified per month</h2>
+          <span style="flex: 1"></span>
+          <span style="display: inline-flex; align-items: center; gap: 6px; color: #4A4F57; font-size: 13px"><span style="width: 10px; height: 10px; border-radius: 2px; background: #2457D6"></span>Created</span>
+          <span style="display: inline-flex; align-items: center; gap: 6px; color: #4A4F57; font-size: 13px"><span style="width: 10px; height: 10px; border-radius: 2px; background: #9CB4EC"></span>Modified</span>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: -4px 0 12px; color: #5B6068; font-size: 13px">
+          <span>Created uses reliable dates only: 831 of 1,240 notes. Modified uses file dates.</span>
+          <label style="display: inline-flex; align-items: center; gap: 6px; min-height: 32px"><input type="checkbox">Include file dates as created</label>
+        </div>
+        <div role="img" aria-label="Bar chart of notes created and modified per month from January 2025 to December 2026, sample data" style="display: flex; align-items: flex-end; gap: 6px; height: 170px; border-bottom: 1px solid #C3C8D2">
+          <sc-for list="{{months}}" as="m" hint-placeholder-count="24">
+            <div style="flex: 1; min-width: 0; height: 100%; display: flex; align-items: flex-end; gap: 2px">
+              <div style="flex: 1; background: #2457D6; border-radius: 3px 3px 0 0; height: {{ m.c }}"></div>
+              <div style="flex: 1; background: #9CB4EC; border-radius: 3px 3px 0 0; height: {{ m.m }}"></div>
+            </div>
+          </sc-for>
+        </div>
+        <div style="display: flex; gap: 6px; padding-top: 6px; color: #5B6068; font-size: 12px">
+          <sc-for list="{{months}}" as="m" hint-placeholder-count="24">
+            <div style="flex: 1; min-width: 0; white-space: nowrap; overflow: visible">{{ m.label }}</div>
+          </sc-for>
+        </div>
+      </section>
+      <section style="flex: 1 1 360px; min-width: 0; background: #FFFFFF; border: 1px solid #DDE0E6; border-radius: 12px; padding: 20px; overflow-x: auto">
+        <h2 style="margin: 0 0 2px; font-size: 15px">Writing activity</h2>
+        <div style="color: #5B6068; font-size: 13px; margin-bottom: 12px">Notes modified per day, last 26 weeks</div>
+        <div role="img" aria-label="Calendar heatmap of notes modified per day over the last 26 weeks, sample data" style="display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 11px); grid-auto-columns: 11px; gap: 3px">
+          <sc-for list="{{heat}}" as="h" hint-placeholder-count="182">
+            <div class="{{ h.cls }}" style="border-radius: 2px"></div>
+          </sc-for>
+        </div>
+        <div style="display: flex; align-items: center; gap: 4px; margin-top: 12px; color: #5B6068; font-size: 12px">
+          <span style="margin-right: 4px">Fewer</span>
+          <span class="l0" style="width: 11px; height: 11px; border-radius: 2px"></span>
+          <span class="l1" style="width: 11px; height: 11px; border-radius: 2px"></span>
+          <span class="l2" style="width: 11px; height: 11px; border-radius: 2px"></span>
+          <span class="l3" style="width: 11px; height: 11px; border-radius: 2px"></span>
+          <span class="l4" style="width: 11px; height: 11px; border-radius: 2px"></span>
+          <span style="margin-left: 4px">More</span>
+        </div>
+      </section>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 16px">
+      <section style="flex: 1 1 320px; min-width: 0; background: #FFFFFF; border: 1px solid #DDE0E6; border-radius: 12px; padding: 20px">
+        <h2 style="margin: 0 0 12px; font-size: 15px">Notes per folder</h2>
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <sc-for list="{{folders}}" as="f" hint-placeholder-count="8">
+            <div style="display: flex; align-items: center; gap: 12px">
+              <span style="width: 84px; flex: none; font-size: 13px">{{ f.name }}</span>
+              <div style="flex: 1; height: 10px; background: #EEF0F4; border-radius: 5px"><div style="height: 100%; border-radius: 5px; background: #2457D6; width: {{ f.w }}"></div></div>
+              <span style="width: 40px; text-align: right; font-size: 13px">{{ f.count }}</span>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+      <section style="flex: 1 1 320px; min-width: 0; background: #FFFFFF; border: 1px solid #DDE0E6; border-radius: 12px; padding: 20px">
+        <h2 style="margin: 0 0 12px; font-size: 15px">Top tags</h2>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px">
+          <sc-for list="{{tags}}" as="t" hint-placeholder-count="8">
+            <button type="button" style="display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border: 1px solid #C3C8D2; border-radius: 999px; background: #FFFFFF; font: inherit; color: #1D1F23">{{ t.name }}<span style="color: #5B6068; font-size: 12px">{{ t.count }}</span></button>
+          </sc-for>
+        </div>
+        <div style="margin-top: 12px; color: #5B6068; font-size: 13px">Select a tag to add it as a filter.</div>
+      </section>
+      <section style="flex: 1 1 320px; min-width: 0; background: #FFFFFF; border: 1px solid #DDE0E6; border-radius: 12px; padding: 20px">
+        <h2 style="margin: 0 0 12px; font-size: 15px">Top words</h2>
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <sc-for list="{{words}}" as="w" hint-placeholder-count="8">
+            <div style="display: flex; align-items: center; gap: 12px">
+              <span style="width: 84px; flex: none; font-size: 13px">{{ w.name }}</span>
+              <div style="flex: 1; height: 10px; background: #EEF0F4; border-radius: 5px"><div style="height: 100%; border-radius: 5px; background: #0E7C86; width: {{ w.w }}"></div></div>
+              <span style="width: 40px; text-align: right; font-size: 13px">{{ w.count }}</span>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const labels = ['Jan 25','','','','','','Jul 25','','','','','','Jan 26','','','','','','Jul 26','','','','',''];
+    const c = [60,72,58,90,110,84,70,95,120,100,88,66,74,92,118,130,102,96,80,108,126,115,90,70];
+    const mo = [88,96,84,118,132,110,98,124,140,128,112,92,100,120,138,150,126,120,104,132,146,138,118,96];
+    const months = c.map((v, i) => ({ label: labels[i], c: v + 'px', m: mo[i] + 'px' }));
+    const heat = Array.from({ length: 182 }, (_, i) => {
+      const v = (i * 7 + Math.floor(i / 7) * 3 + (i % 5) * 2) % 11;
+      return { cls: 'l' + (v < 3 ? 0 : v < 6 ? 1 : v < 8 ? 2 : v < 10 ? 3 : 4) };
+    });
+    const bars = (rows, max) => rows.map(([name, count]) => ({ name, count: count.toLocaleString('en-US'), w: (count / max * 100) + '%' }));
+    const folders = bars([['projects',420],['journal',280],['reading',190],['work',140],['ideas',90],['archive',60],['(root)',40],['templates',20]], 420);
+    const words = bars([['design',920],['project',860],['meeting',740],['review',610],['plan',590],['data',540],['team',480],['notes',450]], 920);
+    const tags = [['#project',312],['#idea',204],['#meeting',187],['#reading',156],['#docs',121],['#todo',98],['#journal',86],['#reference',64]].map(([name, count]) => ({ name, count }));
+    return { months, heat, folders, words, tags };
+  }
+}
+</script>
+</body>
+</html>
