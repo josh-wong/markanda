@@ -6,10 +6,20 @@ interface BraveNavigator extends Navigator {
   brave?: { isBrave(): Promise<boolean> };
 }
 
-/** Brave identifies itself only through this async call, not the user agent. */
+/**
+ * Brave identifies itself only through this async call, not the user agent.
+ * Returns false when the call is missing or rejects, so the hint stays hidden.
+ */
 export async function isBraveBrowser(): Promise<boolean> {
   const brave = (navigator as BraveNavigator).brave;
-  return brave ? await brave.isBrave() : false;
+  if (!brave) {
+    return false;
+  }
+  try {
+    return await brave.isBrave();
+  } catch {
+    return false;
+  }
 }
 
 export function wasBraveHintDismissed(): boolean {
