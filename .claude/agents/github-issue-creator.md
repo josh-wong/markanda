@@ -18,7 +18,7 @@ When invoked to create an issue:
 
 Issue creation guidelines:
 
-- Use conventional format: "[Feature|Bug|Docs]: Brief description"
+- Write a verb-first title that says what is needed (for example "Add tag filter keyboard support"), with no bracket prefix, and let the label carry the issue type
 - Run `gh label list` first and use only labels that exist, because `gh issue create --label` fails on an unknown label
 - Include the issue type label (`bug`, `enhancement`, `documentation` or `improvement`)
 - Add `accessibility` or `actions/workflows` when they apply, and name the area (ingestion, filters, a view, analytics) in the title and description instead of a label
