@@ -32,7 +32,7 @@ For folder-opening issues:
 For cache issues:
 
 - Check that every record and prune is scoped to one folder identity
-- Verify the cache schema version is checked on open, and that ids and resolved links are never read from the cache
+- Verify the cache schema version is checked on open, and that note ids and resolved links are never read from the cache (term ids come back only through the `vocab` store)
 - Confirm the cache is rebuilt, not trusted, when fewer than half of the stored paths match the scanned ones
 
 For Content Security Policy issues:

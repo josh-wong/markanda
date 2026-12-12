@@ -46,7 +46,7 @@ Never violate these rules.
 - **Offline builds make no network requests.** Without `GA_MEASUREMENT_ID`, the build contains no gtag code or Google domain, and its Content Security Policy sets `connect-src 'none'`.
 - **Content Security Policy.** It is a meta tag in `index.html` because GitHub Pages cannot send headers. Inline scripts stay banned.
 - **Never render note data as HTML.** Titles, paths and frontmatter values are rendered as text.
-- **Workers parse, the main thread indexes.** Workers never assign term ids, and ids and resolved links are never persisted to the cache.
+- **Workers parse, the main thread indexes.** Workers never assign term ids, and note ids and resolved links are never persisted to the cache. Term ids survive only through the cache's `vocab` store.
 - **Folder input and drag and drop are first-class.** Brave blocks the File System Access API by default, so the directory picker is an enhancement, not the primary path.
 - **Chart only reliable created dates.** A created date is reliable only when it comes from frontmatter or a file name, never a file date (F9).
 
