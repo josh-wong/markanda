@@ -26,6 +26,9 @@ interface AppState {
   reportOpenFolderError: (message: string) => void;
 }
 
+// Listing a large folder can outlast a newer request, so only the latest one may publish.
+let latestOpenRequestId = 0;
+
 export const useAppStore = create<AppState>((set, get) => ({
   activeTab: 'Overview',
   selectTab: (tab) => set({ activeTab: tab }),
@@ -43,10 +46,16 @@ export const useAppStore = create<AppState>((set, get) => ({
   openedFolder: null,
   openFolderError: null,
   openSource: async (source) => {
+    const openRequestId = ++latestOpenRequestId;
     try {
       const files = await listUnignoredFiles(source, get().scanSettings);
-      set({ openedFolder: { source, files }, openFolderError: null });
+      if (openRequestId === latestOpenRequestId) {
+        set({ openedFolder: { source, files }, openFolderError: null });
+      }
     } catch (error) {
+      if (openRequestId !== latestOpenRequestId) {
+        return;
+      }
       const reason = error instanceof Error ? error.message : 'Unknown error';
       set({ openFolderError: `Could not read that folder: ${reason}` });
     }

@@ -52,3 +52,47 @@ test('updateScanSettings lists the open folder again under the new rules', async
 
   expect(useAppStore.getState().openedFolder?.files.map((file) => file.path)).toEqual(['Welcome.md']);
 });
+
+test('openSource ignores a listing that finishes after a newer one started', async () => {
+  let releaseSlowListing = () => {};
+  const slowSource = {
+    rootName: 'Slow',
+    kind: 'picker' as const,
+    async *list() {
+      await new Promise<void>((resolve) => {
+        releaseSlowListing = resolve;
+      });
+      yield { path: 'Old.md', size: 0, lastModified: 0, file: () => Promise.resolve(new File([], 'Old.md')) };
+    },
+    probe: () => Promise.resolve([]),
+  };
+  const slowOpen = useAppStore.getState().openSource(slowSource);
+
+  await useAppStore.getState().openSource(createPickerSource(asPickerHandle('Fast', SAMPLE_TREE)));
+  releaseSlowListing();
+  await slowOpen;
+
+  expect(useAppStore.getState().openedFolder?.source.rootName).toBe('Fast');
+});
+
+test('openSource ignores the error of a listing that a newer one replaced', async () => {
+  let failSlowListing = () => {};
+  const slowFailingSource = {
+    rootName: 'Slow',
+    kind: 'picker' as const,
+    // eslint-disable-next-line require-yield -- never yields: it only rejects
+    async *list() {
+      await new Promise<void>((_resolve, reject) => {
+        failSlowListing = () => reject(new Error('permission denied'));
+      });
+    },
+    probe: () => Promise.resolve([]),
+  };
+  const slowOpen = useAppStore.getState().openSource(slowFailingSource);
+
+  await useAppStore.getState().openSource(createPickerSource(asPickerHandle('Fast', SAMPLE_TREE)));
+  failSlowListing();
+  await slowOpen;
+
+  expect(useAppStore.getState().openFolderError).toBeNull();
+});
