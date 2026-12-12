@@ -21,6 +21,8 @@ interface AppState {
   /** Saves the settings and, if a folder is open, lists it again under the new rules. */
   updateScanSettings: (settings: ScanSettings) => Promise<void>;
   openedFolder: OpenedFolder | null;
+  /** True while the newest request is still listing, so the screen can say something is happening. */
+  isOpeningFolder: boolean;
   openFolderError: string | null;
   openSource: (source: FileSource) => Promise<void>;
   reportOpenFolderError: (message: string) => void;
@@ -47,11 +49,12 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   openedFolder: null,
+  isOpeningFolder: false,
   openFolderError: null,
   openSource: async (source) => {
     const openRequestId = ++latestOpenRequestId;
     sourceBeingListed = source;
-    set({ openFolderError: null });
+    set({ openFolderError: null, isOpeningFolder: true });
     try {
       const files = await listUnignoredFiles(source, get().scanSettings);
       if (openRequestId === latestOpenRequestId) {
@@ -66,6 +69,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     } finally {
       if (openRequestId === latestOpenRequestId) {
         sourceBeingListed = null;
+        set({ isOpeningFolder: false });
       }
     }
   },

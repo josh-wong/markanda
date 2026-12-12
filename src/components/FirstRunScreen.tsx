@@ -23,6 +23,7 @@ interface FirstRunScreenProps {
 export function FirstRunScreen({ consentPanel }: FirstRunScreenProps) {
   const openSource = useAppStore((state) => state.openSource);
   const reportOpenFolderError = useAppStore((state) => state.reportOpenFolderError);
+  const isOpeningFolder = useAppStore((state) => state.isOpeningFolder);
   const folderInputRef = useRef<HTMLInputElement>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   // dragenter and dragleave also fire for every child the pointer crosses, so count them.
@@ -111,6 +112,7 @@ export function FirstRunScreen({ consentPanel }: FirstRunScreenProps) {
             Use the folder input instead
           </button>
         )}
+        {isOpeningFolder && <p role="status">Reading the folder…</p>}
         <p className="hint">Works with Obsidian, VS Code, Logseq, Typora, Hugo and any folder of .md files</p>
         <input
           ref={folderInputRef}

@@ -9,6 +9,7 @@ beforeEach(() => {
     activeTab: 'Overview',
     scanSettings: DEFAULT_SCAN_SETTINGS,
     openedFolder: null,
+    isOpeningFolder: false,
     openFolderError: null,
   });
 });
@@ -150,4 +151,30 @@ test('openSource clears the previous error as soon as a new attempt starts', asy
   expect(useAppStore.getState().openFolderError).toBeNull();
   openGate();
   await open;
+});
+
+test('openSource reports that it is opening until the listing finishes', async () => {
+  const { source, openGate } = createGatedSource('Vault', ['Note.md']);
+
+  const open = useAppStore.getState().openSource(source);
+  const isOpeningWhileListing = useAppStore.getState().isOpeningFolder;
+  openGate();
+  await open;
+
+  expect([isOpeningWhileListing, useAppStore.getState().isOpeningFolder]).toEqual([true, false]);
+});
+
+test('openSource keeps reporting that it is opening while a newer listing is still running', async () => {
+  const { source: slowSource, openGate: finishSlowListing } = createGatedSource('Slow', ['Old.md']);
+  const { source: newerSource, openGate: finishNewerListing } = createGatedSource('Newer', ['New.md']);
+  const slowOpen = useAppStore.getState().openSource(slowSource);
+  const newerOpen = useAppStore.getState().openSource(newerSource);
+
+  finishSlowListing();
+  await slowOpen;
+  const isOpeningAfterSlowFinished = useAppStore.getState().isOpeningFolder;
+  finishNewerListing();
+  await newerOpen;
+
+  expect([isOpeningAfterSlowFinished, useAppStore.getState().isOpeningFolder]).toEqual([true, false]);
 });
