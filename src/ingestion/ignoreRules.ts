@@ -43,12 +43,15 @@ function toSegments(ignoredFolder: string): string[] {
   return ignoredFolder.split('/').filter((segment) => segment !== '');
 }
 
+/** Compares names ignoring case, because macOS and Windows file systems do. */
 function containsSequence(folderNames: string[], sequence: string[]): boolean {
   if (sequence.length === 0) {
     return false;
   }
-  for (let start = 0; start + sequence.length <= folderNames.length; start++) {
-    if (sequence.every((segment, offset) => folderNames[start + offset] === segment)) {
+  const lowerFolderNames = folderNames.map((name) => name.toLowerCase());
+  const lowerSequence = sequence.map((name) => name.toLowerCase());
+  for (let start = 0; start + lowerSequence.length <= lowerFolderNames.length; start++) {
+    if (lowerSequence.every((segment, offset) => lowerFolderNames[start + offset] === segment)) {
       return true;
     }
   }

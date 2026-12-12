@@ -41,6 +41,13 @@ describe('isIgnoredPath with edited settings', () => {
     expect(isIgnoredPath('drafts/idea.md', settings)).toBe(true);
   });
 
+  test('ignores a listed folder whatever its letter case', () => {
+    const settings = { ignoredFolders: ['Drafts'], ignoreDotFolders: false };
+
+    expect(isIgnoredPath('drafts/idea.md', settings)).toBe(true);
+    expect(isIgnoredPath('NODE_MODULES/pkg/readme.md', DEFAULT_SCAN_SETTINGS)).toBe(true);
+  });
+
   test('tolerates slashes around a listed folder', () => {
     const settings = { ignoredFolders: ['/drafts/'], ignoreDotFolders: true };
 
