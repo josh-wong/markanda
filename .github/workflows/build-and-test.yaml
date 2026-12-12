@@ -49,7 +49,7 @@ jobs:
         run: npm test
 
   e2e:
-    # Browser dependencies need apt, which the slim runner image may not offer.
+    # A separate job keeps the slow browser install from delaying the unit-test job.
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
