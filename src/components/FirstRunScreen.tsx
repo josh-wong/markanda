@@ -10,6 +10,11 @@ import { BraveHint } from './BraveHint';
 
 const SOURCE_URL = 'https://github.com/josh-wong/markanda';
 
+/** Text and link drags have nothing to open, so the zone ignores them. */
+function isFileDrag(event: DragEvent): boolean {
+  return Array.from(event.dataTransfer.types).includes('Files');
+}
+
 interface FirstRunScreenProps {
   /** The analytics consent panel arrives with its own issue and renders here. */
   consentPanel?: ReactNode;
@@ -75,12 +80,22 @@ export function FirstRunScreen({ consentPanel }: FirstRunScreenProps) {
       <section
         className={isDragOver ? 'drop-zone drop-zone-active' : 'drop-zone'}
         aria-label="Open a folder"
-        onDragEnter={() => {
+        onDragEnter={(event) => {
+          if (!isFileDrag(event)) {
+            return;
+          }
           dragDepthRef.current += 1;
           setIsDragOver(true);
         }}
-        onDragOver={(event) => event.preventDefault()}
-        onDragLeave={() => {
+        onDragOver={(event) => {
+          if (isFileDrag(event)) {
+            event.preventDefault();
+          }
+        }}
+        onDragLeave={(event) => {
+          if (!isFileDrag(event)) {
+            return;
+          }
           dragDepthRef.current -= 1;
           setIsDragOver(dragDepthRef.current > 0);
         }}

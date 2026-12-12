@@ -128,6 +128,24 @@ test('the drop zone stays highlighted while a drag moves over its buttons', asyn
   await expect(chooseFolderButton).toBeVisible();
 });
 
+test('the drop zone does not highlight for a text drag', async ({ page }) => {
+  await page.goto('/');
+  const dropZone = page.getByRole('region', { name: 'Open a folder' });
+
+  const wasDefaultPrevented = await page.evaluate(() => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.setData('text/plain', 'a selected paragraph');
+    const zone = document.querySelector('.drop-zone') as HTMLElement;
+    zone.dispatchEvent(new DragEvent('dragenter', { dataTransfer, bubbles: true, cancelable: true }));
+    const overEvent = new DragEvent('dragover', { dataTransfer, bubbles: true, cancelable: true });
+    zone.dispatchEvent(overEvent);
+    return overEvent.defaultPrevented;
+  });
+
+  await expect(dropZone).not.toHaveClass(/drop-zone-active/);
+  expect(wasDefaultPrevented).toBe(false);
+});
+
 test('the settings dialog title is a level 2 heading so the page keeps one h1', async ({ page }) => {
   await page.goto('/');
 
