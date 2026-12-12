@@ -48,15 +48,19 @@ function formatDate(daysSinceEpoch) {
   return new Date(daysSinceEpoch * 86400000).toISOString().slice(0, 10);
 }
 
+// Every tenth note carries a date in its file name. The date comes from the
+// index, not the random stream, so links to the note can spell the same name.
+function noteBaseName(noteIndex) {
+  if (noteIndex % 10 !== 0) return `note-${noteIndex}`;
+  return `${formatDate(18650 + ((noteIndex * 37) % 1800))} note-${noteIndex}`;
+}
+
 // Returns the relative path and file content of note `noteIndex`, linking to
 // other notes in the same folder size so the link graph resolves.
 export function buildNote(noteIndex, noteCount, random) {
   const topicFolder = `topic-${noteIndex % TOPIC_FOLDER_COUNT}`;
   const day = 18650 + Math.floor(random() * 1800);
   const hasDateInFileName = noteIndex % 10 === 0;
-  const fileName = hasDateInFileName
-    ? `${formatDate(day)} note-${noteIndex}.md`
-    : `note-${noteIndex}.md`;
 
   const tagCount = Math.floor(random() * 4);
   const tags = Array.from({ length: tagCount }, () => pickSkewed(TAG_POOL, random));
@@ -78,7 +82,7 @@ export function buildNote(noteIndex, noteCount, random) {
   );
   const linkTargets = Array.from({ length: Math.floor(random() * 5) }, () => {
     const targetIndex = Math.floor(random() * noteCount);
-    return random() < 0.9 ? `[[note-${targetIndex}]]` : `[[missing-${targetIndex}]]`;
+    return random() < 0.9 ? `[[${noteBaseName(targetIndex)}]]` : `[[missing-${targetIndex}]]`;
   });
   const inlineTag = random() < 0.4 ? `#${pickSkewed(TAG_POOL, random)}` : '';
 
@@ -91,7 +95,7 @@ export function buildNote(noteIndex, noteCount, random) {
   ];
 
   return {
-    relativePath: path.join(topicFolder, fileName),
+    relativePath: path.join(topicFolder, `${noteBaseName(noteIndex)}.md`),
     content: [...(hasFrontmatter ? frontmatter : []), ...body].join('\n'),
   };
 }
