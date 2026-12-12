@@ -40,4 +40,40 @@ describe('edge-case fixtures', () => {
     expect(first).toContain('title: Meeting notes');
     expect(second).toContain('title: Meeting notes');
   });
+
+  test('invalid-yaml.md keeps its unclosed flow sequence so the frontmatter cannot parse', () => {
+    const text = readFixture('edge-cases/invalid-yaml.md').toString('utf8');
+
+    expect(text).toContain('tags: [unclosed\n');
+    expect(text).toContain('status: : bad');
+  });
+
+  test('json-frontmatter.md opens with a JSON object instead of a YAML fence', () => {
+    const text = readFixture('edge-cases/json-frontmatter.md').toString('utf8');
+
+    expect(text.startsWith('{')).toBe(true);
+    expect(text).not.toMatch(/^---/);
+  });
+
+  test('broken-links.md points only at targets that do not exist in the fixtures', () => {
+    const text = readFixture('edge-cases/broken-links.md').toString('utf8');
+    const fileNames = readdirSync(path.join(FIXTURES_DIR, 'edge-cases'), { recursive: true }).map(String);
+
+    expect(text).toContain('[[Does not exist]]');
+    expect(text).toContain('![[missing-image.png]]');
+    expect(text).toContain('[gone](./gone.md)');
+    expect(text).toContain('[[Welcome#No such heading]]');
+    expect(fileNames).not.toContain('Does not exist.md');
+    expect(fileNames).not.toContain('missing-image.png');
+    expect(fileNames).not.toContain('gone.md');
+  });
+
+  test('japanese-emoji.md keeps Japanese text and multi-codepoint emoji for word segmentation tests', () => {
+    const text = readFixture('edge-cases/japanese-emoji.md').toString('utf8');
+
+    expect(text).toContain('日本語');
+    expect(text).toContain('\u200d'); // zero-width joiner in the family emoji
+    expect(text).toContain('🇯🇵');
+    expect(text).toContain('\u20e3'); // combining keycap
+  });
 });
