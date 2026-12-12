@@ -18,6 +18,7 @@ When invoked:
 
 Build process:
 
+- If `package.json` does not exist yet, report that the app is not scaffolded and stop; the commands below apply once it is
 - Build command: `npm run build` (install with `npm ci` first when `node_modules` is missing)
 - Target platform or runtime: a static site for modern browsers, Chromium first, output in `dist`
 - Hosted and offline builds differ: the hosted build sets `GA_MEASUREMENT_ID`, and the offline zip leaves it unset. When asked for the offline build, confirm `dist` contains no Google domain and no gtag code

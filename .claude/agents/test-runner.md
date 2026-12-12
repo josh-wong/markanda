@@ -19,6 +19,7 @@ When invoked:
 
 Testing workflow:
 
+- If `package.json` does not exist yet, report that the app is not scaffolded and stop
 - Use `npm test` for unit and privacy tests (Vitest), and `npx playwright test` for end-to-end tests in Chromium
 - Parse test output for detailed failure information
 - Check for timing issues, mock setup problems, async issues

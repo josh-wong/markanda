@@ -17,6 +17,7 @@ When invoked:
 
 Analysis approach:
 
+- If `package.json` does not exist yet, report that the app is not scaffolded and stop
 - Run `npm run lint`, then focus the report on files changed on the current branch
 - Filter by rule type (style, performance, maintainability)
 - Identify patterns in violations
