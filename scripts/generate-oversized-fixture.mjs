@@ -16,7 +16,7 @@ export const OVERSIZED_FIXTURE_PATH = path.resolve(
 export function buildOversizedContent() {
   const header = '---\ntitle: Oversized note\n---\n\n';
   const line = 'This line repeats until the file passes the parser size limit.\n';
-  const lineCount = Math.ceil(PARSER_SIZE_LIMIT_BYTES / line.length) + 1;
+  const lineCount = Math.ceil(PARSER_SIZE_LIMIT_BYTES / Buffer.byteLength(line)) + 1;
   return header + line.repeat(lineCount);
 }
 
