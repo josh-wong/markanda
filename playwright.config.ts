@@ -5,7 +5,8 @@ export default defineConfig({
   webServer: {
     command: 'npm run build && npm run preview -- --port 4173 --strictPort',
     url: 'http://localhost:4173',
-    reuseExistingServer: !process.env.CI,
+    // A reused server would skip the build and serve a stale dist/.
+    reuseExistingServer: false,
     // The command builds first, which can outlast the 60 second default on a cold machine.
     timeout: 120_000,
   },
