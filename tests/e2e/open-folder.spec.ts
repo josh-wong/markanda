@@ -127,3 +127,12 @@ test('the drop zone stays highlighted while a drag moves over its buttons', asyn
   await expect(dropZone).toHaveClass(/drop-zone-active/);
   await expect(chooseFolderButton).toBeVisible();
 });
+
+test('the settings dialog title is a level 2 heading so the page keeps one h1', async ({ page }) => {
+  await page.goto('/');
+
+  await page.getByRole('button', { name: 'Settings' }).click();
+
+  await expect(page.getByRole('heading', { level: 2, name: 'Scan settings' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, includeHidden: true })).toHaveCount(1);
+});

@@ -36,7 +36,7 @@ export function ScanSettingsDialog() {
       </button>
       <dialog ref={dialogRef} aria-labelledby="scan-settings-title">
         <form onSubmit={saveAndClose}>
-          <h1 id="scan-settings-title">Scan settings</h1>
+          <h2 id="scan-settings-title">Scan settings</h2>
 
           <label>
             Folders to ignore, one per line
