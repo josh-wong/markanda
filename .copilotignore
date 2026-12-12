@@ -26,4 +26,3 @@ coverage/
 playwright-report/
 test-results/
 *.tsbuildinfo
-package-lock.json
