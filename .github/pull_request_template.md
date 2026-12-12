@@ -29,16 +29,12 @@
 - [ ] Tested core functionality works as expected
 - [ ] Tested edge cases and error handling
 - [ ] Unit tests added or updated (if applicable)
-<!-- OPTIONAL: platform/accessibility/localization testing pattern. Uncomment and adapt the items that apply to this project, delete the rest. Keep retained checklist items directly adjacent to the standard checklist with no blank line.
-- [ ] Tested with no network connection
+- [ ] Tested the offline build with no network connection
 - [ ] Tested in light mode
 - [ ] Tested in dark mode
-- [ ] Tested with reduced transparency / high contrast display settings
-- [ ] Tested with larger accessibility text sizes
+- [ ] Tested with keyboard-only navigation
 - [ ] Tested with a screen reader
-- [ ] Tested in all supported locales
-- [ ] Tested on a physical device (if the target platform behaves differently than its simulator/emulator)
--->
+- [ ] Tested folder opening in Brave (picker blocked), if the change touches ingestion
 
 ## Privacy and security considerations
 
@@ -46,11 +42,9 @@
 - [ ] No new data leaves the system without updating any relevant user-facing disclosure
 - [ ] No new network calls, telemetry, analytics SDK, or crash reporter added without review
 - [ ] Error messages and logs don't leak sensitive data
-<!-- OPTIONAL: wire-boundary / sensitive-input pattern. Keep and adapt if this project has an exported/wire type distinct from its internal model, or handles sensitive media/PII on import. Keep retained checklist items directly adjacent to the standard checklist with no blank line.
-- [ ] The exported/wire format still contains no fields meant to stay private.
-- [ ] Sensitive input (photos, location, etc.) is still sanitized on import as required.
-- [ ] Any AI-generated output stays grounded in real data—no invented facts.
--->
+- [ ] No note content, titles, paths, tags, or frontmatter values leave the browser
+- [ ] Analytics events still use only the fixed labels in `analytics.ts`, and never carry the URL hash
+- [ ] The offline build still contains no Google domain or gtag code, and its Content Security Policy still sets `connect-src 'none'`
 
 ## Code quality
 
@@ -64,10 +58,10 @@
 
 ## Breaking changes
 
-<!-- Does this PR change a persisted schema, a public API, or a wire/exchange format? -->
+<!-- Does this PR change the persisted cache schema, the URL hash filter state, or an export format? -->
 - [ ] No breaking changes
-- [ ] Schema or data-model version change (describe migration below)
-- [ ] API or wire-format version change (describe backward-compatibility handling below)
+- [ ] IndexedDB cache schema version change (describe migration below)
+- [ ] URL hash filter state or CSV/JSON export format change (describe backward-compatibility handling below)
 
 ## Additional context
 

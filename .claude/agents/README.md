@@ -1,6 +1,6 @@
-# Custom agents for {{PROJECT_NAME}}
+# Custom agents for Markanda
 
-This directory contains project-specific Claude Code subagents. They ship as generic skeletons; each one has `{{fill in}}` placeholders and `<!-- OPTIONAL -->` blocks that should be filled in or removed for this specific project. See the root [`README.md`](../../README.md) for the full customization instructions.
+This directory contains project-specific Claude Code subagents for Markanda. Each agent encodes the build, test and lint commands, performance targets and privacy rules from `AGENTS.md` and the planning docs in `docs/_planning/`.
 
 ## Available agents
 
@@ -22,19 +22,21 @@ These agents specialize in diagnosing failures and optimizing performance.
 
 **debugger:** Debugging specialist that diagnoses crashes, runtime errors, and integration failures using logs and stack traces. Example usage: "Use debugger to analyze this crash log"
 
-**performance-profiler:** Performance specialist that profiles hot paths, startup time, and resource usage against the project's performance targets. Example usage: "Use performance-profiler to check performance with a large dataset"
+**performance-profiler:** Performance specialist that profiles hot paths, startup time, and resource usage against the project's performance targets. Example usage: "Use performance-profiler to check performance on a generated 20,000-note folder"
 
-### Optional agents
+### Privacy
 
-**privacy-auditor** *(optional – see the note at the top of its file)*: Privacy and security compliance specialist. Only keep this if privacy or data minimization is a real, load-bearing constraint for this project. Example usage: "Use privacy-auditor to audit this PR before merge"
+Privacy is Markanda's primary promise, so one agent audits it.
+
+**privacy-auditor:** Privacy and security compliance specialist that audits network requests, analytics events, the Content Security Policy and the privacy notice against the promise that notes never leave the browser. Example usage: "Use privacy-auditor to audit this PR before merge"
 
 ### GitHub workflow
 
 These agents automate GitHub interactions while following project conventions and templates.
 
-**github-issue-creator:** GitHub workflow specialist that creates well-formed issues following the project template at `.github/ISSUE_TEMPLATE/standard-issue-template.md`. Example usage: "Use github-issue-creator to file a bug for the login timeout"
+**github-issue-creator:** GitHub workflow specialist that creates well-formed issues following the project template at `.github/ISSUE_TEMPLATE/standard-issue-template.md`. Example usage: "Use github-issue-creator to file a bug for the Logseq property parser"
 
-**pr-creator:** Pull request specialist that creates well-structured PRs with clear descriptions and testing notes, following the PR template. Example usage: "Use pr-creator to open a PR for the search feature"
+**pr-creator:** Pull request specialist that creates well-structured PRs with clear descriptions and testing notes, following the PR template. Example usage: "Use pr-creator to open a PR for the frontmatter explorer"
 
 ## How to use agents
 
@@ -46,19 +48,19 @@ To explicitly use a specific agent, include the agent name in your request using
 
 **Building and testing:**
 
-- "Use the builder to build the app in debug configuration"
+- "Use the builder to build the offline version of the app"
 - "Use the test-runner to run all unit tests and report failures"
-- "Use the lint-checker to analyze code quality in the auth module"
+- "Use the lint-checker to analyze code quality in the parser workers"
 
 **Debugging and performance:**
 
-- "Use the debugger to analyze why the login flow keeps timing out"
-- "Use the performance-profiler to check scroll performance with a large dataset"
+- "Use the debugger to analyze why a scan stalls on a large folder"
+- "Use the performance-profiler to check filter latency on 5,000 notes"
 
 **GitHub workflows:**
 
-- "Use the github-issue-creator to file a bug for the incorrect timestamp"
-- "Use the pr-creator to open a pull request for the search feature"
+- "Use the github-issue-creator to file a bug for the incorrect created date"
+- "Use the pr-creator to open a pull request for the tag co-occurrence view"
 
 ### Automatic agent selection
 
@@ -70,7 +72,7 @@ To see all available agents in your session, use the `/agents` command. This dis
 
 ## Agent design philosophy
 
-These agents are meant to encode this project's specific, non-obvious constraints—the things a generic assistant would get wrong by default, not general good practice it already knows. Fill in each agent's placeholders with the project's real build/test/lint commands and its load-bearing architectural rules, and delete any optional agent that doesn't apply.
+These agents are meant to encode this project's specific, non-obvious constraints—the things a generic assistant would get wrong by default, not general good practice it already knows. When a command, target or rule changes in `AGENTS.md` or the design doc, update the matching agent.
 
 ## Customization
 

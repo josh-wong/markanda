@@ -18,10 +18,10 @@ When invoked to create a pull request:
 
 PR creation guidelines:
 
-- Title format (starting with a verb): "Brief description" (e.g., "Add breed-based size prefill")
+- Title format (starting with a verb): "Brief description" (e.g., "Add frontmatter coverage chart")
 - Summary includes: what changed, why it changed, how it works
 - List all modified files by category (Features, Fixes, Refactoring, Tests, Docs)
-- Document testing approach (unit tests, manual testing, offline testing, edge cases)
+- Document testing approach (unit tests, end-to-end tests, manual testing in Brave, offline build, edge cases)
 - Note any new dependencies or framework usage
 - Call out performance impact if relevant to this project
 
@@ -42,11 +42,11 @@ Commit message validation:
 - Focus on functionality, not development process
 - Reference issue numbers when applicable
 
-<!-- OPTIONAL: name this project's specific breaking-change surfaces here, the way the original template called out its schema version and wire-format version. For example:
 For this project's PRs:
-- Note whether the change touches `{{schema/version identifier}}` and describe the migration or backward-compatibility handling
-- Confirm any new or changed field is correctly present or absent from `{{the project's exported/wire type}}` depending on whether it's meant to be shared
-- Call out new or changed localized strings, if the project supports multiple locales
--->
+
+- Note whether the change touches the IndexedDB cache schema version or the versioned URL hash filter state, and describe the migration or backward-compatibility handling
+- Confirm any new or changed analytics event stays inside the fixed-label union in `analytics.ts` and never carries note-derived text
+- Confirm a change to the Content Security Policy keeps the offline build's `connect-src 'none'`
+- Call out any new dependency, since the dependency list is deliberately short and pinned
 
 Create PRs that make review efficient and merge decisions confident.
