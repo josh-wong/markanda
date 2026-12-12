@@ -42,6 +42,9 @@ export function App() {
             <p>
               Opened {openedFolder.source.rootName}: {openedFolder.files.length} {openedFolder.files.length === 1 ? 'file' : 'files'} to scan.
             </p>
+            {openedFolder.files.length === 0 && (
+              <p>The folder is empty, or every file sits in an ignored folder. Check the ignore list in Settings.</p>
+            )}
           </main>
         </>
       ) : (

@@ -31,6 +31,18 @@ test('saving a new ignore list lists the open folder again', async ({ page }) =>
   await expect(page.getByText('Opened obsidian: 2 files to scan.')).toBeVisible();
 });
 
+test('an ignore list that skips every file explains why nothing is left to scan', async ({ page }) => {
+  await page.goto('/');
+  await openFixtureThroughFolderInput(page, 'logseq');
+
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByLabel('Folders to ignore').fill('logseq\njournals\npages');
+  await page.getByRole('button', { name: 'Save' }).click();
+
+  await expect(page.getByText('Opened logseq: 0 files to scan.')).toBeVisible();
+  await expect(page.getByText('Check the ignore list in Settings.')).toBeVisible();
+});
+
 test('scan settings survive a reload', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Settings' }).click();
