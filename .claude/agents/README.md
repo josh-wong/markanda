@@ -10,7 +10,7 @@ The following specialized agents help automate development workflows for this pr
 
 These agents handle compilation, code quality checks, and automated testing workflows.
 
-**builder:** Build specialist that compiles the project and builds it for different configurations. Handles build errors and dependency issues. Example usage: "Use builder to build the project in release mode"
+**builder:** Build specialist that compiles the project and builds it for different configurations. Handles build errors and dependency issues. Example usage: "Use builder to produce the offline build and check that it has no Google domain"
 
 **lint-checker:** Code quality specialist that analyzes code for style violations and enforces coding standards. Example usage: "Use lint-checker to lint modified files"
 
