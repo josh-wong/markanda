@@ -3,3 +3,5 @@
 
 # Fixtures keep their exact bytes: the CRLF and byte order mark cases depend on it
 fixtures/** -text
+# The fixture test is source code, so it keeps normal line-ending handling
+fixtures/*.ts text
