@@ -20,6 +20,8 @@ export function FirstRunScreen({ consentPanel }: FirstRunScreenProps) {
   const reportOpenFolderError = useAppStore((state) => state.reportOpenFolderError);
   const folderInputRef = useRef<HTMLInputElement>(null);
   const [isDragOver, setIsDragOver] = useState(false);
+  // dragenter and dragleave also fire for every child the pointer crosses, so count them.
+  const dragDepthRef = useRef(0);
   const hasDirectoryPicker = isDirectoryPickerAvailable();
 
   async function chooseFolder() {
@@ -50,6 +52,7 @@ export function FirstRunScreen({ consentPanel }: FirstRunScreenProps) {
 
   function openFromDrop(event: DragEvent<HTMLElement>) {
     event.preventDefault();
+    dragDepthRef.current = 0;
     setIsDragOver(false);
     const source = sourceFromDrop(event.dataTransfer);
     if (!source) {
@@ -72,11 +75,15 @@ export function FirstRunScreen({ consentPanel }: FirstRunScreenProps) {
       <section
         className={isDragOver ? 'drop-zone drop-zone-active' : 'drop-zone'}
         aria-label="Open a folder"
-        onDragOver={(event) => {
-          event.preventDefault();
+        onDragEnter={() => {
+          dragDepthRef.current += 1;
           setIsDragOver(true);
         }}
-        onDragLeave={() => setIsDragOver(false)}
+        onDragOver={(event) => event.preventDefault()}
+        onDragLeave={() => {
+          dragDepthRef.current -= 1;
+          setIsDragOver(dragDepthRef.current > 0);
+        }}
         onDrop={openFromDrop}
       >
         <p className="drop-zone-title">Drop a folder here</p>

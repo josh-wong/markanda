@@ -105,3 +105,25 @@ test('a file dropped after a folder is open does not make the browser navigate',
 
   expect(await dropFileOnPageMargin(page)).toBe(true);
 });
+
+test('the drop zone stays highlighted while a drag moves over its buttons', async ({ page }) => {
+  await page.goto('/');
+  const dropZone = page.getByRole('region', { name: 'Open a folder' });
+  const chooseFolderButton = page.getByRole('button', { name: 'Choose folder' });
+
+  await page.evaluate(() => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File(['# Note'], 'Note.md'));
+    const button = document.querySelector('.drop-zone button') as HTMLElement;
+    const zone = button.closest('.drop-zone') as HTMLElement;
+    const fire = (type: string, target: HTMLElement, relatedTarget: HTMLElement | null) =>
+      target.dispatchEvent(new DragEvent(type, { dataTransfer, relatedTarget, bubbles: true, cancelable: true }));
+    // The order a browser fires when the pointer moves from the zone onto a button inside it.
+    fire('dragenter', zone, null);
+    fire('dragenter', button, zone);
+    fire('dragleave', zone, button);
+  });
+
+  await expect(dropZone).toHaveClass(/drop-zone-active/);
+  await expect(chooseFolderButton).toBeVisible();
+});
