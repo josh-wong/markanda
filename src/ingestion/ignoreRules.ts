@@ -5,19 +5,6 @@ type IgnoreSettings = Pick<ScanSettings, 'ignoredFolders' | 'ignoreDotFolders'>;
 
 type FolderMatcher = (folderNames: string[]) => boolean;
 
-/**
- * True when any folder on the path is ignored. Only folders count, never the
- * file name: `.gitignore.md` is a note, `.git/config` is not.
- */
-export function isIgnoredPath(path: string, settings: IgnoreSettings): boolean {
-  return createFolderMatcher(settings)(path.split('/').slice(0, -1));
-}
-
-/** True when the folder, or any folder above it, is ignored. */
-export function isIgnoredFolder(folderPath: string, settings: IgnoreSettings): boolean {
-  return createFolderMatcher(settings)(folderPath.split('/'));
-}
-
 /** Prepares the ignore entries once, so a listing of thousands of files does not redo it per file. */
 function createFolderMatcher(settings: IgnoreSettings): FolderMatcher {
   const ignoredSequences = settings.ignoredFolders.map((ignoredFolder) =>
