@@ -40,7 +40,7 @@ export function App() {
           <main>
             <h1>{activeTab}</h1>
             <p>
-              Opened {openedFolder.source.rootName}: {openedFolder.files.length} files to scan.
+              Opened {openedFolder.source.rootName}: {openedFolder.files.length} {openedFolder.files.length === 1 ? 'file' : 'files'} to scan.
             </p>
           </main>
         </>

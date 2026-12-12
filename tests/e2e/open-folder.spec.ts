@@ -73,7 +73,7 @@ test('a failed re-list after saving settings shows its error beside the open fol
   });
   await page.goto('/');
   await page.getByRole('button', { name: 'Choose folder' }).click();
-  await expect(page.getByText('Opened Vault: 1 files to scan.')).toBeVisible();
+  await expect(page.getByText('Opened Vault: 1 file to scan.')).toBeVisible();
 
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByLabel('Folders to ignore').fill('Daily');
