@@ -29,7 +29,8 @@ describe('edge-case fixtures', () => {
   test('crlf.md uses Windows line endings throughout', () => {
     const text = readFixture('edge-cases/crlf.md').toString('utf8');
 
-    expect(text.replaceAll('\r\n', '')).not.toContain('\n');
+    expect(text).toContain('\r\n');
+    expect(text).not.toMatch(/(?<!\r)\n/);
   });
 
   test('duplicate-titles holds two notes with the same file name', () => {
