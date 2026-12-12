@@ -16,6 +16,8 @@ When invoked:
 4. Confirm the Content Security Policy for each build still blocks what it should
 5. Validate the privacy notice and README claims match actual data flows
 
+If `package.json` does not exist yet, the app is not scaffolded. Audit only the README, the planning docs and the templates against the disclosure checklist, and report the code checks below as "not built yet" instead of as violations.
+
 Privacy audit checklist:
 
 - No developer-operated server exists, and no account system or upload path is present

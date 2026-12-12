@@ -22,7 +22,7 @@ Build process:
 - Build command: `npm run build` (install with `npm ci` first when `node_modules` is missing)
 - Target platform or runtime: a static site for modern browsers, Chromium first, output in `dist`
 - Hosted and offline builds differ: the hosted build sets `GA_MEASUREMENT_ID`, and the offline zip leaves it unset. When asked for the offline build, confirm `dist` contains no Google domain and no gtag code
-- Vite's `base` stays `/` because the site is served from the domain root
+- Vite's `base` is `./` in both builds so the offline zip works from any folder of a static server. When asked for the offline build, confirm `dist/index.html` has no root-absolute asset paths such as `/assets/...`
 - Verify required environment variables, secrets, or entitlements are present where required (never print secret values)
 - Report build times and performance metrics
 - Identify warnings and suggest fixes
