@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Fixtures keep their exact bytes: the CRLF and byte order mark cases depend on it
+fixtures/** -text
