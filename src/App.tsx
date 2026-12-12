@@ -1,6 +1,8 @@
+import { useEffect } from 'react';
 import { useAppStore } from './appStore';
 import { FirstRunScreen } from './components/FirstRunScreen';
 import { ScanSettingsDialog } from './components/ScanSettingsDialog';
+import { preventBrowserFileDrop } from './preventBrowserFileDrop';
 import { TAB_NAMES } from './tabs';
 
 export function App() {
@@ -8,6 +10,8 @@ export function App() {
   const selectTab = useAppStore((state) => state.selectTab);
   const openedFolder = useAppStore((state) => state.openedFolder);
   const openFolderError = useAppStore((state) => state.openFolderError);
+
+  useEffect(preventBrowserFileDrop, []);
 
   return (
     <>

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { openFixtureThroughFolderInput } from './openFolder';
 
 test('first-run screen offers to open a folder and links to the source', async ({ page }) => {
@@ -80,4 +80,28 @@ test('a failed re-list after saving settings shows its error beside the open fol
   await page.getByRole('button', { name: 'Save' }).click();
 
   await expect(page.getByRole('alert')).toHaveText('Could not read that folder: permission revoked');
+});
+
+async function dropFileOnPageMargin(page: Page): Promise<boolean> {
+  return page.evaluate(() => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File(['# Note'], 'Note.md'));
+    const dropEvent = new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true });
+    document.querySelector('header')?.dispatchEvent(dropEvent);
+    return dropEvent.defaultPrevented;
+  });
+}
+
+test('a file dropped outside the drop zone does not make the browser navigate', async ({ page }) => {
+  await page.goto('/');
+
+  expect(await dropFileOnPageMargin(page)).toBe(true);
+});
+
+test('a file dropped after a folder is open does not make the browser navigate', async ({ page }) => {
+  await page.goto('/');
+  await openFixtureThroughFolderInput(page, 'obsidian');
+  await expect(page.getByText('Opened obsidian: 4 files to scan.')).toBeVisible();
+
+  expect(await dropFileOnPageMargin(page)).toBe(true);
 });
