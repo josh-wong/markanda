@@ -19,8 +19,9 @@ When invoked to create an issue:
 Issue creation guidelines:
 
 - Use conventional format: "[Feature|Bug|Docs]: Brief description"
-- Include issue type label (feature, bug, documentation, enhancement)
-- Add component labels relevant to this project (`ingestion`, `filters`, `views`, `output`, `settings`, `analytics`, `ci`)
+- Run `gh label list` first and use only labels that exist, because `gh issue create --label` fails on an unknown label
+- Include the issue type label (`bug`, `enhancement`, `documentation` or `improvement`)
+- Add `accessibility` or `actions/workflows` when they apply, and name the area (ingestion, filters, a view, analytics) in the title and description instead of a label
 - For bugs: reproduction steps, expected behavior, actual behavior, environment details
 - For features: use case and acceptance criteria
 - Reference the relevant requirement ID from `docs/_planning/v1.0-product-requirements-doc.md` (for example F9, V3, X1 or A1) when one exists
