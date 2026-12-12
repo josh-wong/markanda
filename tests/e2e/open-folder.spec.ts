@@ -1,0 +1,55 @@
+import { expect, test } from '@playwright/test';
+import { openFixtureThroughFolderInput } from './openFolder';
+
+test('first-run screen offers to open a folder and links to the source', async ({ page }) => {
+  await page.goto('/');
+
+  await expect(page.getByRole('heading', { level: 1, name: 'Open a folder of Markdown notes' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Choose folder' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'View source' })).toHaveAttribute(
+    'href',
+    'https://github.com/josh-wong/markanda',
+  );
+});
+
+test('opening a fixture through the folder input counts its files and skips the .obsidian folder', async ({ page }) => {
+  await page.goto('/');
+
+  await openFixtureThroughFolderInput(page, 'obsidian');
+
+  await expect(page.getByText('Opened obsidian: 4 files to scan.')).toBeVisible();
+});
+
+test('saving a new ignore list lists the open folder again', async ({ page }) => {
+  await page.goto('/');
+  await openFixtureThroughFolderInput(page, 'obsidian');
+
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByLabel('Folders to ignore').fill('Daily\nProjects');
+  await page.getByRole('button', { name: 'Save' }).click();
+
+  await expect(page.getByText('Opened obsidian: 2 files to scan.')).toBeVisible();
+});
+
+test('scan settings survive a reload', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByLabel('Frontmatter key for the created date').fill('Date Created');
+  await page.getByRole('button', { name: 'Save' }).click();
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Settings' }).click();
+
+  await expect(page.getByLabel('Frontmatter key for the created date')).toHaveValue('Date Created');
+});
+
+test('cancelling the settings dialog discards the edits', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByLabel('Frontmatter key for the modified date').fill('Edited');
+  await page.getByRole('button', { name: 'Cancel' }).click();
+
+  await page.getByRole('button', { name: 'Settings' }).click();
+
+  await expect(page.getByLabel('Frontmatter key for the modified date')).toHaveValue('');
+});
