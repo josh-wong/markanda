@@ -6,6 +6,8 @@ const E2E_PORT = 4273;
 
 export default defineConfig({
   testDir: 'tests/e2e',
+  // A committed test.only would otherwise pass CI while skipping every other test.
+  forbidOnly: !!process.env.CI,
   webServer: {
     command: `npm run build && npm run preview -- --port ${E2E_PORT} --strictPort`,
     url: `http://localhost:${E2E_PORT}`,
