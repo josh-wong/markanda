@@ -34,8 +34,10 @@ main {
 }
 
 .tab-list button {
+  min-height: auto;
   padding: 0.5rem 0.75rem;
   border: 0;
+  border-radius: 0;
   border-bottom: 2px solid transparent;
   background: none;
   color: inherit;
