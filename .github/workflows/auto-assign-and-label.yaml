@@ -1,10 +1,7 @@
 # auto-assign-and-label.yaml
 #
-# TEMPLATE: this workflow auto-assigns issues and pull requests to a fixed
-# GitHub username, and copies labels from a linked issue onto its pull
-# request (mapping "bug" to "bugfix"). Update the ASSIGNEE env value below
-# for a different project, or delete this file if this project doesn't want
-# automatic assignment or label syncing.
+# Auto-assigns issues and pull requests to the repository owner, and copies
+# labels from a linked issue onto its pull request (mapping "bug" to "bugfix").
 name: Auto-assign and label
 
 on:

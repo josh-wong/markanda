@@ -13,7 +13,7 @@ assignees: ''
 
 ## Requirements
 
-<!-- Add requirements. If this project tracks requirements in a PRD/spec with stable IDs, reference the relevant ID here (e.g. FR-9). -->
+<!-- Add requirements. Reference the relevant requirement ID from the PRD (docs/_planning/v1.0-product-requirements-doc.md) here, for example F9, V3, X1 or A1. -->
 
 ## Expected outcome
 

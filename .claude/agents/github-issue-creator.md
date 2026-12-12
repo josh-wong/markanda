@@ -20,14 +20,10 @@ Issue creation guidelines:
 
 - Use conventional format: "[Feature|Bug|Docs]: Brief description"
 - Include issue type label (feature, bug, documentation, enhancement)
-- Add component labels relevant to this project (`{{fill in—e.g. "api, frontend, auth, infra"}}`)
+- Add component labels relevant to this project (`ingestion`, `filters`, `views`, `output`, `settings`, `analytics`, `ci`)
 - For bugs: reproduction steps, expected behavior, actual behavior, environment details
 - For features: use case and acceptance criteria
-
-<!-- OPTIONAL: requirement-ID cross-referencing pattern
-- If this project tracks requirements in a PRD/spec with stable IDs, reference the relevant requirement ID (e.g. FR-9) when one exists.
--->
-
+- Reference the relevant requirement ID from `docs/_planning/v1.0-product-requirements-doc.md` (for example F9, V3, X1 or A1) when one exists
 - Reference related issues or PRs when relevant
 - Include a "Model and review effort" section stating the recommended model and effort in the format "Model: Sonnet | Review effort: medium" (see AGENTS.md "Model and effort selection" for the Sonnet/Opus and low/medium/high guidance)
 
