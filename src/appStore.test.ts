@@ -96,3 +96,58 @@ test('openSource ignores the error of a listing that a newer one replaced', asyn
 
   expect(useAppStore.getState().openFolderError).toBeNull();
 });
+
+function createGatedSource(rootName: string, paths: string[]) {
+  let openGate = () => {};
+  const gate = new Promise<void>((resolve) => {
+    openGate = resolve;
+  });
+  const source = {
+    rootName,
+    kind: 'picker' as const,
+    async *list() {
+      await gate;
+      for (const path of paths) {
+        yield { path, size: 0, lastModified: 0, file: () => Promise.resolve(new File([], path)) };
+      }
+    },
+    probe: () => Promise.resolve([]),
+  };
+  return { source, openGate };
+}
+
+test('updateScanSettings keeps the folder being opened instead of re-listing the open one', async () => {
+  await useAppStore.getState().openSource(createPickerSource(asPickerHandle('Open', SAMPLE_TREE)));
+  const { source: slowSource, openGate } = createGatedSource('Slow', ['Note.md']);
+  const slowOpen = useAppStore.getState().openSource(slowSource);
+
+  const settingsSaved = useAppStore.getState().updateScanSettings(DEFAULT_SCAN_SETTINGS);
+  openGate();
+  await Promise.all([slowOpen, settingsSaved]);
+
+  expect(useAppStore.getState().openedFolder?.source.rootName).toBe('Slow');
+});
+
+test('updateScanSettings applies to a first folder that is still being listed', async () => {
+  const { source, openGate } = createGatedSource('Vault', ['drafts/idea.md', 'Note.md']);
+  const firstOpen = useAppStore.getState().openSource(source);
+
+  const settingsSaved = useAppStore
+    .getState()
+    .updateScanSettings({ ...DEFAULT_SCAN_SETTINGS, ignoredFolders: ['drafts'] });
+  openGate();
+  await Promise.all([firstOpen, settingsSaved]);
+
+  expect(useAppStore.getState().openedFolder?.files.map((file) => file.path)).toEqual(['Note.md']);
+});
+
+test('openSource clears the previous error as soon as a new attempt starts', async () => {
+  useAppStore.getState().reportOpenFolderError('Drop one folder, not files.');
+  const { source, openGate } = createGatedSource('Vault', ['Note.md']);
+
+  const open = useAppStore.getState().openSource(source);
+
+  expect(useAppStore.getState().openFolderError).toBeNull();
+  openGate();
+  await open;
+});

@@ -28,6 +28,8 @@ interface AppState {
 
 // Listing a large folder can outlast a newer request, so only the latest one may publish.
 let latestOpenRequestId = 0;
+// The source still being listed, so a settings change re-lists what the user last asked for.
+let sourceBeingListed: FileSource | null = null;
 
 export const useAppStore = create<AppState>((set, get) => ({
   activeTab: 'Overview',
@@ -38,8 +40,9 @@ export const useAppStore = create<AppState>((set, get) => ({
     saveScanSettings(browserLocalStorage(), settings);
     set({ scanSettings: settings });
     const { openedFolder, openSource } = get();
-    if (openedFolder) {
-      await openSource(openedFolder.source);
+    const sourceToList = sourceBeingListed ?? openedFolder?.source;
+    if (sourceToList) {
+      await openSource(sourceToList);
     }
   },
 
@@ -47,10 +50,12 @@ export const useAppStore = create<AppState>((set, get) => ({
   openFolderError: null,
   openSource: async (source) => {
     const openRequestId = ++latestOpenRequestId;
+    sourceBeingListed = source;
+    set({ openFolderError: null });
     try {
       const files = await listUnignoredFiles(source, get().scanSettings);
       if (openRequestId === latestOpenRequestId) {
-        set({ openedFolder: { source, files }, openFolderError: null });
+        set({ openedFolder: { source, files } });
       }
     } catch (error) {
       if (openRequestId !== latestOpenRequestId) {
@@ -58,6 +63,10 @@ export const useAppStore = create<AppState>((set, get) => ({
       }
       const reason = error instanceof Error ? error.message : 'Unknown error';
       set({ openFolderError: `Could not read that folder: ${reason}` });
+    } finally {
+      if (openRequestId === latestOpenRequestId) {
+        sourceBeingListed = null;
+      }
     }
   },
   reportOpenFolderError: (message) => set({ openFolderError: message }),
