@@ -1,7 +1,7 @@
 // Writes synthetic note folders of 1,000, 5,000 and 20,000 notes so the
 // performance budget is measured on realistic input. Output is deterministic
 // and lands in a git-ignored folder; pass a folder size to generate only one.
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -100,15 +100,19 @@ export function buildNote(noteIndex, noteCount, random) {
   };
 }
 
-async function writeFolder(noteCount) {
-  const folderPath = path.join(OUTPUT_DIR, `notes-${noteCount}`);
+// Notes land in a sibling folder that is renamed once complete, so an
+// interrupted run never leaves a partial folder under the final name.
+export async function writeFolder(noteCount, outputDir = OUTPUT_DIR) {
+  const folderPath = path.join(outputDir, `notes-${noteCount}`);
+  const unfinishedFolderPath = `${folderPath}.unfinished`;
   await rm(folderPath, { recursive: true, force: true });
+  await rm(unfinishedFolderPath, { recursive: true, force: true });
   const random = createRandom(noteCount);
   const createdFolders = new Set();
 
   for (let noteIndex = 0; noteIndex < noteCount; noteIndex += 1) {
     const { relativePath, content } = buildNote(noteIndex, noteCount, random);
-    const notePath = path.join(folderPath, relativePath);
+    const notePath = path.join(unfinishedFolderPath, relativePath);
     const noteFolder = path.dirname(notePath);
     if (!createdFolders.has(noteFolder)) {
       await mkdir(noteFolder, { recursive: true });
@@ -116,6 +120,7 @@ async function writeFolder(noteCount) {
     }
     await writeFile(notePath, content);
   }
+  await rename(unfinishedFolderPath, folderPath);
   console.log(`Wrote ${noteCount} notes to ${folderPath}`);
 }
 

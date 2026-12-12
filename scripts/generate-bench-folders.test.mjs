@@ -1,6 +1,8 @@
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
-import { expect, test } from 'vitest';
-import { buildNote, createRandom } from './generate-bench-folders.mjs';
+import { expect, test, vi } from 'vitest';
+import { buildNote, createRandom, writeFolder } from './generate-bench-folders.mjs';
 
 test('the same seed produces the same note', () => {
   const first = buildNote(7, 1000, createRandom(1000));
@@ -37,4 +39,24 @@ test('links to dated notes use the full file name so they resolve', () => {
 
   expect(linkTargets.length).toBeGreaterThan(0);
   expect(new Set(linkTargets)).toEqual(new Set([`[[${datedNoteBaseName}]]`]));
+});
+
+test('writeFolder writes one file per note and leaves no unfinished folder', async () => {
+  const outputDir = await mkdtemp(path.join(os.tmpdir(), 'markanda-bench-'));
+  vi.spyOn(console, 'log').mockImplementation(() => {});
+  try {
+    await writeFolder(60, outputDir);
+
+    expect(await readdir(outputDir)).toEqual(['notes-60']);
+    const topicFolders = await readdir(path.join(outputDir, 'notes-60'));
+    const noteFiles = (
+      await Promise.all(
+        topicFolders.map((folder) => readdir(path.join(outputDir, 'notes-60', folder))),
+      )
+    ).flat();
+    expect(noteFiles).toHaveLength(60);
+  } finally {
+    vi.restoreAllMocks();
+    await rm(outputDir, { recursive: true, force: true });
+  }
 });
