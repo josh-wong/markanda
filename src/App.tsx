@@ -30,6 +30,12 @@ function ScanProgress({ scan }: { scan: ScanState }) {
           {scan.unreadableCount.toLocaleString('en')} {scan.unreadableCount === 1 ? 'note' : 'notes'} could not be read.
         </p>
       )}
+      {scan.oversizedCount > 0 && (
+        <p role="status">
+          {scan.oversizedCount.toLocaleString('en')} {scan.oversizedCount === 1 ? 'note is' : 'notes are'} over 2 MB, so{' '}
+          {scan.oversizedCount === 1 ? 'it was' : 'they were'} listed but not read.
+        </p>
+      )}
     </>
   );
 }

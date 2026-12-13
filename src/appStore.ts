@@ -32,10 +32,12 @@ export interface ScanState {
   notes: ParsedNote[];
   /** Notes that came back as error records instead of parsed content. */
   unreadableCount: number;
+  /** Notes over the size limit, which are listed by name and size but never read. */
+  oversizedCount: number;
   error: string | null;
 }
 
-const IDLE_SCAN: ScanState = { status: 'idle', filesTotal: 0, filesParsed: 0, notes: [], unreadableCount: 0, error: null };
+const IDLE_SCAN: ScanState = { status: 'idle', filesTotal: 0, filesParsed: 0, notes: [], unreadableCount: 0, oversizedCount: 0, error: null };
 
 interface AppState {
   activeTab: TabName;
@@ -133,13 +135,14 @@ async function scanFolder({ files, dialect }: OpenedFolder): Promise<void> {
       workerCount: chooseWorkerCount(navigator.hardwareConcurrency),
       signal: thisScan.signal,
       onBatch: (batchNotes, progress) => {
-        const { notes, unreadableCount } = useAppStore.getState().scan;
+        const { notes, unreadableCount, oversizedCount } = useAppStore.getState().scan;
         useAppStore.setState({
           scan: {
             ...progress,
             status: 'scanning',
             notes: notes.concat(batchNotes),
             unreadableCount: unreadableCount + batchNotes.filter((note) => note.readError !== undefined).length,
+            oversizedCount: oversizedCount + batchNotes.filter((note) => note.oversized).length,
             error: null,
           },
         });

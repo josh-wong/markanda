@@ -3,6 +3,7 @@ import { useAppStore } from './appStore';
 import { asPickerHandle, SAMPLE_TREE } from './ingestion/fakeFolders';
 import { createPickerSource } from './ingestion/pickerSource';
 import { DEFAULT_SCAN_SETTINGS } from './ingestion/scanSettings';
+import { MAX_PARSED_FILE_BYTES } from './parsing/parseNote';
 import { createInProcessBatchParser } from './parsing/workerPool';
 
 beforeEach(() => {
@@ -12,7 +13,7 @@ beforeEach(() => {
     openedFolder: null,
     isOpeningFolder: false,
     openFolderError: null,
-    scan: { status: 'idle', filesTotal: 0, filesParsed: 0, notes: [], unreadableCount: 0, error: null },
+    scan: { status: 'idle', filesTotal: 0, filesParsed: 0, notes: [], unreadableCount: 0, oversizedCount: 0, error: null },
     createBatchParser: createInProcessBatchParser,
   });
 });
@@ -247,4 +248,21 @@ test('scan counts the notes that could not be read', async () => {
   await waitForScan();
 
   expect(useAppStore.getState().scan.unreadableCount).toBe(1);
+});
+
+test('scan counts the notes over the size limit apart from the unreadable ones', async () => {
+  const oversizedSource = {
+    rootName: 'Vault',
+    kind: 'picker' as const,
+    list: async function* () {
+      yield { path: 'Huge.md', size: MAX_PARSED_FILE_BYTES + 1, lastModified: 1, file: () => Promise.reject(new Error('never read')) };
+    },
+    probe: () => Promise.resolve([]),
+  };
+
+  await useAppStore.getState().openSource(oversizedSource);
+  await waitForScan();
+
+  const { oversizedCount, unreadableCount } = useAppStore.getState().scan;
+  expect({ oversizedCount, unreadableCount }).toEqual({ oversizedCount: 1, unreadableCount: 0 });
 });
