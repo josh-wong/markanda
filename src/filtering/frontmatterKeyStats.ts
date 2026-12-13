@@ -99,10 +99,14 @@ class KeyAccumulator {
   }
 }
 
+/** Endings where a final 's' belongs to the word, as in `status` and `class`, so it is not a plural. */
+const NON_PLURAL_ENDINGS = ['ss', 'us', 'is'];
+
 /** `Tag`, `tag` and `tags` share a spelling, so they read as one field written three ways. */
 function variantSpelling(key: string): string {
   const lowerKey = key.toLowerCase();
-  return lowerKey.length > 1 && lowerKey.endsWith('s') ? lowerKey.slice(0, -1) : lowerKey;
+  const isPlural = lowerKey.length > 1 && lowerKey.endsWith('s') && !NON_PLURAL_ENDINGS.some((ending) => lowerKey.endsWith(ending));
+  return isPlural ? lowerKey.slice(0, -1) : lowerKey;
 }
 
 function groupVariantKeys(keys: readonly FrontmatterKeyStats[]): string[][] {

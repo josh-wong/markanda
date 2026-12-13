@@ -77,6 +77,10 @@ describe('frontmatterSummary counts', () => {
 });
 
 describe('frontmatterSummary key variants', () => {
+  test('does not treat the s ending a word as a plural', () => {
+    expect(summarize([{ status: 1, statu: 1, class: 1, clas: 1 }]).variantGroups).toEqual([]);
+  });
+
   test('groups keys that differ by letter case or a trailing s, most used first', () => {
     const summary = summarize([{ tags: 1 }, { tags: 1 }, { tag: 1 }, { Tags: 1 }, { status: 1 }]);
 
