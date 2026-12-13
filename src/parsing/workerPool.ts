@@ -25,7 +25,7 @@ export interface ParseFilesRequest {
   workerCount: number;
   /** Batches arrive in completion order, not file order. */
   onBatch: (notes: ParsedNote[], progress: ScanProgress) => void;
-  /** Aborting stops new batches and terminates every parser; `onBatch` is not called again. */
+  /** Aborting terminates every parser at once and stops new batches; `onBatch` is not called again. */
   signal?: AbortSignal;
 }
 
@@ -84,37 +84,51 @@ export function createInProcessBatchParser(): BatchParser {
 /**
  * Splits the files into batches and hands them to `workerCount` parsers as each one
  * frees up. A batch whose parser fails becomes error records and gets a fresh parser,
- * so the scan always finishes.
+ * so the scan finishes unless a parser cannot be created at all. Then the other parsers
+ * stop, no further batch is reported, and the returned promise rejects.
  */
 export async function parseFiles(request: ParseFilesRequest): Promise<void> {
-  const { files, options, createParser, onBatch, signal } = request;
+  const { files, options, createParser, onBatch } = request;
+  const stopAfterFailure = new AbortController();
+  const signal = request.signal ? AbortSignal.any([request.signal, stopAfterFailure.signal]) : stopAfterFailure.signal;
   const batches = splitIntoBatches(files);
   let nextBatchIndex = 0;
   let filesParsed = 0;
 
   async function runParser() {
-    let parser = createParser();
+    let parser: BatchParser | null = null;
+    // Stopping the worker at once also rejects the batch it is parsing.
+    const terminateOnAbort = () => parser?.terminate();
+    signal.addEventListener('abort', terminateOnAbort);
     try {
-      while (!signal?.aborted && nextBatchIndex < batches.length) {
+      parser = createParser();
+      while (!signal.aborted && nextBatchIndex < batches.length) {
         const batch = batches[nextBatchIndex++] as SourceFile[];
         const batchFiles = await openFiles(batch);
         let notes: ParsedNote[];
         try {
           notes = await parser.parse(batchFiles, options);
         } catch (error) {
+          if (signal.aborted) {
+            return;
+          }
           parser.terminate();
           parser = createParser();
           const reason = error instanceof Error ? error.message : 'The parser failed';
           notes = batch.map((file) => parseUnreadableFile(file, reason));
         }
-        if (signal?.aborted) {
+        if (signal.aborted) {
           return;
         }
         filesParsed += notes.length;
         onBatch(notes, { filesParsed, filesTotal: files.length });
       }
+    } catch (error) {
+      stopAfterFailure.abort();
+      throw error;
     } finally {
-      parser.terminate();
+      signal.removeEventListener('abort', terminateOnAbort);
+      parser?.terminate();
     }
   }
 

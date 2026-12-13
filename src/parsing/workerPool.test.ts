@@ -144,6 +144,80 @@ describe('parseFiles', () => {
   });
 });
 
+describe('parseFiles failure and abort', () => {
+  const twoBatches = () => Array.from({ length: FILES_PER_BATCH + 1 }, (_, index) => sourceFile(`n${index}.md`, 'word'));
+
+  test('when a replacement parser cannot be created, the scan rejects and the other parsers report nothing more', async () => {
+    let releaseSlowBatch: () => void = () => {};
+    const slowParser: BatchParser = {
+      parse: (files, options) =>
+        new Promise((resolve) => {
+          releaseSlowBatch = () => resolve(createInProcessBatchParser().parse(files, options));
+        }),
+      terminate: () => {},
+    };
+    const failingParser: BatchParser = { parse: () => Promise.reject(new Error('worker crashed')), terminate: () => {} };
+    const parsers = [failingParser, slowParser];
+    let parsersCreated = 0;
+    const createParser = () => {
+      const parser = parsers[parsersCreated++];
+      if (!parser) {
+        throw new Error('workers are blocked');
+      }
+      return parser;
+    };
+    const reportedBatches: number[] = [];
+
+    const scanning = parseFiles({
+      files: twoBatches(),
+      options: PLAIN_OPTIONS,
+      createParser,
+      workerCount: 2,
+      onBatch: ({ length }) => reportedBatches.push(length),
+    });
+    await expect(scanning).rejects.toThrow('workers are blocked');
+    releaseSlowBatch();
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(reportedBatches).toEqual([]);
+  });
+
+  test('aborting terminates a parser that is still parsing and settles the scan', async () => {
+    const controller = new AbortController();
+    let terminateCount = 0;
+    let rejectParse: (reason: Error) => void = () => {};
+    let markParseStarted: () => void = () => {};
+    const parseStarted = new Promise<void>((resolve) => (markParseStarted = resolve));
+    const hangingParser: BatchParser = {
+      parse: () =>
+        new Promise((_, reject) => {
+          rejectParse = reject;
+          markParseStarted();
+        }),
+      terminate: () => {
+        terminateCount++;
+        rejectParse(new Error('terminated'));
+      },
+    };
+    const reportedBatches: number[] = [];
+
+    const scanning = parseFiles({
+      files: twoBatches(),
+      options: PLAIN_OPTIONS,
+      createParser: () => hangingParser,
+      workerCount: 1,
+      signal: controller.signal,
+      onBatch: ({ length }) => reportedBatches.push(length),
+    });
+    await parseStarted;
+    controller.abort();
+
+    await expect(scanning).resolves.toBeUndefined();
+    expect(terminateCount).toBeGreaterThan(0);
+    expect(reportedBatches).toEqual([]);
+  });
+});
+
 describe('createBrowserBatchParser', () => {
   class FakeWorker {
     static latest: FakeWorker;
