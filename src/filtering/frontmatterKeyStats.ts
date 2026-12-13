@@ -138,7 +138,10 @@ const MOSTLY_UNIQUE_SHARE = 0.9;
 /** Below this many notes a short list of values is more useful than a claim about uniqueness. */
 const MOSTLY_UNIQUE_MIN_NOTES = 10;
 
-/** True for a key such as `title`, where listing every value would repeat the note list. */
-export function hasMostlyUniqueValues({ noteCount, distinctValueCount }: FrontmatterKeyStats): boolean {
-  return noteCount >= MOSTLY_UNIQUE_MIN_NOTES && distinctValueCount >= noteCount * MOSTLY_UNIQUE_SHARE;
+/**
+ * True for a key such as `title`, where listing every value would repeat the note list.
+ * Always false for a list key, whose distinct items are counted singly and so cannot be compared with the note count.
+ */
+export function hasMostlyUniqueValues({ type, noteCount, distinctValueCount }: FrontmatterKeyStats): boolean {
+  return type !== 'list' && noteCount >= MOSTLY_UNIQUE_MIN_NOTES && distinctValueCount >= noteCount * MOSTLY_UNIQUE_SHARE;
 }

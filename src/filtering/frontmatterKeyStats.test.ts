@@ -120,6 +120,10 @@ describe('hasMostlyUniqueValues', () => {
     expect(hasMostlyUniqueValues({ ...titleLike, distinctValueCount: 4 })).toBe(false);
   });
 
+  test('is false for a list key, whose items are counted singly', () => {
+    expect(hasMostlyUniqueValues({ ...titleLike, key: 'tags', type: 'list', noteCount: 12, distinctValueCount: 36 })).toBe(false);
+  });
+
   test('is false for a handful of notes, where listing the values is more useful', () => {
     expect(hasMostlyUniqueValues({ ...titleLike, noteCount: 3, distinctValueCount: 3 })).toBe(false);
   });

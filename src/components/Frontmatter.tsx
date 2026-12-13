@@ -198,12 +198,12 @@ function KeyDetail({ stats, matchedCount }: { stats: FrontmatterKeyStats; matche
   );
 }
 
-/** Why a key lists no values: all of them differ, or the key holds only objects or nothing. */
+/** Why a key lists no values: almost all of them differ, or the key holds only objects or nothing. */
 function describeUnlistedValues(stats: FrontmatterKeyStats): string {
   if (stats.distinctValueCount === 0) {
     return stats.type === 'empty' ? 'Every value is empty.' : 'Values of this type are not listed.';
   }
-  return `${formatCount(stats.distinctValueCount)} unique values`;
+  return `${formatCount(stats.distinctValueCount)} different values, almost one per note`;
 }
 
 /** Every frontmatter key in the filtered notes with its coverage and type, and the values of the selected key. */
