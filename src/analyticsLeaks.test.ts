@@ -278,3 +278,57 @@ test('a rescan that cannot list a folder still being scanned leaves that scan to
 
   expect(trackedEvents.map((event) => event.name)).toEqual(['problem_seen', 'folder_opened']);
 });
+
+test('a rescan through a drop that cannot list a folder still being scanned leaves that scan to report the open', async () => {
+  const { gate: firstScanGate, open: releaseFirstScan } = createGate();
+  useAppStore.setState({ createBatchParser: createGatedBatchParser(firstScanGate) });
+  await useAppStore.getState().openSource(SOURCES.dropped());
+  useAppStore.setState({ createBatchParser: createInProcessBatchParser });
+
+  await useAppStore.getState().openSource(withProbe(SOURCES.dropped(), () => Promise.reject(new Error('folder moved'))));
+  releaseFirstScan();
+  await vi.waitFor(() => expect(useAppStore.getState().scan.status).toBe('done'));
+
+  expect(trackedEvents.map((event) => event.name)).toEqual(['problem_seen', 'folder_opened']);
+});
+
+test('a rescan that another folder overtakes while it is listed leaves the first scan to report the open', async () => {
+  const { gate: firstScanGate, open: releaseFirstScan } = createGate();
+  const { gate: rescanListingGate, open: releaseRescanListing } = createGate();
+  const { gate: otherListingGate, open: releaseOtherListing } = createGate();
+  const rescanSource = SOURCES.dropped();
+  const otherSource = createPickerSource(asPickerHandle('another-folder', tree));
+  useAppStore.setState({ createBatchParser: createGatedBatchParser(firstScanGate) });
+  await useAppStore.getState().openSource(SOURCES.dropped());
+  useAppStore.setState({ createBatchParser: createInProcessBatchParser });
+
+  const rescan = useAppStore
+    .getState()
+    .openSource(withProbe(rescanSource, () => rescanListingGate.then(() => rescanSource.probe())));
+  const otherOpen = useAppStore
+    .getState()
+    .openSource(withProbe(otherSource, () => otherListingGate.then(() => otherSource.probe())));
+  releaseFirstScan();
+  await vi.waitFor(() => expect(useAppStore.getState().scan.status).toBe('done'));
+  releaseRescanListing();
+  releaseOtherListing();
+  await Promise.all([rescan, otherOpen]);
+  await vi.waitFor(() => expect(useAppStore.getState().scan.status).toBe('done'));
+
+  expect(trackedEvents.map((event) => event.name === 'folder_opened' && event.method)).toEqual(['drop', 'picker']);
+});
+
+test('a settings change while a chosen folder is first listed still reports that open once', async () => {
+  const { gate: listingGate, open: releaseListing } = createGate();
+  const pickerSource = SOURCES.picker();
+  const firstOpen = useAppStore
+    .getState()
+    .openSource(withProbe(pickerSource, () => listingGate.then(() => pickerSource.probe())));
+
+  const settingsChange = useAppStore.getState().updateScanSettings({ ...DEFAULT_SCAN_SETTINGS, createdDateKey: 'date' });
+  releaseListing();
+  await Promise.all([firstOpen, settingsChange]);
+  await vi.waitFor(() => expect(useAppStore.getState().scan.status).toBe('done'));
+
+  expect(trackedEvents.map((event) => event.name)).toEqual(['folder_opened']);
+});

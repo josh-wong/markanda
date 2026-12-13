@@ -103,8 +103,8 @@ interface AppState {
   scan: ScanState;
   /** Swapped in by tests, which have no module workers. */
   createBatchParser: () => BatchParser;
-  /** `settings_changed` lists and scans the source again without reporting a folder open. */
-  openSource: (source: FileSource, openReason?: OpenReason) => Promise<void>;
+  /** Listing and scanning the folder on screen again, by kind and name, reports no new folder open. */
+  openSource: (source: FileSource) => Promise<void>;
   reportOpenFolderError: (message: string) => void;
 }
 
@@ -116,11 +116,10 @@ let latestOpenRequestId = 0;
 // The source still being listed, so a settings change re-lists what the user last asked for.
 let sourceBeingListed: FileSource | null = null;
 
-type OpenReason = 'chosen' | 'settings_changed';
-
-// A settings change can abort the scan of a folder the user just chose, so a chosen folder is
-// reported by the first scan of it that finishes, not only by the scan the choice started.
-// Keyed by source so that an older folder's scan cannot report or clear a newer choice.
+// A rescan or a settings change can abort a folder's first scan, so a folder is reported by the
+// first scan of it that finishes, not only by the scan that put it on screen. An entry is added only
+// when a scan starts, and keyed by source, so a listing that fails or goes stale cannot take over an
+// open, and an older folder's scan cannot report or clear a newer one.
 const unreportedSources = new WeakSet<FileSource>();
 
 /**
@@ -161,7 +160,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     const { openedFolder, openSource } = get();
     const sourceToList = sourceBeingListed ?? openedFolder?.source;
     if (sourceToList) {
-      await openSource(sourceToList, 'settings_changed');
+      await openSource(sourceToList);
     }
   },
 
@@ -172,19 +171,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   dismissOpenFolderError: () => set({ openFolderError: null }),
   scan: createIdleScan(),
   createBatchParser: createBrowserBatchParser,
-  openSource: async (source, openReason = 'chosen') => {
+  openSource: async (source) => {
     const openRequestId = ++latestOpenRequestId;
     sourceBeingListed = source;
-    if (openReason === 'chosen') {
-      const sourceOnScreen = get().openedFolder?.source;
-      // Choosing the folder on screen again is a rescan, which reports no open of its own. It aborts
-      // that folder's first scan, though, so it takes over an open that scan has not reported yet.
-      const isRescan = sourceOnScreen !== undefined && isSameFolder(sourceOnScreen, source);
-      const isOpenUnreported = isRescan ? unreportedSources.delete(sourceOnScreen) : true;
-      if (isOpenUnreported) {
-        unreportedSources.add(source);
-      }
-    }
     set({ openFolderError: null, isOpeningFolder: true });
     try {
       // Dialect detection reads the top-level names before the ignore rules drop any of them.
@@ -194,9 +183,16 @@ export const useAppStore = create<AppState>((set, get) => ({
       ]);
       if (openRequestId === latestOpenRequestId) {
         const openedFolder = { source, files, dialect: detectDialect(topLevelNames) };
+        const sourceOnScreen = get().openedFolder?.source;
+        const isRescan = sourceOnScreen !== undefined && isSameFolder(sourceOnScreen, source);
+        // A rescan reports no open of its own, but its scan aborts the one running on screen, so it
+        // takes over an open that scan has not reported yet.
+        const isOpenUnreported = isRescan ? unreportedSources.delete(sourceOnScreen) : true;
+        if (isOpenUnreported) {
+          unreportedSources.add(source);
+        }
         // A filter names folders, tags and keys of one folder, so another folder starts unfiltered.
-        const keepsFilter = isSameFolder(get().openedFolder?.source, source);
-        set({ openedFolder, isOpenedFolderStale: false, ...(keepsFilter ? {} : { filter: EMPTY_FILTER, openNotePath: null }) });
+        set({ openedFolder, isOpenedFolderStale: false, ...(isRescan ? {} : { filter: EMPTY_FILTER, openNotePath: null }) });
         void scanFolder(openedFolder);
       }
     } catch (error) {
