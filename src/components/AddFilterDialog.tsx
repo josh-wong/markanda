@@ -84,11 +84,13 @@ function AddFilterForm({ onDone }: { onDone: () => void }) {
 /** Counts show what each choice would leave, so they ignore the filter's own entry for that facet. */
 function useFacetMatch(facet: Facet) {
   const filterEngine = useAppStore((state) => state.scan.filterEngine);
+  const indexGeneration = useAppStore((state) => state.scan.indexGeneration);
   const filter = useAppStore((state) => state.filter);
   // A `{ fmKey }` facet is a new object every render, so the memo keys on its text.
   const facetId = typeof facet === 'object' ? `fm:${facet.fmKey}` : facet;
+  // The index changes in place during a scan, so only the generation tells the dialog to count again.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  return useMemo(() => ({ filterEngine, matched: filterEngine.match(withoutFacet(filter, facet)) }), [filterEngine, filter, facetId]);
+  return useMemo(() => ({ filterEngine, matched: filterEngine.match(withoutFacet(filter, facet)) }), [filterEngine, indexGeneration, filter, facetId]);
 }
 
 function useApplyFilter(onDone: () => void): (change: (filter: FilterState) => FilterState) => void {
@@ -143,13 +145,15 @@ function FrontmatterChoice({ onDone }: { onDone: () => void }) {
 
 function FrontmatterKeyChoice({ onChooseKey }: { onChooseKey: (key: string) => void }) {
   const filterEngine = useAppStore((state) => state.scan.filterEngine);
+  const indexGeneration = useAppStore((state) => state.scan.indexGeneration);
   const filter = useAppStore((state) => state.filter);
   const options = useMemo(
     () =>
       filterEngine
         .aggregate('frontmatterKeyCounts', filterEngine.match(filter))
         .map(({ key, noteCount }) => ({ id: key, label: key, noteCount })),
-    [filterEngine, filter],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [filterEngine, indexGeneration, filter],
   );
   return <FacetList searchLabel="Search frontmatter keys" options={options} onChoose={onChooseKey} />;
 }
