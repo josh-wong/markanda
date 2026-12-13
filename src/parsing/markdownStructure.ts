@@ -29,6 +29,8 @@ interface TextPiece {
   start: number;
   end: number;
   text: string;
+  /** An escaped or referenced `#`, which must not start a tag with the word that follows. */
+  isLiteralHash?: true;
 }
 
 interface OffsetRange {
@@ -139,12 +141,13 @@ export function walkMarkdown(body: string, options: MarkdownOptions): MarkdownSt
         codeSpanPieces.push({ ...rangeOf(token), text: this.sliceSerialize(token) });
       },
       characterEscapeValue(this: SerializingContext, token: Token) {
-        pieces.push({ ...openEscapeOrReference, text: this.sliceSerialize(token) });
+        const text = this.sliceSerialize(token);
+        pieces.push({ ...openEscapeOrReference, text, ...(text === '#' && { isLiteralHash: true as const }) });
       },
       characterReferenceValue(this: SerializingContext, token: Token) {
         const marker = body[token.start.offset - 1];
         const text = decodeCharacterReference(this.sliceSerialize(token), marker);
-        pieces.push({ ...openEscapeOrReference, text });
+        pieces.push({ ...openEscapeOrReference, text, ...(text === '#' && { isLiteralHash: true as const }) });
       },
     },
   } as unknown as HtmlExtension;
@@ -157,7 +160,7 @@ export function walkMarkdown(body: string, options: MarkdownOptions): MarkdownSt
   // Definitions are compiled before the rest of the document, so the pieces are not in source order.
   pieces.sort((first, second) => first.start - second.start);
   const prosePieces = withoutRanges(pieces, mergeRanges(nonProseRanges));
-  structure.proseText = joinPieces(prosePieces);
+  structure.proseText = joinPieces(prosePieces, body, { splitAfterLiteralHash: true });
   for (const { level } of headingRanges) {
     structure.headings[level - 1] = (structure.headings[level - 1] ?? 0) + 1;
   }
@@ -166,7 +169,7 @@ export function walkMarkdown(body: string, options: MarkdownOptions): MarkdownSt
     const headingPieces = [...prosePieces, ...codeSpanPieces]
       .filter((piece) => piece.start >= firstHeadingOne.start && piece.end <= firstHeadingOne.end)
       .sort((first, second) => first.start - second.start);
-    structure.firstHeadingOneText = joinPieces(headingPieces).replace(/\s+/g, ' ').trim();
+    structure.firstHeadingOneText = joinPieces(headingPieces, body).replace(/\s+/g, ' ').trim();
   }
   return structure;
 }
@@ -218,13 +221,30 @@ function withoutRanges(sortedPieces: TextPiece[], mergedRanges: OffsetRange[]): 
   return kept;
 }
 
-/** Pieces that touch in the source join directly; a gap (markup, a line ending) becomes a newline. */
-function joinPieces(sortedPieces: TextPiece[]): string {
+// Emphasis, strikethrough and code-span markers sit inside a word without ending it: `**bold**ed`, `un*frigging*believable`.
+const WORD_INTERNAL_MARKUP = /^[*_~`]+$/;
+
+/**
+ * Pieces that touch in the source, or that only emphasis or code-span markers separate, join
+ * directly; any other gap (a line ending, a link, a heading marker) becomes a newline. With
+ * `splitAfterLiteralHash`, an escaped `#` is followed by a newline so that `\#word` is not read as a tag.
+ */
+function joinPieces(
+  sortedPieces: TextPiece[],
+  body: string,
+  { splitAfterLiteralHash = false } = {},
+): string {
   const parts: string[] = [];
   let previousEnd = -1;
+  let previousWasLiteralHash = false;
   for (const piece of sortedPieces) {
-    parts.push(piece.start === previousEnd ? '' : '\n', piece.text);
+    const isContinuation =
+      previousEnd !== -1 &&
+      !(splitAfterLiteralHash && previousWasLiteralHash) &&
+      (piece.start === previousEnd || WORD_INTERNAL_MARKUP.test(body.slice(previousEnd, piece.start)));
+    parts.push(isContinuation ? '' : '\n', piece.text);
     previousEnd = piece.end;
+    previousWasLiteralHash = piece.isLiteralHash === true;
   }
   return parts.join('');
 }

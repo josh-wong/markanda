@@ -141,6 +141,10 @@ describe('edge-case fixtures', () => {
 });
 
 describe('body structure', () => {
+  test('an escaped hash does not start a tag', () => {
+    expect(parseText('use \\#hashtag or &#35;other, and #real').tags).toEqual(['real']);
+  });
+
   test('text in code blocks, inline code, HTML comments and math never becomes words or tags', () => {
     const note = parseText(
       [

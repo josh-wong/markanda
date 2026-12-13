@@ -44,3 +44,36 @@ describe('the first heading one title', () => {
     expect(proseOf('# Using `git rebase` well')).toBe('\nUsing \n well');
   });
 });
+
+describe('words around inline markup', () => {
+  test.each([
+    ['**bold**ed', 'bolded'],
+    ['un*frigging*believable', 'unfriggingbelievable'],
+    ['~~old~~er and _quick_ one', 'older and quick one'],
+  ])('%j stays one word when markup sits inside it, %j', (body, expected) => {
+    expect(proseOf(body)).toBe(`\n${expected}`);
+  });
+
+  test('a link between two words still separates them', () => {
+    expect(proseOf('see[a link](https://example.com)here')).toBe('\nsee\na link\nhere');
+  });
+
+  test('a line ending between emphasised words still separates them', () => {
+    expect(proseOf('**one**\n**two**')).toBe('\none\ntwo');
+  });
+});
+
+describe('an escaped hash', () => {
+  test.each([
+    ['use \\#hashtag here', '\nuse #\nhashtag here'],
+    ['use &#35;hashtag here', '\nuse #\nhashtag here'],
+    ['C\\#', '\nC#'],
+  ])('%j is not followed directly by a word, so it cannot start a tag', (body, expected) => {
+    expect(proseOf(body)).toBe(expected);
+  });
+
+  test('a heading title keeps an escaped hash against its word', () => {
+    const structure = walkMarkdown('# Use \\#hashtag', { singleDollarMath: false });
+    expect(structure.firstHeadingOneText).toBe('Use #hashtag');
+  });
+});
