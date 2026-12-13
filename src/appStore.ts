@@ -123,6 +123,14 @@ type OpenReason = 'chosen' | 'settings_changed';
 // Keyed by source so that an older folder's scan cannot report or clear a newer choice.
 const unreportedSources = new WeakSet<FileSource>();
 
+/**
+ * A folder input or a drop builds a new source object on every choice, so this compares what
+ * names the folder. Two folders of the same kind and name count as one.
+ */
+function isSameFolder(previousSource: FileSource | undefined, source: FileSource): boolean {
+  return previousSource?.kind === source.kind && previousSource.rootName === source.rootName;
+}
+
 export const useAppStore = create<AppState>((set, get) => ({
   activeTab: 'Overview',
   selectTab: (tab) => {
@@ -168,7 +176,14 @@ export const useAppStore = create<AppState>((set, get) => ({
     const openRequestId = ++latestOpenRequestId;
     sourceBeingListed = source;
     if (openReason === 'chosen') {
-      unreportedSources.add(source);
+      const sourceOnScreen = get().openedFolder?.source;
+      // Choosing the folder on screen again is a rescan, which reports no open of its own. It aborts
+      // that folder's first scan, though, so it takes over an open that scan has not reported yet.
+      const isRescan = sourceOnScreen !== undefined && isSameFolder(sourceOnScreen, source);
+      const isOpenUnreported = isRescan ? unreportedSources.delete(sourceOnScreen) : true;
+      if (isOpenUnreported) {
+        unreportedSources.add(source);
+      }
     }
     set({ openFolderError: null, isOpeningFolder: true });
     try {
@@ -180,19 +195,13 @@ export const useAppStore = create<AppState>((set, get) => ({
       if (openRequestId === latestOpenRequestId) {
         const openedFolder = { source, files, dialect: detectDialect(topLevelNames) };
         // A filter names folders, tags and keys of one folder, so another folder starts unfiltered.
-        // A folder input or a drop builds a new source object on every choice, so compare what names the folder.
-        const previousSource = get().openedFolder?.source;
-        const isSameFolder = previousSource?.kind === source.kind && previousSource.rootName === source.rootName;
-        set({ openedFolder, isOpenedFolderStale: false, ...(isSameFolder ? {} : { filter: EMPTY_FILTER, openNotePath: null }) });
+        const keepsFilter = isSameFolder(get().openedFolder?.source, source);
+        set({ openedFolder, isOpenedFolderStale: false, ...(keepsFilter ? {} : { filter: EMPTY_FILTER, openNotePath: null }) });
         void scanFolder(openedFolder);
       }
     } catch (error) {
       if (openRequestId !== latestOpenRequestId) {
         return;
-      }
-      // A failed re-list leaves the chosen folder's first scan running, and that scan still reports it.
-      if (openReason === 'chosen') {
-        unreportedSources.delete(source);
       }
       track({ name: 'problem_seen', problem: 'scan_failed' });
       const reason = error instanceof Error ? error.message : 'Unknown error';

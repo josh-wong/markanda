@@ -228,3 +228,53 @@ test('a settings change that cannot re-list a folder still being scanned leaves 
 
   expect(trackedEvents.map((event) => event.name)).toEqual(['problem_seen', 'folder_opened']);
 });
+
+test.each(Object.keys(SOURCES) as (keyof typeof SOURCES)[])(
+  'choosing the open folder again through the %s rescans it and reports no new open',
+  async (sourceKind) => {
+    await openAndScan(SOURCES[sourceKind]());
+    trackedEvents.length = 0;
+
+    await openAndScan(SOURCES[sourceKind]());
+
+    expect(trackedEvents).toEqual([]);
+  },
+);
+
+test('choosing a folder with another name reports a new open', async () => {
+  await openAndScan(SOURCES.picker());
+  trackedEvents.length = 0;
+
+  await openAndScan(createPickerSource(asPickerHandle('another-folder', tree)));
+
+  expect(trackedEvents.map((event) => event.name)).toEqual(['folder_opened']);
+});
+
+test('a rescan that aborts the first scan of a folder reports that open once', async () => {
+  const { gate: firstScanGate } = createGate();
+  const pickerSource = SOURCES.picker();
+  useAppStore.setState({ createBatchParser: createGatedBatchParser(firstScanGate) });
+  await useAppStore.getState().openSource(pickerSource);
+  useAppStore.setState({ createBatchParser: createInProcessBatchParser });
+
+  await openAndScan(pickerSource);
+
+  expect(trackedEvents.map((event) => event.name)).toEqual(['folder_opened']);
+});
+
+test('a rescan that cannot list a folder still being scanned leaves that scan to report the open', async () => {
+  const { gate: firstScanGate, open: releaseFirstScan } = createGate();
+  const pickerSource = SOURCES.picker();
+  let probeCount = 0;
+  const revokedAfterFirstProbe = withProbe(pickerSource, () =>
+    ++probeCount === 1 ? pickerSource.probe() : Promise.reject(new Error('handle revoked')),
+  );
+  useAppStore.setState({ createBatchParser: createGatedBatchParser(firstScanGate) });
+  await useAppStore.getState().openSource(revokedAfterFirstProbe);
+
+  await useAppStore.getState().openSource(revokedAfterFirstProbe);
+  releaseFirstScan();
+  await vi.waitFor(() => expect(useAppStore.getState().scan.status).toBe('done'));
+
+  expect(trackedEvents.map((event) => event.name)).toEqual(['problem_seen', 'folder_opened']);
+});
