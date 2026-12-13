@@ -230,6 +230,26 @@ describe('dates', () => {
     expect(note.createdSource).toBe('filename');
   });
 
+  test.each(['Draft 3', 'Chapter 7', 'January 5, 2026', '2026-13-05'])(
+    'the frontmatter value "%s" is not a date, so the file time stands in, marked mtime',
+    (value) => {
+      const note = parseText(`---\ncreated: ${value}\n---\n`);
+
+      expect(note.createdSource).toBe('mtime');
+    },
+  );
+
+  test.each([
+    ['2026-01-02 10:00', '2026-01-02T10:00:00Z'],
+    ['2026-01-02T10:00:30', '2026-01-02T10:00:30Z'],
+    ['2026-01-02T10:00:00+02:00', '2026-01-02T08:00:00Z'],
+  ])('the frontmatter date-time %s is read as %s, whatever the viewer time zone', (value, utcEquivalent) => {
+    const note = parseText(`---\ncreated: "${value}"\n---\n`);
+
+    expect(note.created).toBe(utcDay(utcEquivalent));
+    expect(note.createdSource).toBe('frontmatter');
+  });
+
   test('a look-alike date in the file name is ignored and the file time stands in, marked mtime', () => {
     const note = parseText('text', {}, '2026-02-31 not real.md');
 

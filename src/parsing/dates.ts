@@ -2,6 +2,9 @@ import type { CreatedSource } from './parsedNote';
 
 const DEFAULT_CREATED_KEYS = ['created', 'date', 'created_at', 'published'];
 const DEFAULT_MODIFIED_KEYS = ['updated', 'modified', 'last_modified'];
+// `YYYY-MM-DD`, optionally followed by a time and a zone. Date.parse also accepts text such as
+// `Draft 3`, which it reads as a date in 2001, so only this shape counts as a frontmatter date.
+const ISO_DATE_TIME = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(Z|[+-]\d{2}:\d{2})?)?$/;
 const DATE_IN_FILE_NAME = /(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)/;
 
 export interface DateKeys {
@@ -61,11 +64,17 @@ function firstDateInFrontmatter(fm: Record<string, unknown> | null, candidateKey
   return null;
 }
 
+/** Reads a date with no time as midnight UTC, and a time with no zone as UTC, so the result does not depend on the viewer's time zone. */
 function toMilliseconds(value: unknown): number | null {
   if (typeof value !== 'string') {
     return null;
   }
-  const milliseconds = Date.parse(value.trim());
+  const match = ISO_DATE_TIME.exec(value.trim());
+  if (!match) {
+    return null;
+  }
+  const [, date, time, zone] = match;
+  const milliseconds = Date.parse(time ? `${date}T${time}${zone ?? 'Z'}` : (date as string));
   return Number.isNaN(milliseconds) ? null : milliseconds;
 }
 
