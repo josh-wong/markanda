@@ -1,7 +1,9 @@
 import { useEffect } from 'react';
 import { useAppStore, type ScanState } from './appStore';
+import { FilterBar } from './components/FilterBar';
 import { FirstRunScreen } from './components/FirstRunScreen';
-import { ScanSettingsDialog } from './components/ScanSettingsDialog';
+import { TopBar } from './components/TopBar';
+import { ViewPanel } from './components/ViewPanel';
 import { preventBrowserFileDrop } from './preventBrowserFileDrop';
 import { TAB_NAMES } from './tabs';
 
@@ -45,19 +47,29 @@ export function App() {
   const selectTab = useAppStore((state) => state.selectTab);
   const openedFolder = useAppStore((state) => state.openedFolder);
   const openFolderError = useAppStore((state) => state.openFolderError);
+  const dismissOpenFolderError = useAppStore((state) => state.dismissOpenFolderError);
+  const isStale = useAppStore((state) => state.isOpenedFolderStale);
   const scan = useAppStore((state) => state.scan);
 
   useEffect(preventBrowserFileDrop, []);
 
   return (
     <>
-      <header className="top-bar">
-        <span className="app-title">Markanda</span>
-        <ScanSettingsDialog />
-      </header>
-      {openFolderError && <p role="alert">{openFolderError}</p>}
+      <TopBar />
+      {openFolderError && (
+        <div role="alert" className="error-banner">
+          <span>
+            {openFolderError}
+            {isStale && ' The notes shown are from the last scan that worked.'}
+          </span>
+          <button type="button" onClick={dismissOpenFolderError}>
+            Dismiss
+          </button>
+        </div>
+      )}
       {openedFolder ? (
         <>
+          <FilterBar />
           <nav aria-label="Views">
             <ul className="tab-list">
               {TAB_NAMES.map((tabName) => (
@@ -75,13 +87,14 @@ export function App() {
           </nav>
           <main>
             <h1>{activeTab}</h1>
-            <p>
+            <p className={isStale ? 'stale-count' : undefined}>
               Opened {openedFolder.source.rootName}: {openedFolder.files.length} {openedFolder.files.length === 1 ? 'file' : 'files'} to scan.
             </p>
             <ScanProgress scan={scan} />
             {openedFolder.files.length === 0 && (
               <p>The folder is empty, or every file sits in an ignored folder. Check the ignore list in Settings.</p>
             )}
+            <ViewPanel tab={activeTab} />
           </main>
         </>
       ) : (

@@ -20,7 +20,8 @@ test('an empty ignore result shows no progress line', async ({ page }) => {
   await page.getByRole('button', { name: 'Save' }).click();
 
   await expect(page.getByText('Opened logseq: 0 files to scan.')).toBeVisible();
-  await expect(page.getByRole('status')).toHaveCount(0);
+  await expect(page.getByRole('progressbar')).toHaveCount(0);
+  await expect(page.getByText(/^Parsed /)).toHaveCount(0);
 });
 
 test('a parser worker that fails to start leaves an error instead of a stuck progress bar', async ({ page }) => {

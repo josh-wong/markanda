@@ -1,12 +1,8 @@
 import { useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { useAppStore } from '../appStore';
-import {
-  isDirectoryPickerAvailable,
-  pickFolderWithPicker,
-  sourceFromDrop,
-  sourceFromFolderInput,
-} from '../ingestion/openFolder';
+import { sourceFromDrop } from '../ingestion/openFolder';
 import { BraveHint } from './BraveHint';
+import { useFolderChooser } from './useFolderChooser';
 
 const SOURCE_URL = 'https://github.com/josh-wong/markanda';
 
@@ -23,38 +19,11 @@ interface FirstRunScreenProps {
 export function FirstRunScreen({ consentPanel }: FirstRunScreenProps) {
   const openSource = useAppStore((state) => state.openSource);
   const reportOpenFolderError = useAppStore((state) => state.reportOpenFolderError);
+  const { chooseFolder, chooseWithFolderInput, folderInput, hasDirectoryPicker } = useFolderChooser();
   const isOpeningFolder = useAppStore((state) => state.isOpeningFolder);
-  const folderInputRef = useRef<HTMLInputElement>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   // dragenter and dragleave also fire for every child the pointer crosses, so count them.
   const dragDepthRef = useRef(0);
-  const hasDirectoryPicker = isDirectoryPickerAvailable();
-
-  async function chooseFolder() {
-    if (!hasDirectoryPicker) {
-      folderInputRef.current?.click();
-      return;
-    }
-    try {
-      const source = await pickFolderWithPicker();
-      if (source) {
-        await openSource(source);
-      }
-    } catch (error) {
-      reportOpenFolderError(error instanceof Error ? error.message : 'The folder picker failed.');
-    }
-  }
-
-  async function openFromFolderInput(inputElement: HTMLInputElement) {
-    const source = inputElement.files ? sourceFromFolderInput(inputElement.files) : null;
-    // Reset so choosing the same folder again still fires a change event.
-    inputElement.value = '';
-    if (!source) {
-      reportOpenFolderError('That folder has no files in it.');
-      return;
-    }
-    await openSource(source);
-  }
 
   function openFromDrop(event: DragEvent<HTMLElement>) {
     event.preventDefault();
@@ -108,21 +77,13 @@ export function FirstRunScreen({ consentPanel }: FirstRunScreenProps) {
           Choose folder
         </button>
         {hasDirectoryPicker && (
-          <button type="button" className="link-button" onClick={() => folderInputRef.current?.click()}>
+          <button type="button" className="link-button" onClick={chooseWithFolderInput}>
             Use the folder input instead
           </button>
         )}
         {isOpeningFolder && <p role="status">Reading the folder…</p>}
         <p className="hint">Works with Obsidian, VS Code, Logseq, Typora, Hugo and any folder of .md files</p>
-        <input
-          ref={folderInputRef}
-          type="file"
-          hidden
-          aria-label="Folder input"
-          // React has no typed prop for the non-standard attribute.
-          {...{ webkitdirectory: '' }}
-          onChange={(event) => void openFromFolderInput(event.currentTarget)}
-        />
+        {folderInput}
       </section>
 
       <BraveHint />

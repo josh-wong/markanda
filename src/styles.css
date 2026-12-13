@@ -3,8 +3,20 @@
   font-family: system-ui, sans-serif;
 }
 
+/* The theme button pins one scheme. Every light-dark() token below follows color-scheme. */
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
 body {
   margin: 0;
+  /* Explicit, so tools that cannot see the browser's themed canvas still read the page as dark. */
+  background: Canvas;
+  color: CanvasText;
 }
 
 .top-bar,
@@ -14,9 +26,9 @@ main {
 
 .top-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
+  gap: 0.5rem 1rem;
 }
 
 .app-title {
@@ -55,6 +67,260 @@ main {
   --accent-color: light-dark(#2457d6, #8fb0ff);
   --on-accent-color: light-dark(#ffffff, #10131a);
   --callout-background: light-dark(#eaf0ff, #1c2740);
+  --warning-color: light-dark(#8a4b00, #ffc46b);
+  --chip-background: light-dark(#e7eeff, #26335a);
+  --chip-color: light-dark(#1b3fa0, #c9d8ff);
+
+  /* Okabe-Ito, the colour-blind-safe set, with the darkest hues lifted on the dark theme. */
+  --chart-1: light-dark(#0072b2, #56b4e9);
+  --chart-2: light-dark(#e69f00, #f0b429);
+  --chart-3: light-dark(#009e73, #2fc9a0);
+  --chart-4: light-dark(#cc79a7, #e29bc4);
+  --chart-5: light-dark(#d55e00, #ff8c42);
+  --chart-6: light-dark(#6b6b6b, #b5b5b5);
+  --chart-text: light-dark(#1d1f23, #e6e8ec);
+  --chart-grid: light-dark(#d5d9e0, #3a3f4b);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.filter-spacer {
+  flex: 1;
+}
+
+.folder-status {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--border-color);
+  border-radius: 0.5rem;
+}
+
+.folder-name {
+  font-weight: 600;
+}
+
+.stale-count {
+  color: var(--warning-color);
+}
+
+.error-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0.5rem 1.5rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--warning-color);
+  border-radius: 0.5rem;
+  color: var(--warning-color);
+}
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.75rem 1.5rem;
+  border-top: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2.25rem;
+  padding: 0 0.25rem 0 0.875rem;
+  border-radius: 999px;
+  background: var(--chip-background);
+  color: var(--chip-color);
+  font-weight: 500;
+}
+
+.filter-chip button {
+  width: 1.75rem;
+  min-height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: inherit;
+  font-size: 1.125rem;
+  line-height: 1;
+}
+
+.add-filter-button {
+  min-height: 2.25rem;
+  border-style: dashed;
+  border-radius: 999px;
+}
+
+.filter-search {
+  min-height: 2.25rem;
+  width: 15rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--border-color);
+  border-radius: 0.5rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.chart {
+  margin: 0;
+  padding: 1.25rem;
+  border: 1px solid var(--border-color);
+  border-radius: 0.75rem;
+}
+
+.chart h2 {
+  margin: 0 0 0.25rem;
+  font-size: 0.9375rem;
+}
+
+.chart-description {
+  margin: 0 0 0.75rem;
+  font-size: 0.8125rem;
+  opacity: 0.85;
+}
+
+.chart-plot {
+  min-height: 15rem;
+}
+
+.chart-toggle {
+  min-height: 2rem;
+  padding: 0;
+}
+
+.chart-table-scroll {
+  max-height: 20rem;
+  overflow: auto;
+}
+
+.chart-table-scroll table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.chart-table-scroll th,
+.chart-table-scroll td {
+  padding: 0.375rem 0.75rem;
+  border-bottom: 1px solid var(--border-color);
+  text-align: left;
+}
+
+.chart-table-scroll td {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.add-filter-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.add-filter-form h2 {
+  margin: 0;
+}
+
+.add-filter-form label,
+.range-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.range-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.add-filter-form select,
+.add-filter-form input[type='text'],
+.add-filter-form input[type='date'],
+.add-filter-form input[type='number'] {
+  min-height: 2.25rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--border-color);
+  border-radius: 0.375rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.add-filter-form .checkbox-label {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.facet-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.facet-scroll {
+  overflow-y: auto;
+  border: 1px solid var(--border-color);
+  border-radius: 0.5rem;
+}
+
+.facet-option {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0 0.75rem;
+  cursor: pointer;
+}
+
+.facet-option-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.facet-option-count {
+  color: color-mix(in srgb, currentColor 70%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+
+.facet-option[aria-selected='true'] {
+  outline: 2px solid var(--accent-color);
+  outline-offset: -2px;
+  background: var(--callout-background);
+}
+
+.facet-key-heading {
+  margin: 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: 2px;
 }
 
 button {

@@ -1,0 +1,114 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { openFixtureThroughFolderInput } from './openFolder';
+
+async function openObsidianFixture(page: Page) {
+  await page.goto('/');
+  await openFixtureThroughFolderInput(page, 'obsidian');
+  await expect(page.getByText('Parsed 4 notes.')).toBeVisible();
+}
+
+async function pickTheme(page: Page, themeName: 'Light' | 'Dark') {
+  const themeButton = page.getByRole('button', { name: /^Theme:/ });
+  while (!(await themeButton.innerText()).includes(themeName)) {
+    await themeButton.click();
+  }
+}
+
+test('the sample chart passes axe in the light and the dark theme', async ({ page }) => {
+  await openObsidianFixture(page);
+  await expect(page.getByRole('img', { name: 'Notes per top-level folder' })).toBeVisible();
+
+  for (const themeName of ['Light', 'Dark'] as const) {
+    await pickTheme(page, themeName);
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations, themeName).toEqual([]);
+  }
+});
+
+test('the data table toggle swaps the chart for a table of the same numbers', async ({ page }) => {
+  await openObsidianFixture(page);
+
+  await page.getByRole('button', { name: 'Show data table' }).click();
+
+  await expect(page.getByRole('table', { name: 'Notes per top-level folder' })).toBeVisible();
+  await expect(page.getByRole('row', { name: 'Daily 1' })).toBeVisible();
+  await page.getByRole('button', { name: 'Show chart' }).click();
+  await expect(page.getByRole('img', { name: 'Notes per top-level folder' })).toBeVisible();
+});
+
+test('the theme button pins the colour scheme and keeps the choice after a reload', async ({ page }) => {
+  await openObsidianFixture(page);
+
+  await pickTheme(page, 'Dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.reload();
+
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+});
+
+test('a filter added with the keyboard narrows the match count and a chip removes it', async ({ page }) => {
+  await openObsidianFixture(page);
+  await expect(page.getByText('4 of 4 notes match')).toBeVisible();
+
+  await page.getByRole('button', { name: '+ Add filter' }).click();
+  await page.getByRole('combobox', { name: 'Search folders' }).press('ArrowDown');
+  await page.getByRole('combobox', { name: 'Search folders' }).press('Enter');
+
+  await expect(page.getByText('1 of 4 notes match')).toBeVisible();
+  await page.getByRole('button', { name: /^Remove filter: Folder:/ }).click();
+  await expect(page.getByText('4 of 4 notes match')).toBeVisible();
+});
+
+test('the filter dialog lists each folder with the notes it would leave', async ({ page }) => {
+  await openObsidianFixture(page);
+
+  await page.getByRole('button', { name: '+ Add filter' }).click();
+
+  await expect(page.getByRole('option', { name: 'Daily 1' })).toBeVisible();
+  await expect(page.getByRole('option', { name: 'Projects 1' })).toBeVisible();
+});
+
+test('a failed rescan keeps its error until dismissed and marks the file count out of date', async ({ page }) => {
+  await page.addInitScript(() => {
+    const state = window as unknown as { permissionRevoked: boolean };
+    const welcomeFile = new File(['# Welcome'], 'Welcome.md');
+    const vaultHandle = {
+      kind: 'directory',
+      name: 'Vault',
+      async *entries() {
+        if (state.permissionRevoked) {
+          throw new Error('permission revoked');
+        }
+        yield ['Welcome.md', { kind: 'file', getFile: () => Promise.resolve(welcomeFile) }];
+      },
+    };
+    window.showDirectoryPicker = () => Promise.resolve(vaultHandle as unknown as FileSystemDirectoryHandle);
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Choose folder' }).click();
+  await expect(page.getByText('Opened Vault: 1 file to scan.')).toBeVisible();
+
+  await page.evaluate(() => {
+    (window as unknown as { permissionRevoked: boolean }).permissionRevoked = true;
+  });
+  await page.getByRole('button', { name: 'Rescan' }).click();
+
+  await expect(page.getByRole('alert')).toContainText('permission revoked');
+  await expect(page.getByRole('status').filter({ hasText: 'out of date: the last attempt to read the folder failed' })).toBeVisible();
+  await page.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(page.getByRole('alert')).toBeHidden();
+  await expect(page.getByText(/out of date/)).toBeVisible();
+});
+
+test('Open another folder replaces the notes and clears the filter', async ({ page }) => {
+  await openObsidianFixture(page);
+  await page.getByRole('button', { name: '+ Add filter' }).click();
+  await page.getByRole('combobox', { name: 'Search folders' }).press('Enter');
+  await expect(page.getByText('1 of 4 notes match')).toBeVisible();
+
+  await page.getByLabel('Folder input').setInputFiles('fixtures/plain');
+
+  await expect(page.getByText('Opened plain: 4 files to scan.')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Remove filter:/ })).toHaveCount(0);
+});

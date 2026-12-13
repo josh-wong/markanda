@@ -165,6 +165,54 @@ test('tag counts spell each tag as on the first note in path order', () => {
   expect(engine.aggregate('tagCounts', engine.match(EMPTY_FILTER))).toEqual([{ tag: 'Project', noteCount: 2 }]);
 });
 
+describe('facet counts', () => {
+  const notes = [
+    note('Daily/a.md', { folder: 'Daily', fm: { status: 'draft', aliases: ['x', 'x', 'y'] } }),
+    note('Daily/Archive/b.md', { folder: 'Daily/Archive', fm: { status: 'done' } }),
+    note('root.md', { fm: { status: 'draft' } }),
+  ];
+
+  test('folder counts credit each note to every folder above it and skip the root', () => {
+    const { engine } = buildEngine(notes);
+
+    expect(engine.aggregate('folderCounts', engine.match(EMPTY_FILTER))).toEqual([
+      { folder: 'Daily', noteCount: 2 },
+      { folder: 'Daily/Archive', noteCount: 1 },
+    ]);
+  });
+
+  test('frontmatter key counts order the most used key first', () => {
+    const { engine } = buildEngine(notes);
+
+    expect(engine.aggregate('frontmatterKeyCounts', engine.match(EMPTY_FILTER))).toEqual([
+      { key: 'status', noteCount: 3 },
+      { key: 'aliases', noteCount: 1 },
+    ]);
+  });
+
+  test('frontmatter value counts count a repeated list item once per note', () => {
+    const { engine } = buildEngine(notes);
+
+    expect(engine.frontmatterValueCounts('aliases', engine.match(EMPTY_FILTER))).toEqual([
+      { value: 'x', noteCount: 1 },
+      { value: 'y', noteCount: 1 },
+    ]);
+  });
+
+  test('frontmatter value counts are empty for a key no note has', () => {
+    const { engine } = buildEngine(notes);
+
+    expect(engine.frontmatterValueCounts('missing', engine.match(EMPTY_FILTER))).toEqual([]);
+  });
+
+  test('frontmatter value counts follow the matched notes', () => {
+    const { engine } = buildEngine(notes);
+    const draftsOnly = engine.match({ ...EMPTY_FILTER, fm: [{ key: 'status', op: 'eq', value: 'draft' }] });
+
+    expect(engine.frontmatterValueCounts('status', draftsOnly)).toEqual([{ value: 'draft', noteCount: 2 }]);
+  });
+});
+
 describe('memoisation', () => {
   test('filters that differ only in order and letter case share one match', () => {
     const { engine } = buildEngine([note('a.md', { tags: ['x'] })]);

@@ -1,0 +1,102 @@
+import { describe, expect, test } from 'vitest';
+import {
+  addFolder,
+  addFrontmatterPresence,
+  addFrontmatterValue,
+  addTag,
+  withDateRange,
+  withWordRange,
+} from './filterEdits';
+import { EMPTY_FILTER } from './filterState';
+
+test('addFolder ignores a folder already in the filter', () => {
+  const once = addFolder(EMPTY_FILTER, 'Daily');
+
+  expect(addFolder(once, 'Daily').folders).toEqual(['Daily']);
+});
+
+describe('addTag', () => {
+  test('ignores a tag already in the filter, whatever its letter case', () => {
+    const once = addTag(EMPTY_FILTER, 'Project', 'any');
+
+    expect(addTag(once, 'project', 'any').tags.values).toEqual(['Project']);
+  });
+
+  test('takes the mode of the latest choice', () => {
+    expect(addTag(addTag(EMPTY_FILTER, 'a', 'any'), 'b', 'all').tags).toEqual({ mode: 'all', values: ['a', 'b'] });
+  });
+});
+
+describe('addFrontmatterValue', () => {
+  test('adds an equality condition for a key with none', () => {
+    expect(addFrontmatterValue(EMPTY_FILTER, 'status', 'draft').fm).toEqual([{ key: 'status', op: 'eq', value: 'draft' }]);
+  });
+
+  test('turns a second value of the same key into an either-or condition', () => {
+    const filter = addFrontmatterValue(addFrontmatterValue(EMPTY_FILTER, 'status', 'draft'), 'status', 'done');
+
+    expect(filter.fm).toEqual([{ key: 'status', op: 'in', value: ['draft', 'done'] }]);
+  });
+
+  test('ignores a value already chosen, telling the string "1" from the number 1', () => {
+    const filter = addFrontmatterValue(EMPTY_FILTER, 'rank', 1);
+
+    expect(addFrontmatterValue(filter, 'rank', 1)).toBe(filter);
+    expect(addFrontmatterValue(filter, 'rank', '1').fm).toEqual([{ key: 'rank', op: 'in', value: [1, '1'] }]);
+  });
+
+  test('keeps conditions on other keys apart', () => {
+    const filter = addFrontmatterValue(addFrontmatterValue(EMPTY_FILTER, 'a', 'x'), 'b', 'y');
+
+    expect(filter.fm).toHaveLength(2);
+  });
+});
+
+test('addFrontmatterPresence adds a presence condition once', () => {
+  const once = addFrontmatterPresence(EMPTY_FILTER, 'status', 'missing');
+
+  expect(addFrontmatterPresence(once, 'status', 'missing').fm).toEqual([{ key: 'status', op: 'missing' }]);
+});
+
+describe('withDateRange', () => {
+  test('leaves a blank bound open', () => {
+    expect(withDateRange(EMPTY_FILTER, 'modified', '2025-01-01', '').date).toEqual({ field: 'modified', from: '2025-01-01' });
+  });
+
+  test('swaps bounds given in the wrong order', () => {
+    expect(withDateRange(EMPTY_FILTER, 'modified', '2025-12-31', '2025-01-01').date).toEqual({
+      field: 'modified',
+      from: '2025-01-01',
+      to: '2025-12-31',
+    });
+  });
+
+  test('removes the date filter when both bounds are blank', () => {
+    const filter = withDateRange(EMPTY_FILTER, 'created', '2025-01-01', '2025-02-01');
+
+    expect(withDateRange(filter, 'created', '', '').date).toBeUndefined();
+  });
+});
+
+describe('withWordRange', () => {
+  test('parses both bounds', () => {
+    expect(withWordRange(EMPTY_FILTER, '10', '200').words).toEqual({ min: 10, max: 200 });
+  });
+
+  test('treats blank and non-numeric bounds as open', () => {
+    expect(withWordRange(EMPTY_FILTER, '', 'abc').words).toBeUndefined();
+    expect(withWordRange(EMPTY_FILTER, '5', '').words).toEqual({ min: 5 });
+  });
+
+  test('swaps bounds given in the wrong order', () => {
+    expect(withWordRange(EMPTY_FILTER, '200', '10').words).toEqual({ min: 10, max: 200 });
+  });
+
+  test('treats negative and fractional bounds as open', () => {
+    expect(withWordRange(EMPTY_FILTER, '-5', '2.5').words).toBeUndefined();
+  });
+
+  test('keeps a bound of zero', () => {
+    expect(withWordRange(EMPTY_FILTER, '0', '').words).toEqual({ min: 0 });
+  });
+});
