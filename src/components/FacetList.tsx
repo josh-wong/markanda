@@ -47,6 +47,8 @@ export function FacetList({ searchLabel, options, onChoose }: FacetListProps) {
   const lastPosition = shownOptions.length - 1;
   const activePosition = Math.min(highlightedPosition, Math.max(lastPosition, 0));
   const optionDomId = (position: number) => `${listId}-option-${position}`;
+  // The list is virtualised, so the active option has no element until it scrolls into the rendered window.
+  const isActiveOptionRendered = virtualizer.getVirtualItems().some((row) => row.index === activePosition && shownOptions[row.index]);
 
   useEffect(() => {
     if (shownOptions.length > 0) {
@@ -86,7 +88,7 @@ export function FacetList({ searchLabel, options, onChoose }: FacetListProps) {
         aria-expanded="true"
         aria-controls={listId}
         aria-autocomplete="list"
-        aria-activedescendant={shownOptions.length > 0 ? optionDomId(activePosition) : undefined}
+        aria-activedescendant={isActiveOptionRendered ? optionDomId(activePosition) : undefined}
         autoComplete="off"
         autoFocus
         value={searchText}
