@@ -12,7 +12,7 @@ const WIKILINK = /!?\[\[[^\]\n]*\]\]/g;
 export const DEFAULT_TAG_KEYS = ['tags', 'tag'];
 
 /**
- * Reads tags from the first matching key. A list keeps each item whole; a string splits on
+ * Reads tags from every key that matches `tagKeys`, so `tags` and `tag` both count. A list keeps each item whole; a string splits on
  * commas and spaces. Returns [] when no key matches or the value is neither.
  */
 export function tagsFromFrontmatter(fm: Record<string, unknown> | null, tagKeys: string[]): string[] {
