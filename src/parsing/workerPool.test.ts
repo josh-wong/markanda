@@ -1,0 +1,144 @@
+import { describe, expect, test } from 'vitest';
+import type { SourceFile } from '../ingestion/fileSource';
+import { PLAIN_OPTIONS } from './fixtureNotes';
+import { MAX_PARSED_FILE_BYTES } from './parseNote';
+import type { ParsedNote } from './parsedNote';
+import {
+  FILES_PER_BATCH,
+  chooseWorkerCount,
+  createInProcessBatchParser,
+  parseFiles,
+  type BatchParser,
+  type ScanProgress,
+} from './workerPool';
+
+function sourceFile(path: string, content: string, overrides: Partial<SourceFile> = {}): SourceFile {
+  const file = new File([content], path, { lastModified: 1_700_000_000_000 });
+  return { path, size: file.size, lastModified: file.lastModified, file: () => Promise.resolve(file), ...overrides };
+}
+
+async function scan(files: SourceFile[], createParser = createInProcessBatchParser, workerCount = 2) {
+  const notes: ParsedNote[] = [];
+  const progressReports: ScanProgress[] = [];
+  await parseFiles({
+    files,
+    options: PLAIN_OPTIONS,
+    createParser,
+    workerCount,
+    onBatch: (batchNotes, progress) => {
+      notes.push(...batchNotes);
+      progressReports.push(progress);
+    },
+  });
+  return { notes, progressReports };
+}
+
+describe('chooseWorkerCount', () => {
+  test.each([
+    [1, 1],
+    [2, 1],
+    [4, 3],
+    [8, 4],
+    [64, 4],
+  ])('%i cores gives %i workers', (cores, expected) => {
+    expect(chooseWorkerCount(cores)).toBe(expected);
+  });
+});
+
+describe('parseFiles', () => {
+  test('returns one record per file, in batches of 64, and reports progress for each batch', async () => {
+    const files = Array.from({ length: FILES_PER_BATCH * 2 + 5 }, (_, index) => sourceFile(`n${index}.md`, `note ${index}`));
+
+    const { notes, progressReports } = await scan(files, createInProcessBatchParser, 1);
+
+    expect(notes).toHaveLength(files.length);
+    expect(progressReports.map(({ filesParsed }) => filesParsed)).toEqual([64, 128, 133]);
+    expect(progressReports.every(({ filesTotal }) => filesTotal === 133)).toBe(true);
+  });
+
+  test('an empty file list finishes without creating a parser', async () => {
+    let parsersCreated = 0;
+
+    await scan([], () => {
+      parsersCreated++;
+      return createInProcessBatchParser();
+    });
+
+    expect(parsersCreated).toBe(0);
+  });
+
+  test('never starts more parsers than there are batches', async () => {
+    let parsersCreated = 0;
+
+    await scan([sourceFile('a.md', 'a')], () => {
+      parsersCreated++;
+      return createInProcessBatchParser();
+    }, 4);
+
+    expect(parsersCreated).toBe(1);
+  });
+
+  test('a file over the size limit is recorded by name and size, flagged, and its content never read', async () => {
+    const contentReader = { wasCalled: false };
+    const hugeFile = new File(['content'], 'huge.md');
+    hugeFile.arrayBuffer = () => {
+      contentReader.wasCalled = true;
+      return Promise.resolve(new ArrayBuffer(0));
+    };
+    const huge = sourceFile('huge.md', '', { size: MAX_PARSED_FILE_BYTES + 1, file: () => Promise.resolve(hugeFile) });
+
+    const { notes } = await scan([huge]);
+
+    expect(notes[0]).toMatchObject({ path: 'huge.md', oversized: true, words: 0, size: MAX_PARSED_FILE_BYTES + 1 });
+    expect(contentReader.wasCalled).toBe(false);
+  });
+
+  test('a file that cannot be opened becomes an error record and the others still parse', async () => {
+    const unreadable = sourceFile('locked.md', '', { file: () => Promise.reject(new Error('permission denied')) });
+
+    const { notes } = await scan([unreadable, sourceFile('fine.md', 'two words')]);
+
+    expect(notes.find((note) => note.path === 'locked.md')).toMatchObject({ readError: 'permission denied', words: 0 });
+    expect(notes.find((note) => note.path === 'fine.md')?.words).toBe(2);
+  });
+
+  test('a parser that fails a batch yields error records for it and is replaced', async () => {
+    let parsersCreated = 0;
+    const createFailingOnce = (): BatchParser => {
+      parsersCreated++;
+      const shouldFail = parsersCreated === 1;
+      return {
+        parse: (files, options) =>
+          shouldFail ? Promise.reject(new Error('worker crashed')) : createInProcessBatchParser().parse(files, options),
+        terminate: () => {},
+      };
+    };
+    const files = Array.from({ length: FILES_PER_BATCH + 1 }, (_, index) => sourceFile(`n${index}.md`, 'word'));
+
+    const { notes } = await scan(files, createFailingOnce, 1);
+
+    expect(notes.filter((note) => note.readError === 'worker crashed')).toHaveLength(FILES_PER_BATCH);
+    expect(notes.filter((note) => note.words === 1)).toHaveLength(1);
+    expect(parsersCreated).toBe(2);
+  });
+
+  test('aborting stops new batches and reports nothing more', async () => {
+    const controller = new AbortController();
+    const reports: number[] = [];
+    const files = Array.from({ length: FILES_PER_BATCH * 3 }, (_, index) => sourceFile(`n${index}.md`, 'word'));
+
+    await parseFiles({
+      files,
+      options: PLAIN_OPTIONS,
+      createParser: createInProcessBatchParser,
+      workerCount: 1,
+      signal: controller.signal,
+      onBatch: ({ length }) => {
+        reports.push(length);
+        controller.abort();
+      },
+    });
+
+    expect(reports).toEqual([FILES_PER_BATCH]);
+  });
+});

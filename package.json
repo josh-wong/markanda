@@ -14,11 +14,16 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "bench:generate": "node scripts/generate-bench-folders.mjs",
+    "bench:parse": "playwright test -c playwright.bench.config.ts",
     "fixtures:generate-oversized": "node scripts/generate-oversized-fixture.mjs"
   },
   "dependencies": {
+    "micromark": "4.0.3",
+    "micromark-extension-gfm": "3.0.0",
+    "micromark-extension-math": "3.1.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "yaml": "2.9.1",
     "zustand": "5.1.0"
   },
   "devDependencies": {

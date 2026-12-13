@@ -154,3 +154,20 @@ describe('listUnignoredFiles never enters an ignored folder', () => {
     expect(files.map((file) => file.path)).toEqual(['ok.md']);
   });
 });
+
+test('listing keeps .md and .markdown files at any depth, in any letter case, and drops other files', async () => {
+  const source = createPickerSource(
+    asPickerHandle('Vault', {
+      'a.md': '',
+      'deep/b.MARKDOWN': '',
+      'deep/er/c.Md': '',
+      'image.png': '',
+      'notes.txt': '',
+      'md': '',
+    }),
+  );
+
+  const files = await listUnignoredFiles(source, DEFAULT_SCAN_SETTINGS);
+
+  expect(files.map((file) => file.path).sort()).toEqual(['a.md', 'deep/b.MARKDOWN', 'deep/er/c.Md']);
+});

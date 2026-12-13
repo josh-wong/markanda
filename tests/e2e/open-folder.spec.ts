@@ -68,6 +68,8 @@ test('cancelling the settings dialog discards the edits', async ({ page }) => {
 
 test('a failed re-list after saving settings shows its error beside the open folder', async ({ page }) => {
   await page.addInitScript(() => {
+    // Opening a folder reads its top level twice: once to list files, once to detect the dialect.
+    const READS_PER_OPEN = 2;
     let listingCount = 0;
     const welcomeFile = new File(['# Welcome'], 'Welcome.md');
     const vaultHandle = {
@@ -75,7 +77,7 @@ test('a failed re-list after saving settings shows its error beside the open fol
       name: 'Vault',
       async *entries() {
         listingCount += 1;
-        if (listingCount > 1) {
+        if (listingCount > READS_PER_OPEN) {
           throw new Error('permission revoked');
         }
         yield ['Welcome.md', { kind: 'file', getFile: () => Promise.resolve(welcomeFile) }];

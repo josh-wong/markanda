@@ -1,8 +1,9 @@
-import { beforeEach, expect, test } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
 import { useAppStore } from './appStore';
 import { asPickerHandle, SAMPLE_TREE } from './ingestion/fakeFolders';
 import { createPickerSource } from './ingestion/pickerSource';
 import { DEFAULT_SCAN_SETTINGS } from './ingestion/scanSettings';
+import { createInProcessBatchParser } from './parsing/workerPool';
 
 beforeEach(() => {
   useAppStore.setState({
@@ -11,8 +12,14 @@ beforeEach(() => {
     openedFolder: null,
     isOpeningFolder: false,
     openFolderError: null,
+    scan: { status: 'idle', filesTotal: 0, filesParsed: 0, notes: [], unreadableCount: 0, error: null },
+    createBatchParser: createInProcessBatchParser,
   });
 });
+
+async function waitForScan(): Promise<void> {
+  await vi.waitFor(() => expect(useAppStore.getState().scan.status).not.toBe('scanning'));
+}
 
 test('starts on the Overview tab', () => {
   expect(useAppStore.getState().activeTab).toBe('Overview');
@@ -177,4 +184,67 @@ test('openSource keeps reporting that it is opening while a newer listing is sti
   await newerOpen;
 
   expect([isOpeningAfterSlowFinished, useAppStore.getState().isOpeningFolder]).toEqual([true, false]);
+});
+
+test('openSource scans the listed files and publishes one record per note, sorted by path', async () => {
+  await useAppStore.getState().openSource(createPickerSource(asPickerHandle('Vault', SAMPLE_TREE)));
+  await waitForScan();
+
+  const { scan } = useAppStore.getState();
+  expect(scan.status).toBe('done');
+  expect(scan.filesParsed).toBe(3);
+  expect(scan.notes.map((note) => note.path)).toEqual(['Daily/2026-01-05.md', 'Daily/Archive/2025-12-31.md', 'Welcome.md']);
+});
+
+test('openSource detects the dialect from the top-level names before the ignore rules drop them', async () => {
+  await useAppStore.getState().openSource(createPickerSource(asPickerHandle('Vault', SAMPLE_TREE)));
+
+  expect(useAppStore.getState().openedFolder?.dialect).toBe('obsidian');
+});
+
+test('a scan of a folder with no Markdown files finishes with no notes', async () => {
+  await useAppStore.getState().openSource(createPickerSource(asPickerHandle('Vault', { 'image.png': 'x' })));
+  await waitForScan();
+
+  expect(useAppStore.getState().scan).toMatchObject({ status: 'done', filesTotal: 0, notes: [] });
+});
+
+test('a newer scan replaces the notes of the one before it', async () => {
+  await useAppStore.getState().openSource(createPickerSource(asPickerHandle('First', SAMPLE_TREE)));
+  await useAppStore.getState().openSource(createPickerSource(asPickerHandle('Second', { 'Only.md': 'one' })));
+  await waitForScan();
+
+  expect(useAppStore.getState().scan.notes.map((note) => note.path)).toEqual(['Only.md']);
+});
+
+test('a scan that cannot start reports its error instead of throwing', async () => {
+  useAppStore.setState({
+    createBatchParser: () => {
+      throw new Error('workers are blocked');
+    },
+  });
+
+  await useAppStore.getState().openSource(createPickerSource(asPickerHandle('Vault', SAMPLE_TREE)));
+  await waitForScan();
+
+  expect(useAppStore.getState().scan).toMatchObject({
+    status: 'failed',
+    error: 'Could not parse the notes: workers are blocked',
+  });
+});
+
+test('scan counts the notes that could not be read', async () => {
+  const brokenSource = {
+    rootName: 'Vault',
+    kind: 'picker' as const,
+    list: async function* () {
+      yield { path: 'Broken.md', size: 3, lastModified: 1, file: () => Promise.reject(new Error('gone')) };
+    },
+    probe: () => Promise.resolve([]),
+  };
+
+  await useAppStore.getState().openSource(brokenSource);
+  await waitForScan();
+
+  expect(useAppStore.getState().scan.unreadableCount).toBe(1);
 });

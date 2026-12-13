@@ -1,0 +1,30 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { detectDialect } from './dialect';
+import type { ParseOptions } from './parseNote';
+import { parseNoteText } from './parseNote';
+import type { ParsedNote } from './parsedNote';
+
+const FIXTURES_DIR = path.join(import.meta.dirname, '..', '..', 'fixtures');
+export const FIXTURE_MODIFIED_TIME = Date.UTC(2023, 10, 14);
+
+export const PLAIN_OPTIONS: ParseOptions = {
+  dialect: 'plain',
+  tagKeys: ['tags', 'tag'],
+  createdDateKey: '',
+  modifiedDateKey: '',
+};
+
+/** Parses one fixture file the way a scan of its folder would, with the dialect that folder's top level implies. */
+export function parseFixture(folderName: string, relativePath: string): ParsedNote {
+  const folderPath = path.join(FIXTURES_DIR, folderName);
+  const filePath = path.join(folderPath, relativePath);
+  const options = { ...PLAIN_OPTIONS, dialect: detectDialect(readdirSync(folderPath)) };
+  const file = { path: relativePath, size: statSync(filePath).size, lastModified: FIXTURE_MODIFIED_TIME };
+  return parseNoteText(readFileSync(filePath, 'utf8'), file, options);
+}
+
+export function parseText(markdown: string, options: Partial<ParseOptions> = {}, path = 'note.md'): ParsedNote {
+  const file = { path, size: markdown.length, lastModified: FIXTURE_MODIFIED_TIME };
+  return parseNoteText(markdown, file, { ...PLAIN_OPTIONS, ...options });
+}

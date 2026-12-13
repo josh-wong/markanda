@@ -20,20 +20,24 @@ function createFolderMatcher(settings: IgnoreSettings): FolderMatcher {
 }
 
 /**
- * Lists the source without descending into ignored folders, and drops any ignored
- * file the source still reported (the folder input lists everything), all before
- * anything reads file content.
+ * Lists the Markdown files of the source without descending into ignored folders, and
+ * drops any ignored file the source still reported (the folder input lists everything),
+ * all before anything reads file content.
  */
 export async function listUnignoredFiles(source: FileSource, settings: IgnoreSettings): Promise<SourceFile[]> {
   const files: SourceFile[] = [];
   const matchesIgnoredFolder = createFolderMatcher(settings);
   const shouldSkipFolder = (folderPath: string) => matchesIgnoredFolder(folderPath.split('/'));
   for await (const file of source.list({ shouldSkipFolder })) {
-    if (!matchesIgnoredFolder(file.path.split('/').slice(0, -1))) {
+    if (isMarkdownPath(file.path) && !matchesIgnoredFolder(file.path.split('/').slice(0, -1))) {
       files.push(file);
     }
   }
   return files;
+}
+
+function isMarkdownPath(path: string): boolean {
+  return /\.(md|markdown)$/i.test(path);
 }
 
 /** Accepts `/` and `\` as separators and drops `.` segments, so `./drafts` means `drafts`. */
