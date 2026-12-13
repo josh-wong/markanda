@@ -217,7 +217,7 @@ export function Frontmatter() {
   const selected = (chosenKey === null ? undefined : keysByName.get(chosenKey)) ?? summary.keys[0];
 
   if (!selected) {
-    return <p>{matched.ids.size === 0 ? 'No notes match the filter.' : 'No matching note has frontmatter.'}</p>;
+    return <p>{matched.ids.size === 0 ? 'No notes match the filter.' : 'No matching note has readable YAML frontmatter.'}</p>;
   }
   return (
     <>

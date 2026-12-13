@@ -413,7 +413,7 @@ a {
   background: var(--callout-background);
 }
 
-.callout button {
+.callout button:not(.link-button) {
   margin-top: 0.75rem;
 }
 
