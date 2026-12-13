@@ -41,6 +41,8 @@ describe('chooseWorkerCount', () => {
     [4, 3],
     [8, 4],
     [64, 4],
+    [Number.NaN, 1],
+    [Number.POSITIVE_INFINITY, 1],
   ])('%i cores gives %i workers', (cores, expected) => {
     expect(chooseWorkerCount(cores)).toBe(expected);
   });

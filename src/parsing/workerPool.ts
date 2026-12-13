@@ -31,8 +31,11 @@ export interface ParseFilesRequest {
   signal?: AbortSignal;
 }
 
-/** `min(hardwareConcurrency - 1, 4)`, and at least one. */
+/** `min(hardwareConcurrency - 1, 4)`, and at least one. A missing or non-numeric core count gives one. */
 export function chooseWorkerCount(hardwareConcurrency: number): number {
+  if (!Number.isFinite(hardwareConcurrency)) {
+    return 1;
+  }
   return Math.max(1, Math.min(hardwareConcurrency - 1, MAX_WORKERS));
 }
 
