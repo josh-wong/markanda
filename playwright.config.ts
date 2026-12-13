@@ -25,8 +25,9 @@ export default defineConfig({
       timeout: 120_000,
     },
     {
-      // Vite allows one preview server per project unless told otherwise, and the server above is the first.
-      command: `vite build --outDir dist-hosted --emptyOutDir && vite preview --outDir dist-hosted --port ${HOSTED_E2E_PORT} --strictPort --host 127.0.0.1 --bypass-lock`,
+      // Vite allows one build and one preview server per project unless told otherwise. Playwright starts
+      // both servers at once, so this build can overlap the one above; its own outDir keeps that safe.
+      command: `vite build --outDir dist-hosted --emptyOutDir --bypass-lock && vite preview --outDir dist-hosted --port ${HOSTED_E2E_PORT} --strictPort --host 127.0.0.1 --bypass-lock`,
       url: `http://127.0.0.1:${HOSTED_E2E_PORT}`,
       env: { GA_MEASUREMENT_ID: HOSTED_TEST_MEASUREMENT_ID },
       reuseExistingServer: false,
