@@ -92,6 +92,12 @@ describe('frontmatterSummary key variants', () => {
   });
 });
 
+test('reads a key with text and one date-like text value as string, not mixed', () => {
+  const summary = summarize([{ title: 'Meeting 5 March 2026' }, { title: 'Weekly sync' }]);
+
+  expect(statsFor(summary, 'title').type).toBe('string');
+});
+
 describe('frontmatterSummary date formats', () => {
   test('lists each format a key uses, most used first', () => {
     const summary = summarize([{ created: '2026-01-05' }, { created: '2026-02-06' }, { created: '03/04/2026' }]);
@@ -112,6 +118,12 @@ describe('frontmatterSummary date formats', () => {
     ['2026-99-99', null],
     ['Room 12 2026', null],
     ['Chapter 3 1999', null],
+    ['31/31/2026', null],
+    ['13.14.2026', null],
+    ['2026-01-05 10:30 standup', null],
+    ['2026-01-05 10:30', 'YYYY-MM-DD with a time'],
+    ['2026-01-05T10:30:00+02:00', 'YYYY-MM-DD with a time'],
+    ['25/12/2026', 'DD/MM/YYYY or MM/DD/YYYY'],
   ])('reads %s as %s', (text, expectedFormat) => {
     expect(dateFormatOf(text)).toBe(expectedFormat);
   });

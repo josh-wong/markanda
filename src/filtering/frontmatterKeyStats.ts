@@ -52,7 +52,7 @@ const DATE_FORMATS: readonly { label: string; pattern: RegExp; isValid: (match: 
   },
   {
     label: 'YYYY-MM-DD with a time',
-    pattern: /^\d{4}-(\d{2})-(\d{2})[T ]\d{2}:\d{2}/,
+    pattern: /^\d{4}-(\d{2})-(\d{2})[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?\s?(?:Z|[+-]\d{2}:?\d{2})?$/,
     isValid: ([, month, day]) => isDayAndMonth(Number(day), Number(month)),
   },
   {
@@ -63,8 +63,8 @@ const DATE_FORMATS: readonly { label: string; pattern: RegExp; isValid: (match: 
   {
     label: 'DD/MM/YYYY or MM/DD/YYYY',
     pattern: /^(\d{1,2})[/.](\d{1,2})[/.]\d{4}$/,
-    // Either order is allowed, so each number only has to be a possible day or month.
-    isValid: ([, first, second]) => Number(first) >= 1 && Number(first) <= 31 && Number(second) >= 1 && Number(second) <= 31,
+    // Either order is allowed, so one number must be a possible month and the other a possible day.
+    isValid: ([, first, second]) => isDayAndMonth(Number(first), Number(second)) || isDayAndMonth(Number(second), Number(first)),
   },
   {
     label: 'a written month, such as 5 March 2026',
@@ -127,11 +127,16 @@ class KeyAccumulator {
   }
 
   toStats(key: string): FrontmatterKeyStats {
-    const [onlyType] = this.types;
+    const types = new Set(this.types);
+    // Text that happens to look like a date, such as a title, does not make the key mixed.
+    if (types.has('string')) {
+      types.delete('date');
+    }
+    const [onlyType] = types;
     return {
       key,
       noteCount: this.noteCount,
-      type: this.types.size === 0 ? 'empty' : this.types.size === 1 ? (onlyType as FrontmatterType) : 'mixed',
+      type: types.size === 0 ? 'empty' : types.size === 1 ? (onlyType as FrontmatterType) : 'mixed',
       distinctValueCount: this.distinctValueKeys.size,
       dateFormats: [...this.noteCountsByDateFormat]
         .map(([label, noteCount]) => ({ label, noteCount }))
