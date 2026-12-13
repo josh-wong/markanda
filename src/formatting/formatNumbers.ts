@@ -12,7 +12,13 @@ export function formatBytes(bytes: number): string {
     scaled /= KILOBYTE;
     unitPosition++;
   }
-  const digits = unitPosition === 0 || scaled >= 10 ? 0 : 1;
+  let digits = unitPosition === 0 || scaled >= 10 ? 0 : 1;
+  // 1023.9 KB rounds to 1,024 KB, which is 1 MB.
+  if (Math.round(scaled) >= KILOBYTE && unitPosition < SIZE_UNITS.length - 1) {
+    scaled /= KILOBYTE;
+    unitPosition++;
+    digits = 1;
+  }
   return `${scaled.toLocaleString('en', { maximumFractionDigits: digits })} ${SIZE_UNITS[unitPosition]}`;
 }
 
