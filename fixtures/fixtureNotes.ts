@@ -24,7 +24,7 @@ export function parseFixture(folderName: string, relativePath: string): ParsedNo
   return parseNoteText(readFileSync(filePath, 'utf8'), file, options);
 }
 
-export function parseText(markdown: string, options: Partial<ParseOptions> = {}, path = 'note.md'): ParsedNote {
-  const file = { path, size: markdown.length, lastModified: FIXTURE_MODIFIED_TIME };
+export function parseText(markdown: string, options: Partial<ParseOptions> = {}, notePath = 'note.md'): ParsedNote {
+  const file = { path: notePath, size: markdown.length, lastModified: FIXTURE_MODIFIED_TIME };
   return parseNoteText(markdown, file, { ...PLAIN_OPTIONS, ...options });
 }
