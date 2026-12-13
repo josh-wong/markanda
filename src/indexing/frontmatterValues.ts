@@ -22,3 +22,11 @@ function isScalar(value: unknown): value is FrontmatterScalar {
 export function scalarKey(value: FrontmatterScalar): string {
   return value === null ? 'null' : `${typeof value}:${String(value)}`;
 }
+
+/** A null value and an empty string both print as nothing, so each gets a visible name. */
+export function describeScalar(value: FrontmatterScalar): string {
+  if (value === null) {
+    return '(empty)';
+  }
+  return value === '' ? '(empty string)' : String(value);
+}

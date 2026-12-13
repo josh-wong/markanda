@@ -2,6 +2,7 @@ import { scalarKey, scalarsOf, type FrontmatterScalar } from '../indexing/frontm
 import type { NoteIndex } from '../indexing/noteIndex';
 import { countWords } from '../parsing/words';
 import { canonicalFilterKey, compareStrings, normalizeFilter, type FilterState, type NormalizedCondition, type NormalizedFilter } from './filterState';
+import { summarizeFrontmatter } from './frontmatterKeyStats';
 import { complement, emptyIdSet, intersect, union, type IdSet } from './idSet';
 
 /** The notes a filter matched, tagged with what it takes to memoise views on them. */
@@ -122,6 +123,8 @@ const AGGREGATES = {
       .map(([key, noteCount]) => ({ key, noteCount }))
       .sort((first, second) => second.noteCount - first.noteCount || compareStrings(first.key, second.key));
   },
+  /** Type, coverage inputs and spelling variants of every frontmatter key. */
+  frontmatterSummary: summarizeFrontmatter,
 } satisfies Record<string, (index: NoteIndex, ids: IdSet) => unknown>;
 
 /** 'a/b/c' gives ['a', 'a/b', 'a/b/c']. The root, '', gives nothing. */

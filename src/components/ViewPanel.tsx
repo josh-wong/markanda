@@ -1,4 +1,5 @@
 import type { TabName } from '../tabs';
+import { Frontmatter } from './Frontmatter';
 import { NotesList } from './NotesList';
 import { Overview } from './Overview';
 
@@ -7,6 +8,8 @@ export function ViewPanel({ tab }: { tab: TabName }) {
   switch (tab) {
     case 'Overview':
       return <Overview />;
+    case 'Frontmatter':
+      return <Frontmatter />;
     case 'Notes':
       return <NotesList />;
     default:
