@@ -26,9 +26,15 @@ permissions:
 
 jobs:
   build:
+    # `branches: [main]` matches the triggering run's head branch name, which a pull
+    # request from a fork's own main branch also has, and checkout below builds that run's
+    # commit. Requiring a push to this repository keeps fork code off the site.
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (vars.PAGES_DEPLOY_ENABLED == 'true' && github.event.workflow_run.conclusion == 'success')
+      (vars.PAGES_DEPLOY_ENABLED == 'true' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-slim
     timeout-minutes: 10
     env:
