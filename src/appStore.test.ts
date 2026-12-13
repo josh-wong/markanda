@@ -15,6 +15,8 @@ beforeEach(() => {
     openedFolder: null,
     isOpeningFolder: false,
     openFolderError: null,
+    isOpenedFolderStale: false,
+    filter: EMPTY_FILTER,
     scan: createIdleScan(),
     createBatchParser: createInProcessBatchParser,
   });
@@ -297,4 +299,69 @@ test('scan counts the notes over the size limit apart from the unreadable ones',
 
   const { oversizedCount, unreadableCount } = useAppStore.getState().scan;
   expect({ oversizedCount, unreadableCount }).toEqual({ oversizedCount: 1, unreadableCount: 0 });
+});
+
+const brokenListingSource = {
+  rootName: 'Vault',
+  kind: 'picker' as const,
+  list: () => {
+    throw new Error('permission denied');
+  },
+  probe: () => Promise.resolve([]),
+};
+
+test('a failed rescan keeps the open folder and marks its file count as stale', async () => {
+  const source = createPickerSource(asPickerHandle('Vault', SAMPLE_TREE));
+  await useAppStore.getState().openSource(source);
+  await waitForScan();
+
+  await useAppStore.getState().openSource(brokenListingSource);
+
+  const { openedFolder, isOpenedFolderStale, openFolderError } = useAppStore.getState();
+  expect({ isOpen: openedFolder !== null, isOpenedFolderStale, openFolderError }).toEqual({
+    isOpen: true,
+    isOpenedFolderStale: true,
+    openFolderError: 'Could not read that folder: permission denied',
+  });
+});
+
+test('a failed first open leaves nothing stale', async () => {
+  await useAppStore.getState().openSource(brokenListingSource);
+
+  expect(useAppStore.getState().isOpenedFolderStale).toBe(false);
+});
+
+test('a rescan that works clears the stale mark', async () => {
+  const source = createPickerSource(asPickerHandle('Vault', SAMPLE_TREE));
+  await useAppStore.getState().openSource(source);
+  await useAppStore.getState().openSource(brokenListingSource);
+
+  await useAppStore.getState().openSource(source);
+
+  expect(useAppStore.getState().isOpenedFolderStale).toBe(false);
+});
+
+test('dismissing the error hides it but the file count stays marked stale', async () => {
+  await useAppStore.getState().openSource(createPickerSource(asPickerHandle('Vault', SAMPLE_TREE)));
+  await useAppStore.getState().openSource(brokenListingSource);
+
+  useAppStore.getState().dismissOpenFolderError();
+
+  const { openFolderError, isOpenedFolderStale } = useAppStore.getState();
+  expect({ openFolderError, isOpenedFolderStale }).toEqual({ openFolderError: null, isOpenedFolderStale: true });
+});
+
+test('opening a different folder clears the filter, and rescanning the same one keeps it', async () => {
+  const source = createPickerSource(asPickerHandle('Vault', SAMPLE_TREE));
+  await useAppStore.getState().openSource(source);
+  useAppStore.getState().setFilter({ ...EMPTY_FILTER, folders: ['Daily'] });
+
+  await useAppStore.getState().openSource(source);
+  const filterAfterRescan = useAppStore.getState().filter.folders;
+  await useAppStore.getState().openSource(createPickerSource(asPickerHandle('Other', { 'a.md': 'x' })));
+
+  expect({ filterAfterRescan, filterAfterNewFolder: useAppStore.getState().filter.folders }).toEqual({
+    filterAfterRescan: ['Daily'],
+    filterAfterNewFolder: [],
+  });
 });

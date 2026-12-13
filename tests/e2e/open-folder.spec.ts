@@ -93,7 +93,7 @@ test('a failed re-list after saving settings shows its error beside the open fol
   await page.getByLabel('Folders to ignore').fill('Daily');
   await page.getByRole('button', { name: 'Save' }).click();
 
-  await expect(page.getByRole('alert')).toHaveText('Could not read that folder: permission revoked');
+  await expect(page.getByRole('alert')).toContainText('Could not read that folder: permission revoked');
 });
 
 async function dropFileOnPageMargin(page: Page): Promise<boolean> {

@@ -1,0 +1,61 @@
+import { scalarKey, type FrontmatterScalar } from '../indexing/frontmatterValues';
+import type { FilterState } from './filterState';
+
+/** Each function returns a new filter and leaves its argument untouched. */
+
+export function addFolder(filter: FilterState, folder: string): FilterState {
+  return filter.folders.includes(folder) ? filter : { ...filter, folders: [...filter.folders, folder] };
+}
+
+/** `mode` replaces the current one, because a filter holds a single mode for all its tags. */
+export function addTag(filter: FilterState, tag: string, mode: 'any' | 'all'): FilterState {
+  const isPresent = filter.tags.values.some((existing) => existing.toLowerCase() === tag.toLowerCase());
+  return { ...filter, tags: { mode, values: isPresent ? filter.tags.values : [...filter.tags.values, tag] } };
+}
+
+/** A second value of a key joins the first as one either-or choice, instead of becoming a condition no note can meet. */
+export function addFrontmatterValue(filter: FilterState, key: string, value: FrontmatterScalar): FilterState {
+  const position = filter.fm.findIndex((condition) => condition.key === key && (condition.op === 'eq' || condition.op === 'in'));
+  const existing = filter.fm[position];
+  if (!existing || (existing.op !== 'eq' && existing.op !== 'in')) {
+    return { ...filter, fm: [...filter.fm, { key, op: 'eq', value }] };
+  }
+  const values = existing.op === 'eq' ? [existing.value] : existing.value;
+  if (values.some((candidate) => scalarKey(candidate) === scalarKey(value))) {
+    return filter;
+  }
+  const merged = { key, op: 'in' as const, value: [...values, value] };
+  return { ...filter, fm: filter.fm.map((condition, index) => (index === position ? merged : condition)) };
+}
+
+export function addFrontmatterPresence(filter: FilterState, key: string, op: 'exists' | 'missing'): FilterState {
+  const isPresent = filter.fm.some((condition) => condition.key === key && condition.op === op);
+  return isPresent ? filter : { ...filter, fm: [...filter.fm, { key, op }] };
+}
+
+/** Blank bounds are open. Two blank bounds remove the date filter. */
+export function withDateRange(filter: FilterState, field: 'created' | 'modified', from: string, to: string): FilterState {
+  const rest = { ...filter };
+  delete rest.date;
+  if (from === '' && to === '') {
+    return rest;
+  }
+  return { ...rest, date: { field, ...(from !== '' && { from }), ...(to !== '' && { to }) } };
+}
+
+/** Blank or non-numeric bounds are open. Two open bounds remove the word-count filter. */
+export function withWordRange(filter: FilterState, minText: string, maxText: string): FilterState {
+  const rest = { ...filter };
+  delete rest.words;
+  const min = parseBound(minText);
+  const max = parseBound(maxText);
+  if (min === undefined && max === undefined) {
+    return rest;
+  }
+  return { ...rest, words: { ...(min !== undefined && { min }), ...(max !== undefined && { max }) } };
+}
+
+function parseBound(text: string): number | undefined {
+  const bound = text.trim() === '' ? NaN : Number(text);
+  return Number.isFinite(bound) ? bound : undefined;
+}

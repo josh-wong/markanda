@@ -1,0 +1,48 @@
+import { useAppStore } from '../appStore';
+import { describeFilterChips, isFilterApplied } from '../filtering/filterChips';
+import { EMPTY_FILTER } from '../filtering/filterState';
+import { useMatchedNotes } from '../useMatchedNotes';
+import { AddFilterDialog } from './AddFilterDialog';
+
+/** The global filter: one chip per choice, the text search, and how many notes remain. */
+export function FilterBar() {
+  const filter = useAppStore((state) => state.filter);
+  const setFilter = useAppStore((state) => state.setFilter);
+  const totalCount = useAppStore((state) => state.scan.noteIndex.noteCount);
+  // Counts follow `indexGeneration` through the match, so they grow as batches arrive.
+  const matchedCount = useMatchedNotes().ids.size;
+  const chips = describeFilterChips(filter);
+
+  return (
+    <section aria-label="Filters" className="filter-bar">
+      <ul className="filter-chips" aria-label="Applied filters">
+        {chips.map((chip) => (
+          <li key={chip.id} className="filter-chip">
+            {chip.label}
+            <button type="button" aria-label={`Remove filter: ${chip.label}`} onClick={() => setFilter(chip.removeFrom(filter))}>
+              <span aria-hidden="true">×</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <AddFilterDialog />
+      <input
+        type="search"
+        className="filter-search"
+        aria-label="Search words in notes"
+        placeholder="Search words in notes"
+        value={filter.text ?? ''}
+        onChange={(event) => setFilter({ ...filter, text: event.target.value })}
+      />
+      <span className="filter-spacer" />
+      <span role="status" className="match-count">
+        <strong>{matchedCount.toLocaleString('en')}</strong> of {totalCount.toLocaleString('en')} notes match
+      </span>
+      {isFilterApplied(filter) && (
+        <button type="button" className="link-button" onClick={() => setFilter(EMPTY_FILTER)}>
+          Clear all
+        </button>
+      )}
+    </section>
+  );
+}

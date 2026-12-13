@@ -8,6 +8,7 @@ import {
   type ScanSettings,
 } from './ingestion/scanSettings';
 import { createFilterEngine, type FilterEngine } from './filtering/filterEngine';
+import { EMPTY_FILTER, type FilterState } from './filtering/filterState';
 import { NoteIndex } from './indexing/noteIndex';
 import { Vocabulary } from './indexing/vocabulary';
 import { detectDialect, type Dialect } from './parsing/dialect';
@@ -19,6 +20,7 @@ import {
   type BatchParser,
 } from './parsing/workerPool';
 import type { TabName } from './tabs';
+import { applyThemePreference, loadThemePreference, saveThemePreference, type ThemePreference } from './theme';
 
 export interface OpenedFolder {
   source: FileSource;
@@ -71,6 +73,11 @@ export function createIdleScan(): ScanState {
 interface AppState {
   activeTab: TabName;
   selectTab: (tab: TabName) => void;
+  /** The one global filter every view reads. */
+  filter: FilterState;
+  setFilter: (filter: FilterState) => void;
+  themePreference: ThemePreference;
+  setThemePreference: (preference: ThemePreference) => void;
   scanSettings: ScanSettings;
   /** Saves the settings and, if a folder is open, lists it again under the new rules. */
   updateScanSettings: (settings: ScanSettings) => Promise<void>;
@@ -78,6 +85,12 @@ interface AppState {
   /** True while the newest request is still listing, so the screen can say something is happening. */
   isOpeningFolder: boolean;
   openFolderError: string | null;
+  /**
+   * True once a request to list a folder failed while an earlier folder was open: the file
+   * count on screen then belongs to the earlier listing. Cleared by the next listing that works.
+   */
+  isOpenedFolderStale: boolean;
+  dismissOpenFolderError: () => void;
   scan: ScanState;
   /** Swapped in by tests, which have no module workers. */
   createBatchParser: () => BatchParser;
@@ -96,6 +109,14 @@ let sourceBeingListed: FileSource | null = null;
 export const useAppStore = create<AppState>((set, get) => ({
   activeTab: 'Overview',
   selectTab: (tab) => set({ activeTab: tab }),
+  filter: EMPTY_FILTER,
+  setFilter: (filter) => set({ filter }),
+  themePreference: loadThemePreference(browserLocalStorage()),
+  setThemePreference: (preference) => {
+    saveThemePreference(browserLocalStorage(), preference);
+    set({ themePreference: preference });
+    applyThemePreference(preference);
+  },
 
   scanSettings: loadScanSettings(browserLocalStorage()),
   updateScanSettings: async (settings) => {
@@ -111,6 +132,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   openedFolder: null,
   isOpeningFolder: false,
   openFolderError: null,
+  isOpenedFolderStale: false,
+  dismissOpenFolderError: () => set({ openFolderError: null }),
   scan: createIdleScan(),
   createBatchParser: createBrowserBatchParser,
   openSource: async (source) => {
@@ -125,7 +148,9 @@ export const useAppStore = create<AppState>((set, get) => ({
       ]);
       if (openRequestId === latestOpenRequestId) {
         const openedFolder = { source, files, dialect: detectDialect(topLevelNames) };
-        set({ openedFolder });
+        // A filter names folders, tags and keys of one folder, so another folder starts unfiltered.
+        const isSameFolder = get().openedFolder?.source === source;
+        set({ openedFolder, isOpenedFolderStale: false, ...(isSameFolder ? {} : { filter: EMPTY_FILTER }) });
         void scanFolder(openedFolder);
       }
     } catch (error) {
@@ -133,7 +158,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         return;
       }
       const reason = error instanceof Error ? error.message : 'Unknown error';
-      set({ openFolderError: `Could not read that folder: ${reason}` });
+      set({ openFolderError: `Could not read that folder: ${reason}`, isOpenedFolderStale: get().openedFolder !== null });
     } finally {
       if (openRequestId === latestOpenRequestId) {
         sourceBeingListed = null;

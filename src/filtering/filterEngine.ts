@@ -1,3 +1,4 @@
+import { scalarKey, scalarsOf, type FrontmatterScalar } from '../indexing/frontmatterValues';
 import type { NoteIndex } from '../indexing/noteIndex';
 import { countWords } from '../parsing/words';
 import { canonicalFilterKey, compareStrings, normalizeFilter, type FilterState, type NormalizedCondition, type NormalizedFilter } from './filterState';
@@ -15,6 +16,23 @@ export interface MatchedNotes {
 export interface TagCount {
   /** Spelled as on the first note, in id order, that carries the tag. Id order is path order once a scan finishes. */
   tag: string;
+  noteCount: number;
+}
+
+export interface FolderCount {
+  /** Path with `/` separators, never the root. */
+  folder: string;
+  /** Notes in the folder or any folder below it, which is what a folder filter matches. */
+  noteCount: number;
+}
+
+export interface FrontmatterKeyCount {
+  key: string;
+  noteCount: number;
+}
+
+export interface FrontmatterValueCount {
+  value: FrontmatterScalar;
   noteCount: number;
 }
 
@@ -40,7 +58,54 @@ const AGGREGATES = {
       .map(([lowerTag, noteCount]) => ({ tag: index.tagSpelling(lowerTag) ?? lowerTag, noteCount }))
       .sort((first, second) => second.noteCount - first.noteCount || compareStrings(first.tag, second.tag));
   },
+  /** Notes per folder path, each note counted in every folder above it, in path order. Notes in the root add nothing. */
+  folderCounts(index: NoteIndex, ids: IdSet): FolderCount[] {
+    const countsByFolder = new Map<string, number>();
+    ids.forEach((id) => {
+      for (const folder of folderAndAncestors(index.notes[id]?.folder ?? '')) {
+        countsByFolder.set(folder, (countsByFolder.get(folder) ?? 0) + 1);
+      }
+    });
+    return [...countsByFolder]
+      .map(([folder, noteCount]) => ({ folder, noteCount }))
+      .sort((first, second) => compareStrings(first.folder, second.folder));
+  },
+  /** Notes per frontmatter key, most used first, then by key. */
+  frontmatterKeyCounts(index: NoteIndex, ids: IdSet): FrontmatterKeyCount[] {
+    const countsByKey = new Map<string, number>();
+    ids.forEach((id) => {
+      for (const key of Object.keys(index.notes[id]?.fm ?? {})) {
+        countsByKey.set(key, (countsByKey.get(key) ?? 0) + 1);
+      }
+    });
+    return [...countsByKey]
+      .map(([key, noteCount]) => ({ key, noteCount }))
+      .sort((first, second) => second.noteCount - first.noteCount || compareStrings(first.key, second.key));
+  },
 } satisfies Record<string, (index: NoteIndex, ids: IdSet) => unknown>;
+
+/** 'a/b/c' gives ['a', 'a/b', 'a/b/c']. The root, '', gives nothing. */
+function folderAndAncestors(folder: string): string[] {
+  const segments = folder === '' ? [] : folder.split('/');
+  return segments.map((_segment, position) => segments.slice(0, position + 1).join('/'));
+}
+
+/** Notes per scalar value of one key, a list's items counted once per note, most used first. Empty for an unknown key. */
+function countFrontmatterValues(index: NoteIndex, ids: IdSet, key: string): FrontmatterValueCount[] {
+  const countsByValueKey = new Map<string, FrontmatterValueCount>();
+  ids.forEach((id) => {
+    const fm = index.notes[id]?.fm;
+    const valuesOnThisNote = new Map(scalarsOf(fm?.[key]).map((value) => [scalarKey(value), value]));
+    for (const [valueKey, value] of valuesOnThisNote) {
+      const entry = countsByValueKey.get(valueKey) ?? { value, noteCount: 0 };
+      entry.noteCount++;
+      countsByValueKey.set(valueKey, entry);
+    }
+  });
+  return [...countsByValueKey]
+    .sort(([firstKey, first], [secondKey, second]) => second.noteCount - first.noteCount || compareStrings(firstKey, secondKey))
+    .map(([, entry]) => entry);
+}
 
 export type ViewName = keyof typeof AGGREGATES;
 export type ViewData<View extends ViewName> = ReturnType<(typeof AGGREGATES)[View]>;
@@ -53,6 +118,8 @@ export interface FilterEngine {
   match(filter: FilterState): MatchedNotes;
   /** Throws when `matched` came from an earlier generation, whose ids no longer point at the same notes. */
   aggregate<View extends ViewName>(view: View, matched: MatchedNotes): ViewData<View>;
+  /** Like `aggregate`, for the values of one frontmatter key, which a fixed view name cannot carry. */
+  frontmatterValueCounts(key: string, matched: MatchedNotes): FrontmatterValueCount[];
 }
 
 // Enough for every view and filter menu on screen plus some history, without letting a long session grow without bound.
@@ -71,6 +138,13 @@ export function createFilterEngine(index: NoteIndex): FilterEngine {
     }
   }
 
+  function requireCurrent(matched: MatchedNotes) {
+    forgetStaleResults();
+    if (matched.generation !== index.generation) {
+      throw new Error(`Cannot aggregate a match from index generation ${matched.generation} in generation ${index.generation}`);
+    }
+  }
+
   return {
     match(filter) {
       forgetStaleResults();
@@ -82,13 +156,16 @@ export function createFilterEngine(index: NoteIndex): FilterEngine {
       }));
     },
     aggregate(view, matched) {
-      forgetStaleResults();
-      if (matched.generation !== index.generation) {
-        throw new Error(`Cannot aggregate a match from index generation ${matched.generation} in generation ${index.generation}`);
-      }
+      requireCurrent(matched);
       return viewResults.getOrCompute(`${view}\0${matched.memoKey}`, () => AGGREGATES[view](index, matched.ids)) as ViewData<
         typeof view
       >;
+    },
+    frontmatterValueCounts(key, matched) {
+      requireCurrent(matched);
+      return viewResults.getOrCompute(`frontmatterValues\0${key}\0${matched.memoKey}`, () =>
+        countFrontmatterValues(index, matched.ids, key),
+      ) as FrontmatterValueCount[];
     },
   };
 }
