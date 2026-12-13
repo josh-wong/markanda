@@ -4,7 +4,9 @@ const DEFAULT_CREATED_KEYS = ['created', 'date', 'created_at', 'published'];
 const DEFAULT_MODIFIED_KEYS = ['updated', 'modified', 'last_modified'];
 // `YYYY-MM-DD`, optionally followed by a time and a zone. Date.parse also accepts text such as
 // `Draft 3`, which it reads as a date in 2001, so only this shape counts as a frontmatter date.
-const ISO_DATE_TIME = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(Z|[+-]\d{2}:\d{2})?)?$/;
+// The zone may follow a space and may omit its colon (`2026-01-05 10:00:00 +0100`), as Jekyll and Hugo write it.
+const ISO_DATE_TIME =
+  /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(?: ?(Z|[+-]\d{2}(?::?\d{2})?))?)?$/;
 const DATE_IN_FILE_NAME = /(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)/;
 
 export interface DateKeys {
@@ -77,8 +79,17 @@ function toMilliseconds(value: unknown): number | null {
   if (!isRealCalendarDate(date as string)) {
     return null;
   }
-  const milliseconds = Date.parse(time ? `${date}T${time}${zone ?? 'Z'}` : (date as string));
+  const milliseconds = Date.parse(time ? `${date}T${time}${withColonOffset(zone)}` : (date as string));
   return Number.isNaN(milliseconds) ? null : milliseconds;
+}
+
+/** Date.parse wants `+01:00`, so `+0100` and `+01` are completed; a missing zone is UTC. */
+function withColonOffset(zone: string | undefined): string {
+  if (zone === undefined) {
+    return 'Z';
+  }
+  const [, sign, hours, minutes] = /^([+-])(\d{2}):?(\d{2})?$/.exec(zone) ?? [];
+  return sign ? `${sign}${hours}:${minutes ?? '00'}` : zone;
 }
 
 /** Date.parse reads 2026-02-31 as 2026-03-03, so a real date is one that survives the round trip. */
