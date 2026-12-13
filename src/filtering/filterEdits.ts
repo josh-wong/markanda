@@ -33,7 +33,11 @@ export function addFrontmatterPresence(filter: FilterState, key: string, op: 'ex
   const oppositeOp = op === 'exists' ? 'missing' : 'exists';
   const kept = filter.fm.filter((condition) => !(condition.key === key && condition.op === oppositeOp));
   const isPresent = kept.some((condition) => condition.key === key && condition.op === op);
-  return isPresent ? { ...filter, fm: kept } : { ...filter, fm: [...kept, { key, op }] };
+  if (isPresent) {
+    // Return the same object when nothing changed, so a repeated click is not seen as a new filter.
+    return kept.length === filter.fm.length ? filter : { ...filter, fm: kept };
+  }
+  return { ...filter, fm: [...kept, { key, op }] };
 }
 
 /** Blank bounds are open. Two blank bounds remove the date filter. Bounds given in the wrong order swap, as ISO dates sort as text. */

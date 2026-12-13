@@ -58,6 +58,12 @@ test('addFrontmatterPresence adds a presence condition once', () => {
   expect(addFrontmatterPresence(once, 'status', 'missing').fm).toEqual([{ key: 'status', op: 'missing' }]);
 });
 
+test('addFrontmatterPresence returns the same filter when the condition is already there', () => {
+  const once = addFrontmatterPresence(EMPTY_FILTER, 'status', 'missing');
+
+  expect(addFrontmatterPresence(once, 'status', 'missing')).toBe(once);
+});
+
 test('addFrontmatterPresence replaces the opposite presence condition on the same key', () => {
   const missing = addFrontmatterPresence(EMPTY_FILTER, 'status', 'missing');
 
