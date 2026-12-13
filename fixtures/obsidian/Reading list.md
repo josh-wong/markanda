@@ -1,5 +1,5 @@
 ---
-tags: books, reading
+tag: [books, reading]
 status: draft
 ---
 

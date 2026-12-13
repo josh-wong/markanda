@@ -28,9 +28,16 @@ export function addFrontmatterValue(filter: FilterState, key: string, value: Fro
   return { ...filter, fm: filter.fm.map((condition, index) => (index === position ? merged : condition)) };
 }
 
+/** Adds the condition once. It replaces the opposite presence condition on the same key, which could never match a note. */
 export function addFrontmatterPresence(filter: FilterState, key: string, op: 'exists' | 'missing'): FilterState {
-  const isPresent = filter.fm.some((condition) => condition.key === key && condition.op === op);
-  return isPresent ? filter : { ...filter, fm: [...filter.fm, { key, op }] };
+  const oppositeOp = op === 'exists' ? 'missing' : 'exists';
+  const kept = filter.fm.filter((condition) => !(condition.key === key && condition.op === oppositeOp));
+  const isPresent = kept.some((condition) => condition.key === key && condition.op === op);
+  if (isPresent) {
+    // Return the same object when nothing changed, so a repeated click is not seen as a new filter.
+    return kept.length === filter.fm.length ? filter : { ...filter, fm: kept };
+  }
+  return { ...filter, fm: [...kept, { key, op }] };
 }
 
 /** Blank bounds are open. Two blank bounds remove the date filter. Bounds given in the wrong order swap, as ISO dates sort as text. */
