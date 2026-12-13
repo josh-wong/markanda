@@ -1,3 +1,4 @@
+import { decodeNamedCharacterReference } from 'decode-named-character-reference';
 import { micromark } from 'micromark';
 import type { HtmlExtension, Token } from 'micromark-util-types';
 import { gfm } from 'micromark-extension-gfm';
@@ -77,6 +78,8 @@ export function walkMarkdown(body: string, options: MarkdownOptions): MarkdownSt
   const nonProseRanges: OffsetRange[] = [];
   const headingRanges: HeadingRange[] = [];
   let atxLevel = 1;
+  // `data` tokens stop at an escape or a character reference, so the whole construct becomes one piece to keep the words around it joined.
+  let openEscapeOrReference: OffsetRange = { start: 0, end: 0 };
 
   const nonProseEnterHandlers = Object.fromEntries(
     NON_PROSE_CONTAINERS.map((type) => [type, (token: Token) => void nonProseRanges.push(rangeOf(token))]),
@@ -86,6 +89,12 @@ export function walkMarkdown(body: string, options: MarkdownOptions): MarkdownSt
   const collector = {
     enter: {
       ...nonProseEnterHandlers,
+      characterEscape(token: Token) {
+        openEscapeOrReference = rangeOf(token);
+      },
+      characterReference(token: Token) {
+        openEscapeOrReference = rangeOf(token);
+      },
       atxHeadingSequence(token: Token) {
         atxLevel = token.end.offset - token.start.offset;
       },
@@ -124,6 +133,14 @@ export function walkMarkdown(body: string, options: MarkdownOptions): MarkdownSt
       data(this: SerializingContext, token: Token) {
         pieces.push({ ...rangeOf(token), text: this.sliceSerialize(token) });
       },
+      characterEscapeValue(this: SerializingContext, token: Token) {
+        pieces.push({ ...openEscapeOrReference, text: this.sliceSerialize(token) });
+      },
+      characterReferenceValue(this: SerializingContext, token: Token) {
+        const marker = body[token.start.offset - 1];
+        const text = decodeCharacterReference(this.sliceSerialize(token), marker);
+        pieces.push({ ...openEscapeOrReference, text });
+      },
     },
   } as unknown as HtmlExtension;
 
@@ -147,6 +164,20 @@ export function walkMarkdown(body: string, options: MarkdownOptions): MarkdownSt
     structure.firstHeadingOneText = joinPieces(headingPieces).replace(/\s+/g, ' ').trim();
   }
   return structure;
+}
+
+/**
+ * `value` is what sits between `&` and `;`, and `marker` is the character before it: `#` for
+ * decimal, `x` or `X` for hexadecimal, anything else for a name. An unknown name or a code
+ * point that is not a character comes back as U+FFFD or as the written text, as in a browser.
+ */
+function decodeCharacterReference(value: string, marker: string | undefined): string {
+  if (marker === '#' || marker === 'x' || marker === 'X') {
+    const codePoint = Number.parseInt(value, marker === '#' ? 10 : 16);
+    const isCharacter = codePoint > 0 && codePoint <= 0x10ffff && !(codePoint >= 0xd800 && codePoint <= 0xdfff);
+    return isCharacter ? String.fromCodePoint(codePoint) : '\uFFFD';
+  }
+  return decodeNamedCharacterReference(value) || `&${value};`;
 }
 
 function rangeOf(token: Token): OffsetRange {
