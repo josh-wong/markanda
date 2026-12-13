@@ -15,6 +15,7 @@
     "test:e2e": "playwright test",
     "bench:generate": "node scripts/generate-bench-folders.mjs",
     "bench:parse": "playwright test -c playwright.bench.config.ts",
+    "bench:index": "vitest run --config vitest.bench.config.ts",
     "fixtures:generate-oversized": "node scripts/generate-oversized-fixture.mjs"
   },
   "dependencies": {

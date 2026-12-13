@@ -7,8 +7,10 @@ import {
   saveScanSettings,
   type ScanSettings,
 } from './ingestion/scanSettings';
+import { createFilterEngine, type FilterEngine } from './filtering/filterEngine';
+import { NoteIndex } from './indexing/noteIndex';
+import { Vocabulary } from './indexing/vocabulary';
 import { detectDialect, type Dialect } from './parsing/dialect';
-import type { ParsedNote } from './parsing/parsedNote';
 import { DEFAULT_TAG_KEYS } from './parsing/tags';
 import {
   chooseWorkerCount,
@@ -28,8 +30,18 @@ export interface ScanState {
   status: 'idle' | 'scanning' | 'done' | 'failed';
   filesTotal: number;
   filesParsed: number;
-  /** Grows batch by batch while the scan runs, so views can render partial data. */
-  notes: ParsedNote[];
+  /**
+   * Grows batch by batch while the scan runs, so views can render partial data. Its ids
+   * follow path order once the scan is done. Views read it only through `filterEngine`.
+   */
+  noteIndex: NoteIndex;
+  filterEngine: FilterEngine;
+  /**
+   * `noteIndex.generation` when this state was published. The index and engine change in
+   * place, so a view keys its memos on this as well as on `filterEngine`: the engine alone
+   * misses a new batch, and the generation alone collides across scans, which each count from 0.
+   */
+  indexGeneration: number;
   /** Notes that came back as error records instead of parsed content. */
   unreadableCount: number;
   /** Notes over the size limit, which are listed by name and size but never read. */
@@ -37,7 +49,24 @@ export interface ScanState {
   error: string | null;
 }
 
-const IDLE_SCAN: ScanState = { status: 'idle', filesTotal: 0, filesParsed: 0, notes: [], unreadableCount: 0, oversizedCount: 0, error: null };
+// Term ids stay valid across scans, so every scan in a session interns into one vocabulary.
+const sessionVocabulary = new Vocabulary();
+
+/** A scan state with a new, empty index. */
+export function createIdleScan(): ScanState {
+  const noteIndex = new NoteIndex(sessionVocabulary);
+  return {
+    status: 'idle',
+    filesTotal: 0,
+    filesParsed: 0,
+    noteIndex,
+    filterEngine: createFilterEngine(noteIndex),
+    indexGeneration: noteIndex.generation,
+    unreadableCount: 0,
+    oversizedCount: 0,
+    error: null,
+  };
+}
 
 interface AppState {
   activeTab: TabName;
@@ -82,7 +111,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   openedFolder: null,
   isOpeningFolder: false,
   openFolderError: null,
-  scan: IDLE_SCAN,
+  scan: createIdleScan(),
   createBatchParser: createBrowserBatchParser,
   openSource: async (source) => {
     const openRequestId = ++latestOpenRequestId;
@@ -121,7 +150,9 @@ async function scanFolder({ files, dialect }: OpenedFolder): Promise<void> {
   const thisScan = new AbortController();
   runningScan = thisScan;
   const { scanSettings, createBatchParser } = useAppStore.getState();
-  useAppStore.setState({ scan: { ...IDLE_SCAN, status: 'scanning', filesTotal: files.length } });
+  const emptyScan = createIdleScan();
+  const { noteIndex } = emptyScan;
+  useAppStore.setState({ scan: { ...emptyScan, status: 'scanning', filesTotal: files.length } });
   try {
     await parseFiles({
       files,
@@ -135,12 +166,15 @@ async function scanFolder({ files, dialect }: OpenedFolder): Promise<void> {
       workerCount: chooseWorkerCount(navigator.hardwareConcurrency),
       signal: thisScan.signal,
       onBatch: (batchNotes, progress) => {
-        const { notes, unreadableCount, oversizedCount } = useAppStore.getState().scan;
+        noteIndex.addBatch(batchNotes);
+        const { scan } = useAppStore.getState();
+        const { unreadableCount, oversizedCount } = scan;
         useAppStore.setState({
           scan: {
+            ...scan,
             ...progress,
             status: 'scanning',
-            notes: notes.concat(batchNotes),
+            indexGeneration: noteIndex.generation,
             unreadableCount: unreadableCount + batchNotes.filter((note) => note.readError !== undefined).length,
             oversizedCount: oversizedCount + batchNotes.filter((note) => note.oversized).length,
             error: null,
@@ -149,17 +183,13 @@ async function scanFolder({ files, dialect }: OpenedFolder): Promise<void> {
       },
     });
     if (!thisScan.signal.aborted) {
-      const { scan } = useAppStore.getState();
-      useAppStore.setState({ scan: { ...scan, status: 'done', notes: [...scan.notes].sort(byPath) } });
+      noteIndex.reassignIdsByPath();
+      useAppStore.setState({ scan: { ...useAppStore.getState().scan, status: 'done', indexGeneration: noteIndex.generation } });
     }
   } catch (error) {
     if (!thisScan.signal.aborted) {
       const reason = error instanceof Error ? error.message : 'Unknown error';
-      useAppStore.setState({ scan: { ...IDLE_SCAN, status: 'failed', error: `Could not parse the notes: ${reason}` } });
+      useAppStore.setState({ scan: { ...createIdleScan(), status: 'failed', error: `Could not parse the notes: ${reason}` } });
     }
   }
-}
-
-function byPath(first: ParsedNote, second: ParsedNote): number {
-  return first.path < second.path ? -1 : first.path > second.path ? 1 : 0;
 }

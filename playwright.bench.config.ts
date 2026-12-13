@@ -6,6 +6,8 @@ const BENCH_PORT = 4373;
 
 export default defineConfig({
   testDir: 'tests/bench',
+  // The index benchmark in the same folder is a Vitest file, run by `npm run bench:index`.
+  testMatch: '**/*.spec.ts',
   timeout: 120_000,
   webServer: {
     command: `npm run build && npm run preview -- --port ${BENCH_PORT} --strictPort`,
