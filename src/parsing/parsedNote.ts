@@ -1,0 +1,88 @@
+export type CreatedSource = 'frontmatter' | 'filename' | 'mtime';
+
+/** Frontmatter formats the parser recognises but does not read yet. */
+export type UnsupportedFrontmatter = 'toml' | 'json';
+
+/**
+ * What a worker returns for one file. It is the design doc's `NoteRecord` before the
+ * main thread indexes it: no `id`, no `links` (they arrive with the Links view), and
+ * term counts keyed by plain strings, because only the main thread assigns term ids.
+ */
+export interface ParsedNote {
+  path: string;
+  /** Parent path, '' for a file in the root. */
+  folder: string;
+  title: string;
+  size: number;
+  created: number;
+  createdSource: CreatedSource;
+  modified: number;
+  fm: Record<string, unknown> | null;
+  /** Why the YAML did not parse. The rest of the record is still filled in. */
+  fmError?: string;
+  /** Set instead of `fmError` for TOML and JSON frontmatter, which are valid but not read yet. */
+  fmUnsupported?: UnsupportedFrontmatter;
+  /** Set when the file could not be read at all. Every count is zero. */
+  readError?: string;
+  /** Set for files over the size limit, which are never read. Every count is zero. */
+  oversized?: true;
+  tags: string[];
+  /** Count per heading level, h1 to h6. */
+  headings: number[];
+  words: number;
+  /** Characters outside whitespace in the prose, which is the figure that works for Japanese and Chinese. */
+  chars: number;
+  tasksOpen: number;
+  tasksDone: number;
+  codeLangs: string[];
+  images: number;
+  tables: number;
+  termCounts: Map<string, number>;
+}
+
+export interface FileDetails {
+  path: string;
+  size: number;
+  lastModified: number;
+}
+
+/** A record for a file the parser did not or could not read: names, sizes and dates only. */
+export function createUnparsedNote(
+  file: FileDetails,
+  reason: Pick<ParsedNote, 'oversized' | 'readError'>,
+): ParsedNote {
+  return {
+    path: file.path,
+    folder: folderOf(file.path),
+    title: titleFromFileName(file.path),
+    size: file.size,
+    created: file.lastModified,
+    createdSource: 'mtime',
+    modified: file.lastModified,
+    fm: null,
+    ...reason,
+    tags: [],
+    headings: [0, 0, 0, 0, 0, 0],
+    words: 0,
+    chars: 0,
+    tasksOpen: 0,
+    tasksDone: 0,
+    codeLangs: [],
+    images: 0,
+    tables: 0,
+    termCounts: new Map(),
+  };
+}
+
+export function folderOf(path: string): string {
+  const lastSlash = path.lastIndexOf('/');
+  return lastSlash === -1 ? '' : path.slice(0, lastSlash);
+}
+
+export function fileNameOf(path: string): string {
+  return path.slice(path.lastIndexOf('/') + 1);
+}
+
+export function titleFromFileName(path: string): string {
+  return fileNameOf(path).replace(/\.(md|markdown)$/i, '');
+}

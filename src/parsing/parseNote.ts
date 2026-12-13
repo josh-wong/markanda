@@ -1,0 +1,84 @@
+import { deriveCreated, deriveModified } from './dates';
+import type { Dialect } from './dialect';
+import { parseYamlFrontmatter, splitFrontmatter } from './frontmatter';
+import { walkMarkdown } from './markdownStructure';
+import {
+  createUnparsedNote,
+  fileNameOf,
+  folderOf,
+  titleFromFileName,
+  type FileDetails,
+  type ParsedNote,
+} from './parsedNote';
+import { dedupeTags, extractInlineTags, tagsFromFrontmatter, wikilinksToDisplayText } from './tags';
+import { countWords } from './words';
+
+export const MAX_PARSED_FILE_BYTES = 2 * 1024 * 1024;
+
+export interface ParseOptions {
+  dialect: Dialect;
+  /** Frontmatter keys that hold tags, compared without regard to letter case. */
+  tagKeys: string[];
+  /** Frontmatter keys that mean created and modified; '' falls back to the defaults. */
+  createdDateKey: string;
+  modifiedDateKey: string;
+}
+
+const OBSIDIAN_COMMENT = /%%[\s\S]*?%%/g;
+const OBSIDIAN_CALLOUT_MARKER = /\[![\w-]+\][+-]?/g;
+
+/** For a file over the size limit: no read, no parse. */
+export function parseOversizedFile(file: FileDetails): ParsedNote {
+  return createUnparsedNote(file, { oversized: true });
+}
+
+export function parseUnreadableFile(file: FileDetails, reason: string): ParsedNote {
+  return createUnparsedNote(file, { readError: reason });
+}
+
+/**
+ * Parses decoded file text into one record. Never throws on odd content: a YAML error
+ * lands in `fmError` and the body is still counted. Empty text gives a record of zeros.
+ */
+export function parseNoteText(rawText: string, file: FileDetails, options: ParseOptions): ParsedNote {
+  const text = rawText.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+  const split = splitFrontmatter(text);
+  const yaml = split.kind === 'yaml' ? parseYamlFrontmatter(split.yamlSource) : { fm: null };
+
+  const structure = walkMarkdown(split.body, { singleDollarMath: options.dialect === 'obsidian' });
+  const proseText = options.dialect === 'obsidian' ? withoutObsidianSyntax(structure.proseText) : structure.proseText;
+  const { words, chars, termCounts } = countWords(wikilinksToDisplayText(proseText));
+
+  const fileName = fileNameOf(file.path);
+  const frontmatterTitle = yaml.fm?.title;
+  const created = deriveCreated(yaml.fm, fileName, file.lastModified, options);
+
+  return {
+    path: file.path,
+    folder: folderOf(file.path),
+    title:
+      (typeof frontmatterTitle === 'string' && frontmatterTitle.trim() !== '' ? frontmatterTitle.trim() : null) ??
+      (structure.firstHeadingOneText || titleFromFileName(file.path)),
+    size: file.size,
+    ...created,
+    modified: deriveModified(yaml.fm, file.lastModified, options),
+    fm: yaml.fm,
+    ...(yaml.error === undefined ? {} : { fmError: yaml.error }),
+    ...(split.kind === 'unsupported' ? { fmUnsupported: split.format } : {}),
+    tags: dedupeTags([...tagsFromFrontmatter(yaml.fm, options.tagKeys), ...extractInlineTags(proseText)]),
+    headings: structure.headings,
+    words,
+    chars,
+    tasksOpen: structure.tasksOpen,
+    tasksDone: structure.tasksDone,
+    codeLangs: structure.codeLangs,
+    images: structure.images,
+    tables: structure.tables,
+    termCounts,
+  };
+}
+
+/** Obsidian comments hide text from readers, and callout markers are syntax, so neither counts. */
+function withoutObsidianSyntax(proseText: string): string {
+  return proseText.replace(OBSIDIAN_COMMENT, ' ').replace(OBSIDIAN_CALLOUT_MARKER, ' ');
+}

@@ -1,15 +1,51 @@
 import { useEffect } from 'react';
-import { useAppStore } from './appStore';
+import { useAppStore, type ScanState } from './appStore';
 import { FirstRunScreen } from './components/FirstRunScreen';
 import { ScanSettingsDialog } from './components/ScanSettingsDialog';
 import { preventBrowserFileDrop } from './preventBrowserFileDrop';
 import { TAB_NAMES } from './tabs';
+
+function ScanProgress({ scan }: { scan: ScanState }) {
+  if (scan.status === 'failed') {
+    return <p role="alert">{scan.error}</p>;
+  }
+  if (scan.status === 'idle' || scan.filesTotal === 0) {
+    return null;
+  }
+  const noteCount = scan.filesTotal.toLocaleString('en');
+  return (
+    <>
+      <p role="status">
+        {scan.status === 'scanning' ? (
+          <>
+            <progress max={scan.filesTotal} value={scan.filesParsed} aria-label="Parsing notes" />{' '}
+            Parsed {scan.filesParsed.toLocaleString('en')} of {noteCount} notes…
+          </>
+        ) : (
+          `Parsed ${noteCount} notes.`
+        )}
+      </p>
+      {scan.unreadableCount > 0 && (
+        <p role="alert">
+          {scan.unreadableCount.toLocaleString('en')} {scan.unreadableCount === 1 ? 'note' : 'notes'} could not be read.
+        </p>
+      )}
+      {scan.oversizedCount > 0 && (
+        <p role="status">
+          {scan.oversizedCount.toLocaleString('en')} {scan.oversizedCount === 1 ? 'note is' : 'notes are'} over 2 MB, so{' '}
+          {scan.oversizedCount === 1 ? 'it was' : 'they were'} listed but not read.
+        </p>
+      )}
+    </>
+  );
+}
 
 export function App() {
   const activeTab = useAppStore((state) => state.activeTab);
   const selectTab = useAppStore((state) => state.selectTab);
   const openedFolder = useAppStore((state) => state.openedFolder);
   const openFolderError = useAppStore((state) => state.openFolderError);
+  const scan = useAppStore((state) => state.scan);
 
   useEffect(preventBrowserFileDrop, []);
 
@@ -42,6 +78,7 @@ export function App() {
             <p>
               Opened {openedFolder.source.rootName}: {openedFolder.files.length} {openedFolder.files.length === 1 ? 'file' : 'files'} to scan.
             </p>
+            <ScanProgress scan={scan} />
             {openedFolder.files.length === 0 && (
               <p>The folder is empty, or every file sits in an ignored folder. Check the ignore list in Settings.</p>
             )}

@@ -1,0 +1,39 @@
+import { expect, test } from '@playwright/test';
+import { openFixtureThroughFolderInput } from './openFolder';
+
+test('opening the Obsidian fixture parses every note in a worker and reports completion', async ({ page }) => {
+  await page.goto('/');
+
+  await openFixtureThroughFolderInput(page, 'obsidian');
+
+  await expect(page.getByText('Parsed 4 notes.')).toBeVisible();
+  // A worker that cannot run the parser reports every file as unreadable, so this catches a broken worker bundle.
+  await expect(page.getByText(/could not be read/)).toHaveCount(0);
+});
+
+test('an empty ignore result shows no progress line', async ({ page }) => {
+  await page.goto('/');
+  await openFixtureThroughFolderInput(page, 'logseq');
+
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByLabel('Folders to ignore').fill('logseq\njournals\npages');
+  await page.getByRole('button', { name: 'Save' }).click();
+
+  await expect(page.getByText('Opened logseq: 0 files to scan.')).toBeVisible();
+  await expect(page.getByRole('status')).toHaveCount(0);
+});
+
+test('a parser worker that fails to start leaves an error instead of a stuck progress bar', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.Worker = class {
+      constructor() {
+        throw new Error('workers are blocked');
+      }
+    } as unknown as typeof Worker;
+  });
+  await page.goto('/');
+
+  await openFixtureThroughFolderInput(page, 'obsidian');
+
+  await expect(page.getByRole('alert')).toHaveText('Could not parse the notes: workers are blocked');
+});
