@@ -8,7 +8,7 @@ import {
   type FrontmatterSummary,
 } from '../filtering/frontmatterKeyStats';
 import { formatCount } from '../formatting/formatNumbers';
-import { describeScalar } from '../indexing/frontmatterValues';
+import { describeScalar, scalarKey } from '../indexing/frontmatterValues';
 import { useMatchedNotes } from '../useMatchedNotes';
 
 const ROW_HEIGHT_PX = 40;
@@ -21,10 +21,10 @@ export function coveragePercent(noteCount: number, matchedCount: number): number
   if (matchedCount === 0) {
     return 0;
   }
-  const percent = Math.round((noteCount / matchedCount) * 100);
   if (noteCount === 0) {
     return 0;
   }
+  const percent = Math.round((noteCount / matchedCount) * 100);
   if (noteCount < matchedCount) {
     return Math.min(Math.max(percent, 1), 99);
   }
@@ -161,7 +161,7 @@ function KeyDetail({ stats, matchedCount }: { stats: FrontmatterKeyStats; matche
       {hasListedValues ? (
         <ul className="value-bars">
           {valueCounts.slice(0, SHOWN_VALUE_LIMIT).map(({ value, noteCount }) => (
-            <li key={`${typeof value}:${String(value)}`}>
+            <li key={scalarKey(value)}>
               <span className="value-name" title={describeScalar(value)}>{describeScalar(value)}</span>
               <span className="folder-bar" aria-hidden="true">
                 <span style={{ width: `${(noteCount / largestCount) * 100}%` }} />
@@ -214,7 +214,9 @@ export function Frontmatter() {
   const [chosenKey, setChosenKey] = useState<string | null>(null);
   const keysByName = useMemo(() => new Map(summary.keys.map((stats) => [stats.key, stats])), [summary]);
   // A filter or rescan can remove the chosen key, and the table then falls back to the most used one.
-  const selected = (chosenKey === null ? undefined : keysByName.get(chosenKey)) ?? summary.keys[0];
+  const chosen = chosenKey === null ? undefined : keysByName.get(chosenKey);
+  const selected = chosen ?? summary.keys[0];
+  const chosenKeyWasDropped = chosenKey !== null && chosen === undefined;
 
   if (!selected) {
     return <p>{matched.ids.size === 0 ? 'No notes match the filter.' : 'No matching note has readable YAML frontmatter.'}</p>;
@@ -222,6 +224,9 @@ export function Frontmatter() {
   return (
     <>
       {summary.variantGroups.length > 0 && <VariantNotice variantGroups={summary.variantGroups} keysByName={keysByName} />}
+      {chosenKeyWasDropped && selected && (
+        <p className="hint">No note in the current filter has "{chosenKey}", so its details are hidden. Showing "{selected.key}" instead.</p>
+      )}
       <div className="frontmatter-layout">
         <section className="panel" aria-labelledby="key-table-title">
           <h2 id="key-table-title">Frontmatter keys</h2>
