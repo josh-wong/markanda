@@ -35,7 +35,7 @@ export function describeFilterChips(filter: FilterState): FilterChip[] {
   }
   filter.fm.forEach((condition, position) => {
     chips.push({
-      id: `fm:${position}:${condition.key}`,
+      id: `fm:${condition.key}:${condition.op}`,
       label: describeCondition(condition),
       removeFrom: (current) => ({ ...current, fm: current.fm.filter((_candidate, index) => index !== position) }),
     });
