@@ -230,7 +230,7 @@ describe('dates', () => {
     expect(note.createdSource).toBe('filename');
   });
 
-  test.each(['Draft 3', 'Chapter 7', 'January 5, 2026', '2026-13-05'])(
+  test.each(['Draft 3', 'Chapter 7', 'January 5, 2026', '2026-13-05', '2026-02-31', '2026-04-31'])(
     'the frontmatter value "%s" is not a date, so the file time stands in, marked mtime',
     (value) => {
       const note = parseText(`---\ncreated: ${value}\n---\n`);
@@ -238,6 +238,12 @@ describe('dates', () => {
       expect(note.createdSource).toBe('mtime');
     },
   );
+
+  test('the frontmatter date-time "2026-02-31 10:00" is not a date, so the file time stands in, marked mtime', () => {
+    const note = parseText('---\ncreated: "2026-02-31 10:00"\n---\n');
+
+    expect(note.createdSource).toBe('mtime');
+  });
 
   test.each([
     ['2026-01-02 10:00', '2026-01-02T10:00:00Z'],

@@ -74,8 +74,17 @@ function toMilliseconds(value: unknown): number | null {
     return null;
   }
   const [, date, time, zone] = match;
+  if (!isRealCalendarDate(date as string)) {
+    return null;
+  }
   const milliseconds = Date.parse(time ? `${date}T${time}${zone ?? 'Z'}` : (date as string));
   return Number.isNaN(milliseconds) ? null : milliseconds;
+}
+
+/** Date.parse reads 2026-02-31 as 2026-03-03, so a real date is one that survives the round trip. */
+function isRealCalendarDate(isoDate: string): boolean {
+  const midnightUtc = Date.parse(isoDate);
+  return !Number.isNaN(midnightUtc) && new Date(midnightUtc).toISOString().startsWith(isoDate);
 }
 
 function dateFromFileName(fileName: string): number | null {
