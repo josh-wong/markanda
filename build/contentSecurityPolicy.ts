@@ -28,9 +28,11 @@ export function buildModeFor(measurementId: string | undefined): BuildMode {
  *
  * A directive such as `script-src` replaces the `default-src` fallback rather than
  * extending it, so every directive that lists Google also lists `'self'`; without it
- * the app's own bundle and the parser workers, which fall back to `script-src`, would
- * be blocked. Inline styles are allowed because Observable Plot writes a `<style>`
+ * the app's own bundle would be blocked. Inline styles are allowed because Observable Plot writes a `<style>`
  * element into each chart and React sets style attributes. Inline scripts stay banned.
+ * `worker-src` allows only blob: workers, which inherit this policy. A worker loaded
+ * from a file would take its policy from that file's response, which static hosts send
+ * without one, so leaving out `'self'` makes such a worker fail instead of run unchecked.
  */
 export function contentSecurityPolicy(mode: BuildMode): string {
   const analyticsDirectives =
@@ -44,6 +46,7 @@ export function contentSecurityPolicy(mode: BuildMode): string {
 
   return [
     `default-src 'self'`,
+    `worker-src blob:`,
     ...analyticsDirectives,
     `style-src 'self' 'unsafe-inline'`,
     `form-action 'none'`,

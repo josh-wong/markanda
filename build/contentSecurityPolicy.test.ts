@@ -51,6 +51,7 @@ describe('contentSecurityPolicy', () => {
     const policy = directives(contentSecurityPolicy(mode));
 
     expect(policy.get('default-src')).toEqual(["'self'"]);
+    expect(policy.get('worker-src')).toEqual(['blob:']);
     expect(policy.get('style-src')).toEqual(["'self'", "'unsafe-inline'"]);
     expect(policy.get('form-action')).toEqual(["'none'"]);
     expect(policy.get('base-uri')).toEqual(["'none'"]);

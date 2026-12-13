@@ -3,6 +3,11 @@ import { parseBatch, type BatchFile } from './parseBatch';
 import { MAX_PARSED_FILE_BYTES, parseOversizedFile, parseUnreadableFile, type ParseOptions } from './parseNote';
 import type { ParsedNote } from './parsedNote';
 import type { ParseBatchReply, ParseBatchRequest } from './parser.worker';
+// Inline, so the built worker starts from a blob: URL. A worker loaded from its own file
+// takes its Content Security Policy from that file's HTTP response, which static hosts
+// send without one, so the parsers could reach any server. A blob: worker inherits the
+// page's policy instead.
+import ParserWorker from './parser.worker.ts?worker&inline';
 
 export const FILES_PER_BATCH = 64;
 const MAX_WORKERS = 4;
@@ -40,7 +45,7 @@ export function chooseWorkerCount(hardwareConcurrency: number): number {
 }
 
 export function createBrowserBatchParser(): BatchParser {
-  const worker = new Worker(new URL('./parser.worker.ts', import.meta.url), { type: 'module' });
+  const worker = new ParserWorker();
   let pendingRequest: { resolve: (notes: ParsedNote[]) => void; reject: (reason: Error) => void } | null = null;
   // The worker can fail before the first `parse()` call, so a failure is kept until one asks.
   let failure: Error | null = null;
