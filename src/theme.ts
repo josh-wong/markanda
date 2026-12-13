@@ -5,9 +5,6 @@ export type ThemePreference = (typeof THEME_PREFERENCES)[number];
 
 export const THEME_STORAGE_KEY = 'markanda.theme';
 
-/** Fired on `window` after the page's colours change, so a chart can read its palette again. */
-export const THEME_CHANGE_EVENT = 'markanda-theme-change';
-
 /** The saved preference, or `system` when nothing valid is saved or storage is blocked. */
 export function loadThemePreference(storage: SettingsStorage | undefined): ThemePreference {
   try {
@@ -39,5 +36,4 @@ export function nextThemePreference(preference: ThemePreference): ThemePreferenc
  */
 export function applyThemePreference(preference: ThemePreference): void {
   document.documentElement.dataset.theme = preference;
-  window.dispatchEvent(new Event(THEME_CHANGE_EVENT));
 }
