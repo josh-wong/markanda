@@ -59,7 +59,7 @@ function VariantNotice({ variantGroups, keysByName }: { variantGroups: string[][
               <span key={key}>
                 {position > 0 && ', '}
                 <code>{key}</code> ({formatCount(keysByName.get(key)?.noteCount ?? 0)})
-                <button type="button" className="link-button" onClick={() => setFilter(addFrontmatterPresence(filter, key, 'exists'))}>
+                <button type="button" className="link-button" onClick={() => setFilter(addFrontmatterPresence(filter, key, 'exists'), 'chart')}>
                   Show notes with <code>{key}</code>
                 </button>
               </span>
@@ -184,10 +184,10 @@ function KeyDetail({ stats, matchedCount }: { stats: FrontmatterKeyStats; matche
         </>
       )}
       <div className="detail-actions">
-        <button type="button" disabled={missingCount === 0} onClick={() => setFilter(addFrontmatterPresence(filter, stats.key, 'exists'))}>
+        <button type="button" disabled={missingCount === 0} onClick={() => setFilter(addFrontmatterPresence(filter, stats.key, 'exists'), 'chart')}>
           Show only notes with it
         </button>
-        <button type="button" disabled={missingCount === 0} onClick={() => setFilter(addFrontmatterPresence(filter, stats.key, 'missing'))}>
+        <button type="button" disabled={missingCount === 0} onClick={() => setFilter(addFrontmatterPresence(filter, stats.key, 'missing'), 'chart')}>
           Show {formatCount(missingCount)} {missingCount === 1 ? 'note' : 'notes'} without it
         </button>
       </div>

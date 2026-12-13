@@ -29,12 +29,30 @@ function contentSecurityPolicyMetaTag(): Plugin {
   };
 }
 
+// Replaces `import.meta.env.GA_MEASUREMENT_ID` with a literal, so an offline build sees ''
+// and the minifier drops every Google code path in analytics.ts as dead code.
+function measurementIdConstant(): Plugin {
+  return {
+    name: 'markanda:measurement-id',
+    config() {
+      // Read per build, like the policy above, and validated by the same function.
+      const measurementId = process.env.GA_MEASUREMENT_ID ?? '';
+      buildModeFor(measurementId);
+      return { define: { 'import.meta.env.GA_MEASUREMENT_ID': JSON.stringify(measurementId) } };
+    },
+  };
+}
+
 export default defineConfig({
   // A relative base lets one build run at a domain root and from any folder
   // of a static server, which a local or self-hosted copy needs.
   base: './',
-  plugins: [react(), contentSecurityPolicyMetaTag()],
+  plugins: [react(), contentSecurityPolicyMetaTag(), measurementIdConstant()],
   resolve: { alias: { 'decode-named-character-reference': entityDecoderWithoutDom } },
+  // The analytics e2e tests serve the hosted build under its real hostname, mapped to
+  // 127.0.0.1, because Google Analytics sends nothing when its pinned cookie domain
+  // does not match the page.
+  preview: { allowedHosts: ['markanda.080f53.com'] },
   test: {
     include: ['src/**/*.test.{ts,tsx}', 'build/**/*.test.ts', 'scripts/**/*.test.{ts,mjs}', 'fixtures/**/*.test.ts'],
   },

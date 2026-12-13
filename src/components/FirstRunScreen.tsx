@@ -1,4 +1,5 @@
 import { useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { track } from '../analytics';
 import { useAppStore } from '../appStore';
 import { sourceFromDrop } from '../ingestion/openFolder';
 import { BraveHint } from './BraveHint';
@@ -31,6 +32,7 @@ export function FirstRunScreen({ consentPanel }: FirstRunScreenProps) {
     setIsDragOver(false);
     const source = sourceFromDrop(event.dataTransfer);
     if (!source) {
+      track({ name: 'problem_seen', problem: 'unsupported_file' });
       reportOpenFolderError('Drop one folder, not files.');
       return;
     }

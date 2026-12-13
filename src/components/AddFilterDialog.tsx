@@ -96,7 +96,7 @@ function useFacetMatch(facet: Facet) {
 function useApplyFilter(onDone: () => void): (change: (filter: FilterState) => FilterState) => void {
   const setFilter = useAppStore((state) => state.setFilter);
   return (change) => {
-    setFilter(change(useAppStore.getState().filter));
+    setFilter(change(useAppStore.getState().filter), 'bar');
     onDone();
   };
 }

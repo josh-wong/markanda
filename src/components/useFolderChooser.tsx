@@ -1,4 +1,5 @@
 import { useRef, type ReactElement } from 'react';
+import { track } from '../analytics';
 import { useAppStore } from '../appStore';
 import { isDirectoryPickerAvailable, pickFolderWithPicker, sourceFromFolderInput } from '../ingestion/openFolder';
 
@@ -24,6 +25,7 @@ export function useFolderChooser(): FolderChooser {
 
   async function chooseFolder() {
     if (!hasDirectoryPicker) {
+      track({ name: 'problem_seen', problem: 'picker_unavailable' });
       chooseWithFolderInput();
       return;
     }
@@ -33,6 +35,7 @@ export function useFolderChooser(): FolderChooser {
         await openSource(source);
       }
     } catch (error) {
+      track({ name: 'problem_seen', problem: 'picker_unavailable' });
       reportOpenFolderError(error instanceof Error ? error.message : 'The folder picker failed.');
     }
   }
