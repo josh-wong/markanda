@@ -123,6 +123,17 @@ function FolderBranch({ nodes, largestCount }: { nodes: FolderNode[]; largestCou
   );
 }
 
+/** The line under the median card. Notes with no words have no reading time to report. */
+function describeMedianNote(noteCount: number, medianWords: number, minutesToRead: number): string {
+  if (noteCount === 0) {
+    return 'No notes match';
+  }
+  if (medianWords === 0) {
+    return 'The median note is empty';
+  }
+  return `about ${minutesToRead} ${minutesToRead === 1 ? 'minute' : 'minutes'} to read`;
+}
+
 /** Totals for the filtered notes, and a tree of notes per folder. */
 export function Overview() {
   const filterEngine = useAppStore((state) => state.scan.filterEngine);
@@ -142,7 +153,7 @@ export function Overview() {
         <StatCard
           label="Median note"
           value={`${formatCount(totals.medianWords)} words`}
-          detail={totals.noteCount === 0 ? 'No notes match' : `about ${minutesToRead} ${minutesToRead === 1 ? 'minute' : 'minutes'} to read`}
+          detail={describeMedianNote(totals.noteCount, totals.medianWords, minutesToRead)}
         />
         <StatCard
           label="Size on disk"
