@@ -75,6 +75,8 @@ export function walkMarkdown(body: string, options: MarkdownOptions): MarkdownSt
     codeLangs: [],
   };
   const pieces: TextPiece[] = [];
+  // Code is not prose, but a heading's title keeps it: `# \`config.yaml\`` is titled config.yaml.
+  const codeSpanPieces: TextPiece[] = [];
   const nonProseRanges: OffsetRange[] = [];
   const headingRanges: HeadingRange[] = [];
   let atxLevel = 1;
@@ -133,6 +135,9 @@ export function walkMarkdown(body: string, options: MarkdownOptions): MarkdownSt
       data(this: SerializingContext, token: Token) {
         pieces.push({ ...rangeOf(token), text: this.sliceSerialize(token) });
       },
+      codeTextData(this: SerializingContext, token: Token) {
+        codeSpanPieces.push({ ...rangeOf(token), text: this.sliceSerialize(token) });
+      },
       characterEscapeValue(this: SerializingContext, token: Token) {
         pieces.push({ ...openEscapeOrReference, text: this.sliceSerialize(token) });
       },
@@ -158,9 +163,9 @@ export function walkMarkdown(body: string, options: MarkdownOptions): MarkdownSt
   }
   const firstHeadingOne = headingRanges.find(({ level }) => level === 1);
   if (firstHeadingOne) {
-    const headingPieces = prosePieces.filter(
-      (piece) => piece.start >= firstHeadingOne.start && piece.end <= firstHeadingOne.end,
-    );
+    const headingPieces = [...prosePieces, ...codeSpanPieces]
+      .filter((piece) => piece.start >= firstHeadingOne.start && piece.end <= firstHeadingOne.end)
+      .sort((first, second) => first.start - second.start);
     structure.firstHeadingOneText = joinPieces(headingPieces).replace(/\s+/g, ' ').trim();
   }
   return structure;

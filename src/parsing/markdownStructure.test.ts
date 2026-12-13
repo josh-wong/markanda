@@ -26,3 +26,21 @@ describe('prose around escapes and character references', () => {
     expect(proseOf('keep\\_this `skip &amp; this`')).toBe('\nkeep_this ');
   });
 });
+
+describe('the first heading one title', () => {
+  function titleOf(body: string): string | null {
+    return walkMarkdown(body, { singleDollarMath: false }).firstHeadingOneText;
+  }
+
+  test.each([
+    ['# Using `git rebase` well', 'Using git rebase well'],
+    ['# `config.yaml`', 'config.yaml'],
+    ['Setup `npm`\n=====', 'Setup npm'],
+  ])('%j keeps its inline code, %j', (body, expected) => {
+    expect(titleOf(body)).toBe(expected);
+  });
+
+  test('inline code in a heading stays out of the prose', () => {
+    expect(proseOf('# Using `git rebase` well')).toBe('\nUsing \n well');
+  });
+});
