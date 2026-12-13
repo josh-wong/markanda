@@ -77,7 +77,7 @@ export function NotesList() {
         {sortedNotes.length.toLocaleString('en')} {sortedNotes.length === 1 ? 'note matches' : 'notes match'} the filter.
       </p>
       <div ref={scrollBoxRef} role="table" aria-label="Notes" aria-rowcount={sortedNotes.length + 1} className="notes-table notes-scroll" tabIndex={0}>
-        <div role="row" aria-rowindex={1} className="notes-row notes-header" style={{ gridTemplateColumns: gridTemplate }}>
+        <div role="row" aria-rowindex={1} className="notes-row notes-header" style={{ gridTemplateColumns: gridTemplate, height: ROW_HEIGHT_PX }}>
           {shownColumns.map((column) => (
             <div
               key={column.id}

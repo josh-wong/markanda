@@ -538,6 +538,26 @@ dialog textarea {
 
 .folder-tree summary {
   cursor: pointer;
+  list-style: none;
+}
+
+.folder-tree summary::-webkit-details-marker {
+  display: none;
+}
+
+/* A parent row draws its own chevron, so leaf rows reserve the same width and siblings line up. */
+.folder-tree summary::before {
+  content: '▸';
+  display: inline-block;
+  width: 1rem;
+}
+
+.folder-tree details[open] > summary::before {
+  content: '▾';
+}
+
+.folder-tree li > .folder-row:first-child {
+  margin-left: 1rem;
 }
 
 .folder-row {
@@ -604,7 +624,6 @@ dialog textarea {
 }
 
 .notes-header {
-  min-height: 2.25rem;
   border-bottom: 1px solid var(--border-color);
   font-weight: 600;
 }
