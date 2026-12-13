@@ -182,6 +182,45 @@ describe('parseFiles failure and abort', () => {
     expect(reportedBatches).toEqual([]);
   });
 
+  test('a parser that fails every batch rejects the scan after three batches instead of marking every note unreadable', async () => {
+    const manyBatches = Array.from({ length: FILES_PER_BATCH * 6 }, (_, index) => sourceFile(`n${index}.md`, 'word'));
+    let parsersCreated = 0;
+    const createParser = (): BatchParser => {
+      parsersCreated++;
+      return { parse: () => Promise.reject(new Error('bundle blocked')), terminate: () => {} };
+    };
+    const reportedBatches: number[] = [];
+
+    const scanning = parseFiles({
+      files: manyBatches,
+      options: PLAIN_OPTIONS,
+      createParser,
+      workerCount: 1,
+      onBatch: ({ length }) => reportedBatches.push(length),
+    });
+
+    await expect(scanning).rejects.toThrow('The parser failed 3 batches in a row: bundle blocked');
+    expect(reportedBatches).toEqual([FILES_PER_BATCH, FILES_PER_BATCH]);
+    expect(parsersCreated).toBe(3);
+  });
+
+  test('a batch that parses between two failures resets the count, so the scan finishes', async () => {
+    const manyBatches = Array.from({ length: FILES_PER_BATCH * 6 }, (_, index) => sourceFile(`n${index}.md`, 'word'));
+    const failsOnBatches = new Set([0, 1, 3, 4]);
+    let batchesSeen = 0;
+    const createParser = (): BatchParser => ({
+      parse: (files, options) =>
+        failsOnBatches.has(batchesSeen++)
+          ? Promise.reject(new Error('worker crashed'))
+          : createInProcessBatchParser().parse(files, options),
+      terminate: () => {},
+    });
+
+    const { notes } = await scan(manyBatches, createParser, 1);
+
+    expect(notes).toHaveLength(manyBatches.length);
+  });
+
   test('aborting terminates a parser that is still parsing and settles the scan', async () => {
     const controller = new AbortController();
     let terminateCount = 0;

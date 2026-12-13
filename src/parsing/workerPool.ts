@@ -6,6 +6,8 @@ import type { ParseBatchReply, ParseBatchRequest } from './parser.worker';
 
 export const FILES_PER_BATCH = 64;
 const MAX_WORKERS = 4;
+// One bad file can crash a worker, so a single failed batch is tolerated. A run of them means the parser itself is broken, for example a blocked worker bundle.
+const MAX_CONSECUTIVE_BATCH_FAILURES = 3;
 
 /** Parses one batch at a time. A rejected promise means the whole batch failed. */
 export interface BatchParser {
@@ -83,9 +85,10 @@ export function createInProcessBatchParser(): BatchParser {
 
 /**
  * Splits the files into batches and hands them to `workerCount` parsers as each one
- * frees up. A batch whose parser fails becomes error records and gets a fresh parser,
- * so the scan finishes unless a parser cannot be created at all. Then the other parsers
- * stop, no further batch is reported, and the returned promise rejects.
+ * frees up. A batch whose parser fails becomes error records and gets a fresh parser.
+ * The scan rejects instead when a parser cannot be created, or when
+ * `MAX_CONSECUTIVE_BATCH_FAILURES` batches fail with no success between them. Then the
+ * other parsers stop and no further batch is reported.
  */
 export async function parseFiles(request: ParseFilesRequest): Promise<void> {
   const { files, options, createParser, onBatch } = request;
@@ -94,6 +97,7 @@ export async function parseFiles(request: ParseFilesRequest): Promise<void> {
   const batches = splitIntoBatches(files);
   let nextBatchIndex = 0;
   let filesParsed = 0;
+  let consecutiveBatchFailures = 0;
 
   async function runParser() {
     let parser: BatchParser | null = null;
@@ -108,13 +112,17 @@ export async function parseFiles(request: ParseFilesRequest): Promise<void> {
         let notes: ParsedNote[];
         try {
           notes = await parser.parse(batchFiles, options);
+          consecutiveBatchFailures = 0;
         } catch (error) {
           if (signal.aborted) {
             return;
           }
+          const reason = error instanceof Error ? error.message : 'The parser failed';
+          if (++consecutiveBatchFailures >= MAX_CONSECUTIVE_BATCH_FAILURES) {
+            throw new Error(`The parser failed ${consecutiveBatchFailures} batches in a row: ${reason}`, { cause: error });
+          }
           parser.terminate();
           parser = createParser();
-          const reason = error instanceof Error ? error.message : 'The parser failed';
           notes = batch.map((file) => parseUnreadableFile(file, reason));
         }
         if (signal.aborted) {
