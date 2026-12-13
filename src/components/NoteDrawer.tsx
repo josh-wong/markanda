@@ -119,9 +119,10 @@ export function NoteDrawer() {
   }, [note]);
 
   useEffect(() => {
-    // Once a scan has finished, a path with no note is a deleted file. Forget it, so a new file
-    // with that path does not pop the drawer open later.
-    if (scanStatus === 'done' && openNotePath !== null && !note) {
+    // Once a scan has finished, a path with no note is a deleted file, and a failed scan leaves
+    // no notes at all. Forget the path, so a new file with it does not pop the drawer open later.
+    const scanIsOver = scanStatus === 'done' || scanStatus === 'failed';
+    if (scanIsOver && openNotePath !== null && !note) {
       setOpenNotePath(null);
     }
   }, [scanStatus, openNotePath, note, setOpenNotePath]);
