@@ -28,7 +28,7 @@ Markanda (Markdown Analytics Dashboard) is a local, browser-based dashboard that
 
 ### Key components
 
-Markanda is a static single-page app with no backend, built with React and TypeScript and served from GitHub Pages at markanda.080f53.com. Each release also ships as a zip that runs offline from any static server.
+Markanda is a static single-page app with no backend, built with React and TypeScript and served from GitHub Pages at markanda.080f53.com. The latest version is the only supported one; there are no versioned releases. Anyone can clone the repository and build it to run offline from any static server.
 
 - **Parser workers:** A pool of Web Workers reads files, parses frontmatter and Markdown, and returns one note record per file.
 - **Index and filter engine:** The main thread merges the records into an in-memory index. One global filter, backed by bitsets behind a small query interface, drives every view.
@@ -136,7 +136,7 @@ Treat privacy as a top constraint, not a feature to add later. Notes are sensiti
 
 ### The no-server rule
 
-There is no developer-operated backend, no account system and no upload of note content. Any feature that needs one is out of scope by definition, not a cost trade-off. The hosted build may send anonymous usage events to Google Analytics only after consent. The offline zip and self-hosted builds ship without analytics code.
+There is no developer-operated backend, no account system and no upload of note content. Any feature that needs one is out of scope by definition, not a cost trade-off. The hosted build may send anonymous usage events to Google Analytics only after consent. Local and self-hosted builds ship without analytics code.
 
 ### Analytics events
 

@@ -1,0 +1,89 @@
+# deploy-pages.yaml
+#
+# Builds the hosted variant and deploys it to GitHub Pages at markanda.080f53.com
+# once Build and test passes on main. Until the repository variable
+# PAGES_DEPLOY_ENABLED is 'true', merges do not deploy, so the site stays dark
+# until v1.0 is complete. A manual run deploys regardless of that variable.
+#
+# The custom domain is set in the repository's Pages settings, which is what an
+# Actions deployment reads, so the build has no CNAME file.
+name: Deploy to GitHub Pages
+
+on:
+  workflow_run:
+    workflows: [Build and test]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+# One deployment at a time, and never cancel one halfway through.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # `branches: [main]` matches the triggering run's head branch name, which a pull
+    # request from a fork's own main branch also has, and checkout below builds that run's
+    # commit. Requiring a push to this repository keeps fork code off the site.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (vars.PAGES_DEPLOY_ENABLED == 'true' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    env:
+      # A measurement ID is public once deployed, so it is a variable, not a secret.
+      GA_MEASUREMENT_ID: ${{ vars.GA_MEASUREMENT_ID }}
+    steps:
+      - name: Check the measurement ID is set
+        # Without it the build is the offline variant, and the hosted site would go
+        # live with no analytics. Fail instead of deploying that by accident.
+        run: |
+          if [ -z "$GA_MEASUREMENT_ID" ]; then
+            echo "::error::Set the GA_MEASUREMENT_ID repository variable before deploying."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          # The commit that Build and test passed on, not whatever main is now.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the hosted variant
+        run: npm run build
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

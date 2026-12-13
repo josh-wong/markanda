@@ -35,7 +35,7 @@ Disclosure checklist:
 
 - The privacy page states what stays in the browser, what is collected, the cookies, Google as processor, retention, how to opt out, and that GitHub Pages logs IP addresses whatever the choice
 - The privacy page names the "never collected" list: note text and titles, file and folder names, tag names, frontmatter keys and values, words and phrases, search text and the URL hash
-- The README states plainly that notes never leave the browser, and links to the public source and the offline zip
+- The README states plainly that notes never leave the browser, and links to the public source and explains how to build and run Markanda locally
 - The consent panel offers Allow and Decline with equal prominence, and the footer Analytics settings link reopens the choice
 
 For each audit:

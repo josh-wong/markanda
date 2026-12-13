@@ -8,7 +8,20 @@ Markanda (Markdown Analytics Dashboard) is a local, browser-based dashboard that
 
 ## Privacy
 
-Markanda is designed so that your notes never leave your browser. It parses them locally, has no backend and no accounts, and only reads your folder. The offline and self-hosted builds make no network requests after they load. The hosted site at markanda.080f53.com can count anonymous usage with Google Analytics, but only if you allow it, and it never collects note content. The source is public so you can check what you run.
+Markanda is designed so that your notes never leave your browser. It parses them locally, has no backend and no accounts, and only reads your folder. A copy you build yourself makes no network requests after it loads, and its Content Security Policy blocks them. The hosted site at markanda.080f53.com can count anonymous usage with Google Analytics, but only if you allow it, and it never collects note content. The [source is public](https://github.com/josh-wong/markanda) so you can check what you run, or [run Markanda locally](#run-markanda-locally) instead of using the hosted site.
+
+## Run Markanda locally
+
+You can build Markanda from this repository and run it on your own machine. A local build includes no analytics code and cannot connect to any server. You need [Node.js](https://nodejs.org/) 22.12 or later and Git.
+
+1. Clone the repository with `git clone https://github.com/josh-wong/markanda.git`, then go into the `markanda` folder.
+2. Install dependencies with `npm ci`.
+3. Build the app with `npm run build`.
+4. Serve the build with `npm run preview`, then open the address it prints, usually `http://localhost:4173`.
+
+The build in `dist/` is a static site, so any static web server can host it instead of `npm run preview`, at a domain root or in a subfolder. Opening `dist/index.html` directly from disk doesn't work, because browsers don't run module scripts and Web Workers from `file://` URLs.
+
+The hosted site always runs the latest version from the `main` branch. To update a local copy, pull the latest changes, then build and serve it again.
 
 ## Documentation
 
@@ -30,6 +43,10 @@ Install dependencies with `npm ci`, then use these scripts.
 - `npm run fixtures:generate-oversized` writes the over-2 MB fixture to `fixtures/edge-cases/`, which git also ignores.
 
 Sample folders for each note dialect and for parser edge cases live in `fixtures/`.
+
+The build reads `GA_MEASUREMENT_ID` to choose its variant. When it is unset, the build is the local variant, whose Content Security Policy sets `connect-src 'none'`. When it is set, the build is the hosted variant, whose policy also allows Google's analytics domains. The policy is added only by `npm run build`, so `npm run dev` runs without one; use `npm run preview` to check a change under the real policy.
+
+The Deploy to GitHub Pages workflow publishes the hosted variant to markanda.080f53.com after Build and test passes on `main`. It deploys only while the repository variable `PAGES_DEPLOY_ENABLED` is `true`, and it fails unless the repository variable `GA_MEASUREMENT_ID` is set.
 
 ## Contributing
 
