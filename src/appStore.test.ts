@@ -2,7 +2,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { createIdleScan, useAppStore } from './appStore';
 import { asPickerHandle, SAMPLE_TREE } from './ingestion/fakeFolders';
 import { createPickerSource } from './ingestion/pickerSource';
-import type { MatchedNotes } from './filtering/filterEngine';
+import type { FilterEngine, MatchedNotes } from './filtering/filterEngine';
 import { EMPTY_FILTER } from './filtering/filterState';
 import { DEFAULT_SCAN_SETTINGS } from './ingestion/scanSettings';
 import { MAX_PARSED_FILE_BYTES } from './parsing/parseNote';
@@ -211,12 +211,12 @@ test('a finished scan answers filters through the filter engine', async () => {
   expect(filterEngine.match({ ...EMPTY_FILTER, folders: ['Daily'] }).ids.size).toBe(2);
 });
 
-test('a match memoised on indexGeneration stays aggregatable through every batch and the final id reassignment', async () => {
-  // Mirrors a view's useMemo keyed on [indexGeneration, filter], with the engine's identity unchanged throughout.
-  let memo: { generation: number; matched: MatchedNotes } | null = null;
+test('a match memoised on the engine and indexGeneration stays aggregatable through every batch and the final id reassignment', async () => {
+  // Mirrors a view's useMemo keyed on [filterEngine, indexGeneration, filter]; the engine's identity is unchanged throughout.
+  let memo: { engine: FilterEngine; generation: number; matched: MatchedNotes } | null = null;
   const unsubscribe = useAppStore.subscribe(({ scan }) => {
-    if (memo?.generation !== scan.indexGeneration) {
-      memo = { generation: scan.indexGeneration, matched: scan.filterEngine.match(EMPTY_FILTER) };
+    if (memo?.engine !== scan.filterEngine || memo.generation !== scan.indexGeneration) {
+      memo = { engine: scan.filterEngine, generation: scan.indexGeneration, matched: scan.filterEngine.match(EMPTY_FILTER) };
     }
   });
   await useAppStore.getState().openSource(createPickerSource(asPickerHandle('Vault', SAMPLE_TREE)));

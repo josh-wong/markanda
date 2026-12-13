@@ -38,7 +38,8 @@ export interface ScanState {
   filterEngine: FilterEngine;
   /**
    * `noteIndex.generation` when this state was published. The index and engine change in
-   * place, so a view keys its memos on this, not on them, or it aggregates a stale match.
+   * place, so a view keys its memos on this as well as on `filterEngine`: the engine alone
+   * misses a new batch, and the generation alone collides across scans, which each count from 0.
    */
   indexGeneration: number;
   /** Notes that came back as error records instead of parsed content. */
