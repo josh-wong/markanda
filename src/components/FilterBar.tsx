@@ -8,6 +8,7 @@ import { AddFilterDialog } from './AddFilterDialog';
 export function FilterBar() {
   const filter = useAppStore((state) => state.filter);
   const setFilter = useAppStore((state) => state.setFilter);
+  const isScanning = useAppStore((state) => state.scan.status === 'scanning');
   const totalCount = useAppStore((state) => state.scan.noteIndex.noteCount);
   // Counts follow `indexGeneration` through the match, so they grow as batches arrive.
   const matchedCount = useMatchedNotes().ids.size;
@@ -35,7 +36,8 @@ export function FilterBar() {
         onChange={(event) => setFilter({ ...filter, text: event.target.value })}
       />
       <span className="filter-spacer" />
-      <span role="status" className="match-count">
+      {/* The count changes on every parsed batch, so a scan would otherwise be announced over and over. */}
+      <span role="status" aria-live={isScanning ? 'off' : 'polite'} className="match-count">
         <strong>{matchedCount.toLocaleString('en')}</strong> of {totalCount.toLocaleString('en')} notes match
       </span>
       {isFilterApplied(filter) && (

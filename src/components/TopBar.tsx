@@ -49,7 +49,7 @@ export function TopBar() {
       {openedFolder && (
         <div className="folder-status">
           <span className="folder-name">{openedFolder.source.rootName}</span>
-          <span role="status" className={isStale ? 'stale-count' : undefined}>
+          <span role="status" aria-live={scan.status === 'scanning' ? 'off' : 'polite'} className={isStale ? 'stale-count' : undefined}>
             {isOpeningFolder ? 'Reading the folder…' : scanSummary(scan, isStale)}
           </span>
         </div>
