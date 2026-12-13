@@ -1,7 +1,6 @@
-import { useMemo, useSyncExternalStore } from 'react';
-import { THEME_CHANGE_EVENT } from '../theme';
+import { useMemo } from 'react';
 
-/** The colours a chart needs, resolved from the active theme's CSS tokens. */
+/** The colours a chart needs, read from the theme's CSS tokens. */
 export interface ChartPalette {
   /** Colour-blind-safe categorical colours, in the order a chart should use them. */
   series: string[];
@@ -11,32 +10,21 @@ export interface ChartPalette {
 
 const SERIES_TOKENS = ['--chart-1', '--chart-2', '--chart-3', '--chart-4', '--chart-5', '--chart-6'];
 
-function readPaletteJson(): string {
+function readPalette(): ChartPalette {
   const styles = getComputedStyle(document.documentElement);
   const token = (name: string) => styles.getPropertyValue(name).trim();
-  const palette: ChartPalette = {
+  return {
     series: SERIES_TOKENS.map(token),
     text: token('--chart-text'),
     grid: token('--chart-grid'),
   };
-  return JSON.stringify(palette);
-}
-
-function subscribeToColorChanges(onChange: () => void): () => void {
-  const systemScheme = window.matchMedia('(prefers-color-scheme: dark)');
-  systemScheme.addEventListener('change', onChange);
-  window.addEventListener(THEME_CHANGE_EVENT, onChange);
-  return () => {
-    systemScheme.removeEventListener('change', onChange);
-    window.removeEventListener(THEME_CHANGE_EVENT, onChange);
-  };
 }
 
 /**
- * Plot writes colours into SVG attributes, which cannot hold `var()`, so a chart reads the
- * resolved tokens and draws again when the theme or the system scheme changes.
+ * The tokens are `light-dark()` expressions, which `getPropertyValue` returns unresolved. Plot
+ * writes them into SVG attributes, where the browser resolves them against `color-scheme`, so a
+ * chart follows the theme without drawing again and the palette is read once.
  */
 export function useChartPalette(): ChartPalette {
-  const paletteJson = useSyncExternalStore(subscribeToColorChanges, readPaletteJson);
-  return useMemo(() => JSON.parse(paletteJson) as ChartPalette, [paletteJson]);
+  return useMemo(() => readPalette(), []);
 }
