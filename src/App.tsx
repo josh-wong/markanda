@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useAppStore, type ScanState } from './appStore';
 import { FilterBar } from './components/FilterBar';
 import { FirstRunScreen } from './components/FirstRunScreen';
+import { NoteDrawer } from './components/NoteDrawer';
 import { TopBar } from './components/TopBar';
 import { ViewPanel } from './components/ViewPanel';
 import { preventBrowserFileDrop } from './preventBrowserFileDrop';
@@ -96,6 +97,7 @@ export function App() {
             )}
             <ViewPanel tab={activeTab} />
           </main>
+          <NoteDrawer />
         </>
       ) : (
         <FirstRunScreen />

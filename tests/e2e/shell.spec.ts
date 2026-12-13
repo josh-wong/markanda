@@ -15,7 +15,7 @@ async function pickTheme(page: Page, themeName: 'Light' | 'Dark') {
   }
 }
 
-test('the sample chart passes axe in the light and the dark theme', async ({ page }) => {
+test('the Overview passes axe in the light and the dark theme', async ({ page }) => {
   await openObsidianFixture(page);
   await expect(page.getByRole('img', { name: 'Notes per top-level folder' })).toBeVisible();
 

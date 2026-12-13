@@ -478,3 +478,190 @@ dialog textarea {
   justify-content: flex-end;
   gap: 0.75rem;
 }
+
+.chart,
+.panel {
+  margin: 0 0 1rem;
+}
+
+.stat-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.stat-card {
+  flex: 1 1 12rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--border-color);
+  border-radius: 0.75rem;
+}
+
+.stat-card h2 {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  opacity: 0.85;
+}
+
+.stat-card p {
+  margin: 0;
+}
+
+.stat-value {
+  font-size: 1.875rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.stat-detail {
+  font-size: 0.8125rem;
+  opacity: 0.85;
+}
+
+.panel h2 {
+  margin: 0 0 0.75rem;
+  font-size: 0.9375rem;
+}
+
+.folder-tree,
+.panel .folder-tree {
+  margin: 0;
+  padding-left: 0;
+  list-style: none;
+}
+
+.folder-tree .folder-tree {
+  padding-left: 1.25rem;
+}
+
+.folder-tree summary {
+  cursor: pointer;
+}
+
+.folder-row {
+  display: inline-grid;
+  grid-template-columns: 10rem minmax(6rem, 20rem) 4rem;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2rem;
+  font-size: 0.8125rem;
+}
+
+.folder-bar {
+  height: 0.625rem;
+  border-radius: 0.3125rem;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.folder-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 0.3125rem;
+  background: var(--chart-1);
+}
+
+.folder-count {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.column-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0 0 0.5rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--border-color);
+  border-radius: 0.5rem;
+}
+
+.column-picker label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2rem;
+}
+
+.notes-table {
+  border: 1px solid var(--border-color);
+  border-radius: 0.5rem;
+}
+
+.notes-row {
+  display: grid;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0 0.75rem;
+  font-size: 0.8125rem;
+}
+
+.notes-row > div {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-header {
+  min-height: 2.25rem;
+  border-bottom: 1px solid var(--border-color);
+  font-weight: 600;
+}
+
+.notes-header button {
+  min-height: 2rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.notes-scroll {
+  position: relative;
+  max-height: 32rem;
+  overflow: auto;
+}
+
+.notes-scroll .notes-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.numeric-cell {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.note-drawer {
+  width: min(28rem, 100vw);
+  max-height: 100vh;
+  height: 100vh;
+  margin: 0 0 0 auto;
+  overflow: auto;
+  border-radius: 0;
+}
+
+.note-details dt {
+  margin-top: 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.note-details dd {
+  margin: 0.125rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.frontmatter-pairs {
+  margin: 0;
+}
+
+.frontmatter-pairs dt {
+  margin-top: 0.375rem;
+}
