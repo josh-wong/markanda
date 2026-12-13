@@ -95,7 +95,7 @@ export function FirstRunScreen({ consentPanel }: FirstRunScreenProps) {
         <ul>
           <li>Files are read in your browser and never leave it. Your notes are never changed.</li>
           <li>
-            The source is public on GitHub, and every release is also available as a zip that runs offline.{' '}
+            The source is public on GitHub, so you can check it or build your own copy to run offline.{' '}
             <a href={SOURCE_URL}>View source</a>
           </li>
         </ul>
