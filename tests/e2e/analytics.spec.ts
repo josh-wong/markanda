@@ -248,6 +248,33 @@ test('declining from Analytics settings after an allow deletes both Google cooki
   await expect(consentPanel(page)).toHaveCount(0);
 });
 
+test('declining from Analytics settings with a folder open asks before the reload closes it', async ({ page, context }) => {
+  await recordGoogleRequests(context);
+  await storeConsent(page, 'allowed', 0);
+  await page.goto('/');
+  await openFixtureThroughFolderInput(page, FIXTURE_NAME);
+  await expect(page.getByText('Parsed 2 notes.')).toBeVisible();
+  let reloaded = false;
+  page.on('framenavigated', () => (reloaded = true));
+
+  await page.getByRole('contentinfo').getByRole('button', { name: 'Analytics settings' }).click();
+  const settings = page.getByRole('dialog', { name: 'Analytics settings' });
+  await settings.getByRole('button', { name: 'Decline', exact: true }).click();
+  await expect(settings.getByRole('alert')).toContainText('The open folder closes');
+  await settings.getByRole('button', { name: 'Cancel' }).click();
+
+  await expect(settings.getByRole('alert')).toHaveCount(0);
+  await expect(settings.getByRole('button', { name: 'Allow analytics' })).toHaveAttribute('aria-pressed', 'true');
+  expect(reloaded).toBe(false);
+  await expect(page.getByText('Parsed 2 notes.')).toBeVisible();
+
+  await settings.getByRole('button', { name: 'Decline', exact: true }).click();
+  await Promise.all([page.waitForEvent('load'), settings.getByRole('button', { name: 'Decline and reload' }).click()]);
+
+  await expect(gtagScripts(page)).toHaveCount(0);
+  expect(await context.cookies()).toEqual([]);
+});
+
 test('declining after an allow when storage is full does not start analytics again after the reload', async ({ page, context }) => {
   await recordGoogleRequests(context);
   await storeConsent(page, 'allowed', 0);

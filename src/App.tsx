@@ -108,7 +108,7 @@ export function App() {
         // isAnalyticsBuild comes first so an offline build drops the panel and its text.
         <FirstRunScreen consentPanel={isAnalyticsBuild && asksForConsent && <ConsentPanel />} />
       )}
-      <SiteFooter />
+      <SiteFooter hasOpenFolder={openedFolder !== null} />
     </>
   );
 }

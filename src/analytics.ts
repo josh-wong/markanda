@@ -296,6 +296,11 @@ export function subscribeToConsentChoice(listener: () => void): () => void {
   };
 }
 
+/** True when a decline now would reload the page, because gtag.js has loaded. False in an offline build. */
+export function declineReloadsPage(): boolean {
+  return hostedAnalytics?.hasStarted() ?? false;
+}
+
 /** True when the visitor has no choice in force and no opt-out signal, so the consent panel should ask. */
 export function shouldAskForConsent(): boolean {
   return isAnalyticsBuild && currentConsentChoice() === null;

@@ -1,7 +1,8 @@
-import { useId, useSyncExternalStore } from 'react';
+import { useId, useState, useSyncExternalStore } from 'react';
 import {
   chooseAnalytics,
   currentConsentChoice,
+  declineReloadsPage,
   isConsentChoiceStored,
   subscribeToConsentChoice,
   type ConsentChoice,
@@ -19,6 +20,8 @@ function statusText(choice: ConsentChoice | null, isStored: boolean): string {
 interface ConsentPanelProps {
   /** Shows the link to the privacy notice. The notice page itself turns it off. */
   linksToNotice?: boolean;
+  /** Asks before a decline that would reload the page, since the reload closes the open folder. */
+  hasOpenFolder?: boolean;
 }
 
 /**
@@ -26,11 +29,25 @@ interface ConsentPanelProps {
  * button for the choice in force is pressed, which is Decline for a visitor whose browser
  * sends an opt-out signal and has not chosen.
  */
-export function ConsentPanel({ linksToNotice = true }: ConsentPanelProps) {
+export function ConsentPanel({ linksToNotice = true, hasOpenFolder = false }: ConsentPanelProps) {
   const headingId = useId();
   // Read from analytics.ts rather than kept here, so the first-run panel follows a choice made in Analytics settings.
   const choice = useSyncExternalStore(subscribeToConsentChoice, currentConsentChoice);
   const isStored = useSyncExternalStore(subscribeToConsentChoice, isConsentChoiceStored);
+  const [isConfirmingDecline, setIsConfirmingDecline] = useState(false);
+
+  function allow() {
+    setIsConfirmingDecline(false);
+    chooseAnalytics('allowed');
+  }
+
+  function decline() {
+    if (hasOpenFolder && declineReloadsPage()) {
+      setIsConfirmingDecline(true);
+      return;
+    }
+    chooseAnalytics('declined');
+  }
 
   return (
     <section className="panel consent-panel" aria-labelledby={headingId}>
@@ -41,14 +58,30 @@ export function ConsentPanel({ linksToNotice = true }: ConsentPanelProps) {
         Allow. You can change this any time from Analytics settings at the bottom of the page.
       </p>
       <div className="consent-actions">
-        <button type="button" className="consent-button" aria-pressed={choice === 'allowed'} onClick={() => chooseAnalytics('allowed')}>
+        <button type="button" className="consent-button" aria-pressed={choice === 'allowed'} onClick={allow}>
           Allow analytics
         </button>
-        <button type="button" className="consent-button" aria-pressed={choice === 'declined'} onClick={() => chooseAnalytics('declined')}>
+        <button type="button" className="consent-button" aria-pressed={choice === 'declined'} onClick={decline}>
           Decline
         </button>
         {linksToNotice && <a href={PRIVACY_NOTICE_URL}>Privacy notice</a>}
       </div>
+      {isConfirmingDecline && (
+        <>
+          <p role="alert">
+            Turning analytics off reloads the page so no Google code stays in memory. The open folder closes, and you'll
+            need to open it again.
+          </p>
+          <div className="consent-actions">
+            <button type="button" className="consent-button" onClick={() => chooseAnalytics('declined')}>
+              Decline and reload
+            </button>
+            <button type="button" className="consent-button" onClick={() => setIsConfirmingDecline(false)}>
+              Cancel
+            </button>
+          </div>
+        </>
+      )}
       <p role="status">{statusText(choice, isStored)}</p>
       <p className="hint">A Global Privacy Control or Do Not Track signal from your browser counts as Decline.</p>
     </section>

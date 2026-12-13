@@ -6,10 +6,12 @@ import { ConsentPanel } from './ConsentPanel';
 interface SiteFooterProps {
   /** Marks the privacy notice link as the current page and keeps the panel from linking to it. */
   isOnPrivacyNotice?: boolean;
+  /** Makes the panel ask before a decline that would reload the page and close the folder. */
+  hasOpenFolder?: boolean;
 }
 
 /** The Analytics settings button and the dialog it opens, which holds the consent panel. */
-function AnalyticsSettings({ isOnPrivacyNotice }: SiteFooterProps) {
+function AnalyticsSettings({ isOnPrivacyNotice, hasOpenFolder }: SiteFooterProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   // A fresh panel on every open reads the choice in force then, not when the page loaded.
   const [openCount, setOpenCount] = useState(0);
@@ -25,7 +27,7 @@ function AnalyticsSettings({ isOnPrivacyNotice }: SiteFooterProps) {
         Analytics settings
       </button>
       <dialog ref={dialogRef} aria-label="Analytics settings">
-        <ConsentPanel key={openCount} linksToNotice={!isOnPrivacyNotice} />
+        <ConsentPanel key={openCount} linksToNotice={!isOnPrivacyNotice} hasOpenFolder={hasOpenFolder} />
         <div className="dialog-actions">
           <button type="button" onClick={() => dialogRef.current?.close()}>
             Close
@@ -37,7 +39,7 @@ function AnalyticsSettings({ isOnPrivacyNotice }: SiteFooterProps) {
 }
 
 /** The footer on every screen: the source link, plus the privacy notice and Analytics settings in the hosted build. */
-export function SiteFooter({ isOnPrivacyNotice = false }: SiteFooterProps) {
+export function SiteFooter({ isOnPrivacyNotice = false, hasOpenFolder = false }: SiteFooterProps) {
   return (
     <footer className="site-footer">
       {/* Only the hosted build emits the privacy notice, which describes its analytics. */}
@@ -46,7 +48,7 @@ export function SiteFooter({ isOnPrivacyNotice = false }: SiteFooterProps) {
           <a href={PRIVACY_NOTICE_URL} aria-current={isOnPrivacyNotice ? 'page' : undefined}>
             Privacy notice
           </a>
-          <AnalyticsSettings isOnPrivacyNotice={isOnPrivacyNotice} />
+          <AnalyticsSettings isOnPrivacyNotice={isOnPrivacyNotice} hasOpenFolder={hasOpenFolder} />
         </>
       )}
       <a href={SOURCE_URL}>Source on GitHub</a>
