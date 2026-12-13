@@ -123,10 +123,13 @@ function FolderBranch({ nodes, largestCount }: { nodes: FolderNode[]; largestCou
   );
 }
 
-/** The line under the median card. Notes with no words have no reading time to report. */
-function describeMedianNote(noteCount: number, medianWords: number, minutesToRead: number): string {
+/** The line under the median card. Notes with no words, or none read, have no reading time to report. */
+function describeMedianNote(noteCount: number, readNoteCount: number, medianWords: number, minutesToRead: number): string {
   if (noteCount === 0) {
     return 'No notes match';
+  }
+  if (readNoteCount === 0) {
+    return 'No matching note was read';
   }
   if (medianWords === 0) {
     return 'The median note is empty';
@@ -153,7 +156,7 @@ export function Overview() {
         <StatCard
           label="Median note"
           value={`${formatCount(totals.medianWords)} words`}
-          detail={describeMedianNote(totals.noteCount, totals.medianWords, minutesToRead)}
+          detail={describeMedianNote(totals.noteCount, totals.readNoteCount, totals.medianWords, minutesToRead)}
         />
         <StatCard
           label="Size on disk"

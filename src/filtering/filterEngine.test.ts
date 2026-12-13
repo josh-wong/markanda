@@ -260,6 +260,7 @@ describe('overviewTotals', () => {
 
     expect(engine.aggregate('overviewTotals', engine.match(EMPTY_FILTER))).toEqual({
       noteCount: 3,
+      readNoteCount: 3,
       totalWords: 120,
       totalBytes: 600,
       meanWords: 40,
@@ -278,10 +279,29 @@ describe('overviewTotals', () => {
 
     expect(engine.aggregate('overviewTotals', engine.match(EMPTY_FILTER))).toEqual({
       noteCount: 0,
+      readNoteCount: 0,
       totalWords: 0,
       totalBytes: 0,
       meanWords: 0,
       medianWords: 0,
+    });
+  });
+
+  test('leaves oversized and unreadable notes out of the mean and median but counts their bytes', () => {
+    const { engine } = buildEngine([
+      note('a.md', { words: 10, size: 100 }),
+      note('b.md', { words: 30, size: 100 }),
+      note('big.md', { words: 0, size: 3_000_000, oversized: true }),
+      note('bad.md', { words: 0, size: 50, readError: 'denied' }),
+    ]);
+
+    expect(engine.aggregate('overviewTotals', engine.match(EMPTY_FILTER))).toEqual({
+      noteCount: 4,
+      readNoteCount: 2,
+      totalWords: 40,
+      totalBytes: 3_000_250,
+      meanWords: 20,
+      medianWords: 20,
     });
   });
 });
