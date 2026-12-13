@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useAppStore } from '../appStore';
 import type { NoteRecord } from '../indexing/noteIndex';
 import type { CreatedSource } from '../parsing/parsedNote';
-import { formatBytes, formatCount, formatDate } from '../formatting/formatNumbers';
+import { formatBytes, formatCount, formatDate, formatUtcDate } from '../formatting/formatNumbers';
 
 const CREATED_SOURCE_LABELS: Record<Exclude<CreatedSource, 'mtime'>, string> = {
   frontmatter: 'from frontmatter',
@@ -73,7 +73,7 @@ function NoteDetails({ note }: { note: NoteRecord }) {
       <dd>{note.path}</dd>
       <dt>Created</dt>
       <dd>
-        {note.createdSource === 'mtime' ? 'Unknown' : `${formatDate(note.created)} (${CREATED_SOURCE_LABELS[note.createdSource]})`}
+        {note.createdSource === 'mtime' ? 'Unknown' : `${formatUtcDate(note.created)} (${CREATED_SOURCE_LABELS[note.createdSource]})`}
       </dd>
       <dt>Modified</dt>
       <dd>{formatDate(note.modified)}</dd>

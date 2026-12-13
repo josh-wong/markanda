@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { formatBytes, formatCount, formatDate } from './formatNumbers';
+import { formatBytes, formatCount, formatDate, formatUtcDate } from './formatNumbers';
 
 describe('formatBytes', () => {
   test.each([
@@ -27,5 +27,15 @@ describe('formatDate', () => {
 
   test('is empty for a time that is not a date', () => {
     expect(formatDate(Number.NaN)).toBe('');
+  });
+});
+
+describe('formatUtcDate', () => {
+  test('shows the UTC calendar day for midnight UTC, whatever the viewer time zone', () => {
+    expect(formatUtcDate(Date.UTC(2026, 2, 4))).toBe('2026-03-04');
+  });
+
+  test('is empty for a time that is not a date', () => {
+    expect(formatUtcDate(Number.NaN)).toBe('');
   });
 });

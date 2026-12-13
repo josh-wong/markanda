@@ -34,3 +34,12 @@ export function formatDate(timeMs: number): string {
   }
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
+
+/** A date in UTC as `2026-03-04`, or an empty string for a time that is not a date. The parser reads a date with no time as midnight UTC, so local getters would show the day before west of UTC. */
+export function formatUtcDate(timeMs: number): string {
+  const date = new Date(timeMs);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`;
+}

@@ -63,3 +63,25 @@ describe('the Created column', () => {
     ]);
   });
 });
+
+describe('Words column for notes that were not read', () => {
+  const index = new NoteIndex(new Vocabulary());
+  index.addBatch([
+    { ...createUnparsedNote({ path: 'empty.md', size: 0, lastModified: 0 }, {}), words: 0 },
+    { ...createUnparsedNote({ path: 'big.md', size: 9, lastModified: 0 }, {}), words: 0, oversized: true },
+    { ...createUnparsedNote({ path: 'two.md', size: 0, lastModified: 0 }, {}), words: 2 },
+  ]);
+  const wordsColumn = NOTE_COLUMNS.find((column) => column.id === 'words')!;
+
+  test('shows Not read instead of a zero', () => {
+    const [empty, big] = index.notes;
+    expect(wordsColumn.text(empty!)).toBe('0');
+    expect(wordsColumn.text(big!)).toBe('Not read');
+  });
+
+  test('sorts the unread note last in both directions', () => {
+    for (const direction of ['ascending', 'descending'] as const) {
+      expect(sortNotes(index.notes, { columnId: 'words', direction }).at(-1)?.path).toBe('big.md');
+    }
+  });
+});
