@@ -76,7 +76,9 @@ function dateFromFileName(fileName: string): number | null {
   }
   const [, year, month, day] = match.map(Number);
   const milliseconds = Date.UTC(year as number, (month as number) - 1, day);
-  // Date.UTC rolls 2026-02-31 over to March, so a round trip tells a real date from a look-alike.
-  const isRealDate = new Date(milliseconds).getUTCDate() === day;
+  // Date.UTC rolls 2026-02-31 over to March and 2026-13-05 into the next year, so a round trip tells a real date from a look-alike.
+  const roundTrip = new Date(milliseconds);
+  const isRealDate =
+    roundTrip.getUTCFullYear() === year && roundTrip.getUTCMonth() === (month as number) - 1 && roundTrip.getUTCDate() === day;
   return isRealDate ? milliseconds : null;
 }

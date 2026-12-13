@@ -237,6 +237,15 @@ describe('dates', () => {
     expect(note.createdSource).toBe('mtime');
   });
 
+  test.each(['2026-13-05 month.md', '2026-00-10 month.md', '0050-01-01 year.md'])(
+    'the file name %s has no real date, so it is not trusted as created',
+    (fileName) => {
+      const note = parseText('text', {}, fileName);
+
+      expect(note.createdSource).toBe('mtime');
+    },
+  );
+
   test('modified comes from the updated key, and from the file time when no key is set', () => {
     expect(parseText('---\nupdated: 2026-01-02\n---\n').modified).toBe(utcDay('2026-01-02'));
     expect(parseText('---\ntitle: x\n---\n').modified).toBe(FIXTURE_MODIFIED_TIME);
