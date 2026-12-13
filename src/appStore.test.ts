@@ -1,6 +1,7 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { createIdleScan, useAppStore } from './appStore';
-import { asPickerHandle, SAMPLE_TREE } from './ingestion/fakeFolders';
+import { asFolderInputFiles, asPickerHandle, SAMPLE_TREE } from './ingestion/fakeFolders';
+import { createFolderInputSource } from './ingestion/folderInputSource';
 import { createPickerSource } from './ingestion/pickerSource';
 import type { FilterEngine, MatchedNotes } from './filtering/filterEngine';
 import { EMPTY_FILTER } from './filtering/filterState';
@@ -364,4 +365,13 @@ test('opening a different folder clears the filter, and rescanning the same one 
     filterAfterRescan: ['Daily'],
     filterAfterNewFolder: [],
   });
+});
+
+test('choosing the same folder again through a folder input keeps the filter', async () => {
+  await useAppStore.getState().openSource(createFolderInputSource(asFolderInputFiles('Vault', SAMPLE_TREE)));
+  useAppStore.getState().setFilter({ ...EMPTY_FILTER, folders: ['Daily'] });
+
+  await useAppStore.getState().openSource(createFolderInputSource(asFolderInputFiles('Vault', SAMPLE_TREE)));
+
+  expect(useAppStore.getState().filter.folders).toEqual(['Daily']);
 });

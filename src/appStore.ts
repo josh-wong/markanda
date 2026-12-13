@@ -149,7 +149,9 @@ export const useAppStore = create<AppState>((set, get) => ({
       if (openRequestId === latestOpenRequestId) {
         const openedFolder = { source, files, dialect: detectDialect(topLevelNames) };
         // A filter names folders, tags and keys of one folder, so another folder starts unfiltered.
-        const isSameFolder = get().openedFolder?.source === source;
+        // A folder input or a drop builds a new source object on every choice, so compare what names the folder.
+        const previousSource = get().openedFolder?.source;
+        const isSameFolder = previousSource?.kind === source.kind && previousSource.rootName === source.rootName;
         set({ openedFolder, isOpenedFolderStale: false, ...(isSameFolder ? {} : { filter: EMPTY_FILTER }) });
         void scanFolder(openedFolder);
       }
