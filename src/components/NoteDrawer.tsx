@@ -23,9 +23,52 @@ function describeFrontmatterValue(value: unknown): string {
   }
 }
 
-function NoteDetails({ note }: { note: NoteRecord }) {
-  const frontmatterEntries = Object.entries(note.fm ?? {});
+/** Why the file has no counts or frontmatter, or undefined when it was read. */
+function describeUnreadNote(note: NoteRecord): string | undefined {
+  if (note.oversized) {
+    return 'This file is over the size limit, so it was listed but not read.';
+  }
+  if (note.readError !== undefined) {
+    return `This file could not be read: ${note.readError}`;
+  }
+  return undefined;
+}
+
+function NoteCounts({ note }: { note: NoteRecord }) {
   const headingTotal = note.headings.reduce((sum, count) => sum + count, 0);
+  return (
+    <>
+      {formatCount(note.words)} words, {formatCount(note.chars)} characters, {formatBytes(note.size)}, {formatCount(headingTotal)}{' '}
+      {headingTotal === 1 ? 'heading' : 'headings'}, {formatCount(note.tasksDone)} of {formatCount(note.tasksOpen + note.tasksDone)} tasks done,{' '}
+      {formatCount(note.images)} {note.images === 1 ? 'image' : 'images'}, {formatCount(note.tables)} {note.tables === 1 ? 'table' : 'tables'}
+    </>
+  );
+}
+
+function NoteFrontmatter({ note }: { note: NoteRecord }) {
+  const frontmatterEntries = Object.entries(note.fm ?? {});
+  return (
+    <>
+      {note.fmError && <p role="note">The frontmatter could not be read: {note.fmError}</p>}
+      {note.fmUnsupported && <p role="note">The frontmatter is {note.fmUnsupported.toUpperCase()}, which is not read yet.</p>}
+      {frontmatterEntries.length === 0 && !note.fmError && !note.fmUnsupported ? (
+        'None'
+      ) : (
+        <dl className="frontmatter-pairs">
+          {frontmatterEntries.map(([key, value]) => (
+            <div key={key}>
+              <dt>{key}</dt>
+              <dd>{describeFrontmatterValue(value)}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </>
+  );
+}
+
+function NoteDetails({ note }: { note: NoteRecord }) {
+  const unreadReason = describeUnreadNote(note);
   return (
     <dl className="note-details">
       <dt>Path</dt>
@@ -36,31 +79,18 @@ function NoteDetails({ note }: { note: NoteRecord }) {
       </dd>
       <dt>Modified</dt>
       <dd>{formatDate(note.modified)}</dd>
+      {unreadReason !== undefined && (
+        <>
+          <dt>Read</dt>
+          <dd>{unreadReason}</dd>
+        </>
+      )}
       <dt>Tags</dt>
       <dd>{note.tags.length === 0 ? 'None' : note.tags.join(', ')}</dd>
       <dt>Counts</dt>
-      <dd>
-        {formatCount(note.words)} words, {formatCount(note.chars)} characters, {formatBytes(note.size)}, {formatCount(headingTotal)}{' '}
-        {headingTotal === 1 ? 'heading' : 'headings'}, {formatCount(note.tasksDone)} of {formatCount(note.tasksOpen + note.tasksDone)} tasks done,{' '}
-        {formatCount(note.images)} {note.images === 1 ? 'image' : 'images'}, {formatCount(note.tables)} {note.tables === 1 ? 'table' : 'tables'}
-      </dd>
+      <dd>{unreadReason === undefined ? <NoteCounts note={note} /> : `${formatBytes(note.size)}; the other counts are not available`}</dd>
       <dt>Frontmatter</dt>
-      <dd>
-        {note.fmError && <p role="note">The frontmatter could not be read: {note.fmError}</p>}
-        {note.fmUnsupported && <p role="note">The frontmatter is {note.fmUnsupported.toUpperCase()}, which is not read yet.</p>}
-        {frontmatterEntries.length === 0 && !note.fmError && !note.fmUnsupported ? (
-          'None'
-        ) : (
-          <dl className="frontmatter-pairs">
-            {frontmatterEntries.map(([key, value]) => (
-              <div key={key}>
-                <dt>{key}</dt>
-                <dd>{describeFrontmatterValue(value)}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-      </dd>
+      <dd>{unreadReason === undefined ? <NoteFrontmatter note={note} /> : 'Not available'}</dd>
     </dl>
   );
 }
