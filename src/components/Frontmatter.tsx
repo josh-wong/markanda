@@ -18,10 +18,7 @@ const KEY_TABLE_COLUMNS = 'minmax(8rem, 1.2fr) 5rem 5rem minmax(10rem, 1.6fr) mi
 
 /** Whole percent of the notes, never 0 for a key some note has or 100 for a key some note lacks. */
 export function coveragePercent(noteCount: number, matchedCount: number): number {
-  if (matchedCount === 0) {
-    return 0;
-  }
-  if (noteCount === 0) {
+  if (matchedCount === 0 || noteCount === 0) {
     return 0;
   }
   const percent = Math.round((noteCount / matchedCount) * 100);
@@ -112,7 +109,7 @@ function KeyTable({ summary, matchedCount, selectedKey, onSelectKey }: KeyTableP
               key={stats.key}
               role="row"
               aria-rowindex={virtualRow.index + 2}
-              aria-selected={stats.key === selectedKey}
+              aria-current={stats.key === selectedKey ? 'true' : undefined}
               className={stats.key === selectedKey ? 'notes-row is-selected' : 'notes-row'}
               style={{ gridTemplateColumns: KEY_TABLE_COLUMNS, transform: `translateY(${virtualRow.start - ROW_HEIGHT_PX}px)`, height: ROW_HEIGHT_PX }}
             >
