@@ -1,11 +1,11 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { detectDialect } from './dialect';
-import type { ParseOptions } from './parseNote';
-import { parseNoteText } from './parseNote';
-import type { ParsedNote } from './parsedNote';
+import { detectDialect } from '../src/parsing/dialect';
+import type { ParseOptions } from '../src/parsing/parseNote';
+import { parseNoteText } from '../src/parsing/parseNote';
+import type { ParsedNote } from '../src/parsing/parsedNote';
 
-const FIXTURES_DIR = path.join(import.meta.dirname, '..', '..', 'fixtures');
+const FIXTURES_DIR = import.meta.dirname;
 export const FIXTURE_MODIFIED_TIME = Date.UTC(2023, 10, 14);
 
 export const PLAIN_OPTIONS: ParseOptions = {

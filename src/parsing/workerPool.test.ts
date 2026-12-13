@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { SourceFile } from '../ingestion/fileSource';
-import { PLAIN_OPTIONS } from './fixtureNotes';
+import { PLAIN_OPTIONS } from '../../fixtures/fixtureNotes';
 import { MAX_PARSED_FILE_BYTES } from './parseNote';
 import type { ParsedNote } from './parsedNote';
 import {

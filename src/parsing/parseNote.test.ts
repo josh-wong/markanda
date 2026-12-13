@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { FIXTURE_MODIFIED_TIME, parseFixture, parseText } from './fixtureNotes';
+import { FIXTURE_MODIFIED_TIME, parseFixture, parseText } from '../../fixtures/fixtureNotes';
 
 const utcDay = (isoDate: string) => Date.parse(isoDate);
 
