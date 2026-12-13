@@ -674,6 +674,9 @@ dialog textarea {
   width: min(28rem, 100vw);
   max-height: 100vh;
   height: 100vh;
+  /* Mobile browsers count the collapsing address bar in vh, which pushes the Close button off-screen. */
+  max-height: 100dvh;
+  height: 100dvh;
   margin: 0 0 0 auto;
   overflow: auto;
   border-radius: 0;
