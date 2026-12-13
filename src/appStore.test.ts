@@ -355,7 +355,7 @@ test('dismissing the error hides it but the file count stays marked stale', asyn
 test('opening a different folder clears the filter, and rescanning the same one keeps it', async () => {
   const source = createPickerSource(asPickerHandle('Vault', SAMPLE_TREE));
   await useAppStore.getState().openSource(source);
-  useAppStore.getState().setFilter({ ...EMPTY_FILTER, folders: ['Daily'] });
+  useAppStore.getState().setFilter({ ...EMPTY_FILTER, folders: ['Daily'] }, 'bar');
 
   await useAppStore.getState().openSource(source);
   const filterAfterRescan = useAppStore.getState().filter.folders;
@@ -369,7 +369,7 @@ test('opening a different folder clears the filter, and rescanning the same one 
 
 test('choosing the same folder again through a folder input keeps the filter', async () => {
   await useAppStore.getState().openSource(createFolderInputSource(asFolderInputFiles('Vault', SAMPLE_TREE)));
-  useAppStore.getState().setFilter({ ...EMPTY_FILTER, folders: ['Daily'] });
+  useAppStore.getState().setFilter({ ...EMPTY_FILTER, folders: ['Daily'] }, 'bar');
 
   await useAppStore.getState().openSource(createFolderInputSource(asFolderInputFiles('Vault', SAMPLE_TREE)));
 

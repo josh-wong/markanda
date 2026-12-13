@@ -13,3 +13,10 @@ deliberate.
 `edge-cases/oversized.md` is not committed. Run `npm run fixtures:generate-oversized`
 to write it, because the parser skips files over 2 MB and a committed file that
 large would bloat every clone.
+
+## Analytics markers
+
+Every folder name, file name, title, tag, frontmatter key and value, and word in
+`analytics-markers/` contains `zqmark`, a string no fixed analytics label does.
+The analytics leak tests open this folder and fail if `zqmark` or the folder's
+own name appears in any analytics event or any request to Google.

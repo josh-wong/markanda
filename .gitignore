@@ -22,6 +22,7 @@ temp/
 # Node and build output
 node_modules/
 /dist/
+/dist-hosted/
 /coverage/
 /playwright-report/
 /test-results/

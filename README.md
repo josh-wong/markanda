@@ -37,7 +37,7 @@ Install dependencies with `npm ci`, then use these scripts.
 
 - `npm run dev` starts the Vite dev server.
 - `npm run lint`, `npm run build` and `npm test` are the checks that CI runs.
-- `npm run test:e2e` runs the Playwright tests in Chromium. Run `npx playwright install chromium` once first.
+- `npm run test:e2e` runs the Playwright tests in Chromium. Run `npx playwright install chromium` once first. The analytics tests also build the hosted variant and download Google's gtag.js script, so they need network access. Their collection requests are answered locally and never reach Google.
 - `npm run bench:generate` writes synthetic folders of 1,000, 5,000 and 20,000 notes to `bench-output/`, which git ignores.
 - `npm run bench:index` builds the note index from those folders and applies filters to it, and fails when either step is over the performance budget. CI runs it too.
 - `npm run fixtures:generate-oversized` writes the over-2 MB fixture to `fixtures/edge-cases/`, which git also ignores.
@@ -47,6 +47,17 @@ Sample folders for each note dialect and for parser edge cases live in `fixtures
 The build reads `GA_MEASUREMENT_ID` to choose its variant. When it is unset, the build is the local variant, whose Content Security Policy sets `connect-src 'none'`. When it is set, the build is the hosted variant, whose policy also allows Google's analytics domains. The policy is added only by `npm run build`, so `npm run dev` runs without one; use `npm run preview` to check a change under the real policy.
 
 The Deploy to GitHub Pages workflow publishes the hosted variant to markanda.080f53.com after Build and test passes on `main`. It deploys only while the repository variable `PAGES_DEPLOY_ENABLED` is `true`, and it fails unless the repository variable `GA_MEASUREMENT_ID` is set.
+
+### Google Analytics settings
+
+`src/analytics.ts` is the only code that talks to Google. It loads gtag.js only after the visitor allows analytics, sets a fixed page location and title so the URL hash is never sent, and sends only the events and labels listed in its `EVENT_LABELS` table. Some protections can only be set in Google Analytics itself, so set these by hand on the GA4 property before launch:
+
+- **Data retention:** In **Admin > Data collection and modification > Data retention**, set event data retention to 14 months.
+- **Google signals:** In **Admin > Data collection and modification > Data collection**, leave Google signals data collection off.
+- **Enhanced measurement:** In **Admin > Data collection and modification > Data streams**, open the web stream and turn enhanced measurement off. Its history-change page views would send the real URL, hash included, and its outbound-click and site-search events can carry URLs and search text.
+- **Custom dimensions:** In **Admin > Data display > Custom definitions**, register each event parameter as an event-scoped custom dimension: `method`, `notes`, `scan`, `dialect`, `tab`, `type`, `source`, `active`, `feature` and `problem`.
+
+Then set the property's measurement ID as the `GA_MEASUREMENT_ID` repository variable.
 
 ## Contributing
 

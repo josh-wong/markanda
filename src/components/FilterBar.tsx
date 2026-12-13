@@ -20,7 +20,7 @@ export function FilterBar() {
         {chips.map((chip) => (
           <li key={chip.id} className="filter-chip">
             {chip.label}
-            <button type="button" aria-label={`Remove filter: ${chip.label}`} onClick={() => setFilter(chip.removeFrom(filter))}>
+            <button type="button" aria-label={`Remove filter: ${chip.label}`} onClick={() => setFilter(chip.removeFrom(filter), 'bar')}>
               <span aria-hidden="true">×</span>
             </button>
           </li>
@@ -33,7 +33,7 @@ export function FilterBar() {
         aria-label="Search words in notes"
         placeholder="Search words in notes"
         value={filter.text ?? ''}
-        onChange={(event) => setFilter({ ...filter, text: event.target.value })}
+        onChange={(event) => setFilter({ ...filter, text: event.target.value }, 'bar')}
       />
       <span className="filter-spacer" />
       {/* The count changes on every parsed batch, so a scan would otherwise be announced over and over. */}
@@ -41,7 +41,7 @@ export function FilterBar() {
         <strong>{matchedCount.toLocaleString('en')}</strong> of {totalCount.toLocaleString('en')} notes match
       </span>
       {isFilterApplied(filter) && (
-        <button type="button" className="link-button" onClick={() => setFilter(EMPTY_FILTER)}>
+        <button type="button" className="link-button" onClick={() => setFilter(EMPTY_FILTER, 'bar')}>
           Clear all
         </button>
       )}

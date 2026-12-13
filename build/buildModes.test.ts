@@ -90,4 +90,12 @@ describe('hosted build', () => {
     expect(html).toContain('https://*.google-analytics.com');
     expect(html).not.toContain('connect-src &#39;none&#39;');
   });
+
+  it('compiles in the analytics module with the measurement ID', async () => {
+    const scripts = (await emittedFiles(outDir)).filter((file) => file.endsWith('.js'));
+    const bundle = (await Promise.all(scripts.map((file) => readFile(file, 'utf8')))).join('\n');
+
+    expect(bundle).toContain('https://www.googletagmanager.com/gtag/js');
+    expect(bundle).toContain('G-TEST123');
+  });
 });

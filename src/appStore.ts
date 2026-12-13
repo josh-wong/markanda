@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import type { FileSource, SourceFile } from './ingestion/fileSource';
+import { noteCountBucket, scanTimeBucket, track, type EventLabel } from './analytics';
+import type { FileSource, FileSourceKind, SourceFile } from './ingestion/fileSource';
 import { listUnignoredFiles } from './ingestion/ignoreRules';
 import { browserLocalStorage } from './ingestion/browserStorage';
 import {
@@ -7,6 +8,7 @@ import {
   saveScanSettings,
   type ScanSettings,
 } from './ingestion/scanSettings';
+import { filterAddedEvents, type FilterSource } from './filtering/filterAddedEvents';
 import { createFilterEngine, type FilterEngine } from './filtering/filterEngine';
 import { EMPTY_FILTER, type FilterState } from './filtering/filterState';
 import { NoteIndex } from './indexing/noteIndex';
@@ -81,7 +83,8 @@ interface AppState {
   setOpenNotePath: (path: string | null) => void;
   /** The one global filter every view reads. */
   filter: FilterState;
-  setFilter: (filter: FilterState) => void;
+  /** Reports any filter the change adds as coming from `source`. */
+  setFilter: (filter: FilterState, source: FilterSource) => void;
   themePreference: ThemePreference;
   setThemePreference: (preference: ThemePreference) => void;
   scanSettings: ScanSettings;
@@ -114,14 +117,23 @@ let sourceBeingListed: FileSource | null = null;
 
 export const useAppStore = create<AppState>((set, get) => ({
   activeTab: 'Overview',
-  selectTab: (tab) => set({ activeTab: tab }),
+  selectTab: (tab) => {
+    if (tab !== get().activeTab) {
+      track({ name: 'tab_viewed', tab: tab.toLowerCase() as Lowercase<TabName> });
+    }
+    set({ activeTab: tab });
+  },
   openNotePath: null,
   setOpenNotePath: (path) => set({ openNotePath: path }),
   filter: EMPTY_FILTER,
-  setFilter: (filter) => set({ filter }),
+  setFilter: (filter, source) => {
+    filterAddedEvents(get().filter, filter, source).forEach(track);
+    set({ filter });
+  },
   themePreference: loadThemePreference(browserLocalStorage()),
   setThemePreference: (preference) => {
     saveThemePreference(browserLocalStorage(), preference);
+    track({ name: 'feature_used', feature: 'theme' });
     set({ themePreference: preference });
     applyThemePreference(preference);
   },
@@ -167,6 +179,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       if (openRequestId !== latestOpenRequestId) {
         return;
       }
+      track({ name: 'problem_seen', problem: 'scan_failed' });
       const reason = error instanceof Error ? error.message : 'Unknown error';
       set({ openFolderError: `Could not read that folder: ${reason}`, isOpenedFolderStale: get().openedFolder !== null });
     } finally {
@@ -179,8 +192,22 @@ export const useAppStore = create<AppState>((set, get) => ({
   reportOpenFolderError: (message) => set({ openFolderError: message }),
 }));
 
+const SOURCE_KIND_LABELS: Record<FileSourceKind, EventLabel<'folder_opened', 'method'>> = {
+  picker: 'picker',
+  input: 'input',
+  dropped: 'drop',
+};
+
+const DIALECT_LABELS: Record<Dialect, EventLabel<'folder_opened', 'dialect'>> = {
+  obsidian: 'obsidian',
+  logseq: 'logseq',
+  'site-generator': 'site_generator',
+  plain: 'plain',
+};
+
 /** Parses every listed file and publishes each batch as it arrives. Never rejects: a failure lands in `scan.error`. */
-async function scanFolder({ files, dialect }: OpenedFolder): Promise<void> {
+async function scanFolder({ source, files, dialect }: OpenedFolder): Promise<void> {
+  const startedAtMs = performance.now();
   runningScan?.abort();
   const thisScan = new AbortController();
   runningScan = thisScan;
@@ -219,10 +246,22 @@ async function scanFolder({ files, dialect }: OpenedFolder): Promise<void> {
     });
     if (!thisScan.signal.aborted) {
       noteIndex.reassignIdsByPath();
-      useAppStore.setState({ scan: { ...useAppStore.getState().scan, status: 'done', indexGeneration: noteIndex.generation } });
+      const { scan } = useAppStore.getState();
+      useAppStore.setState({ scan: { ...scan, status: 'done', indexGeneration: noteIndex.generation } });
+      track({
+        name: 'folder_opened',
+        method: SOURCE_KIND_LABELS[source.kind],
+        notes: noteCountBucket(noteIndex.noteCount),
+        scan: scanTimeBucket(performance.now() - startedAtMs),
+        dialect: DIALECT_LABELS[dialect],
+      });
+      if (scan.unreadableCount + scan.oversizedCount > 0) {
+        track({ name: 'problem_seen', problem: 'unsupported_file' });
+      }
     }
   } catch (error) {
     if (!thisScan.signal.aborted) {
+      track({ name: 'problem_seen', problem: 'scan_failed' });
       const reason = error instanceof Error ? error.message : 'Unknown error';
       useAppStore.setState({ scan: { ...createIdleScan(), status: 'failed', error: `Could not parse the notes: ${reason}` } });
     }

@@ -4,6 +4,8 @@ import type { FilterState, FrontmatterCondition } from './filterState';
 export interface FilterChip {
   /** Stable while the chip stays in the filter, so React can key on it. */
   id: string;
+  /** Which part of the filter the chip comes from. */
+  facet: 'folder' | 'tag' | 'frontmatter' | 'date' | 'words';
   label: string;
   /** The filter with only this chip's choice taken out. */
   removeFrom(filter: FilterState): FilterState;
@@ -18,6 +20,7 @@ export function describeFilterChips(filter: FilterState): FilterChip[] {
   for (const folder of filter.folders) {
     chips.push({
       id: `folder:${folder}`,
+      facet: 'folder',
       label: `Folder: ${folder === '' ? '(root)' : folder}`,
       removeFrom: (current) => ({ ...current, folders: current.folders.filter((candidate) => candidate !== folder) }),
     });
@@ -26,6 +29,7 @@ export function describeFilterChips(filter: FilterState): FilterChip[] {
   for (const tag of filter.tags.values) {
     chips.push({
       id: `tag:${tag.toLowerCase()}`,
+      facet: 'tag',
       label: `${tagPrefix}: ${tag}`,
       removeFrom: (current) => ({
         ...current,
@@ -36,15 +40,16 @@ export function describeFilterChips(filter: FilterState): FilterChip[] {
   filter.fm.forEach((condition, position) => {
     chips.push({
       id: `fm:${condition.key}:${condition.op}`,
+      facet: 'frontmatter',
       label: describeCondition(condition),
       removeFrom: (current) => ({ ...current, fm: current.fm.filter((_candidate, index) => index !== position) }),
     });
   });
   if (filter.date) {
-    chips.push({ id: 'date', label: describeDate(filter.date), removeFrom: removeDate });
+    chips.push({ id: 'date', facet: 'date', label: describeDate(filter.date), removeFrom: removeDate });
   }
   if (filter.words) {
-    chips.push({ id: 'words', label: describeWords(filter.words), removeFrom: removeWords });
+    chips.push({ id: 'words', facet: 'words', label: describeWords(filter.words), removeFrom: removeWords });
   }
   return chips;
 }
