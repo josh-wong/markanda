@@ -26,6 +26,16 @@ export interface FolderCount {
   noteCount: number;
 }
 
+export interface OverviewTotals {
+  noteCount: number;
+  totalWords: number;
+  totalBytes: number;
+  /** 0 when no note matches. */
+  meanWords: number;
+  /** Mean of the two middle notes for an even count; 0 when no note matches. */
+  medianWords: number;
+}
+
 export interface FrontmatterKeyCount {
   key: string;
   noteCount: number;
@@ -69,6 +79,22 @@ const AGGREGATES = {
     return [...countsByFolder]
       .map(([folder, noteCount]) => ({ folder, noteCount }))
       .sort((first, second) => compareStrings(first.folder, second.folder));
+  },
+  /** Sums and word-count average and median over the matching notes. */
+  overviewTotals(index: NoteIndex, ids: IdSet): OverviewTotals {
+    const wordCounts: number[] = [];
+    let totalBytes = 0;
+    ids.forEach((id) => {
+      const note = index.notes[id];
+      wordCounts.push(note?.words ?? 0);
+      totalBytes += note?.size ?? 0;
+    });
+    wordCounts.sort((first, second) => first - second);
+    const noteCount = wordCounts.length;
+    const totalWords = wordCounts.reduce((sum, words) => sum + words, 0);
+    const middle = noteCount >> 1;
+    const medianWords = noteCount === 0 ? 0 : noteCount % 2 === 1 ? (wordCounts[middle] as number) : ((wordCounts[middle - 1] as number) + (wordCounts[middle] as number)) / 2;
+    return { noteCount, totalWords, totalBytes, meanWords: noteCount === 0 ? 0 : totalWords / noteCount, medianWords };
   },
   /** Notes per frontmatter key, most used first, then by key. */
   frontmatterKeyCounts(index: NoteIndex, ids: IdSet): FrontmatterKeyCount[] {

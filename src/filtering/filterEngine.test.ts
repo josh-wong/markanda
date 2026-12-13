@@ -249,3 +249,39 @@ describe('memoisation', () => {
     expect(() => engine.aggregate('tagCounts', stale)).toThrow('Cannot aggregate a match from index generation 2 in generation 3');
   });
 });
+
+describe('overviewTotals', () => {
+  test('sums words and bytes and finds the mean and the median of the matching notes', () => {
+    const { engine } = buildEngine([
+      note('a.md', { words: 10, size: 100 }),
+      note('b.md', { words: 20, size: 200 }),
+      note('c.md', { words: 90, size: 300 }),
+    ]);
+
+    expect(engine.aggregate('overviewTotals', engine.match(EMPTY_FILTER))).toEqual({
+      noteCount: 3,
+      totalWords: 120,
+      totalBytes: 600,
+      meanWords: 40,
+      medianWords: 20,
+    });
+  });
+
+  test('takes the median of an even count as the mean of the two middle notes', () => {
+    const { engine } = buildEngine([note('a.md', { words: 10 }), note('b.md', { words: 20 })]);
+
+    expect(engine.aggregate('overviewTotals', engine.match(EMPTY_FILTER)).medianWords).toBe(15);
+  });
+
+  test('is all zeros when no note matches', () => {
+    const { engine } = buildEngine([]);
+
+    expect(engine.aggregate('overviewTotals', engine.match(EMPTY_FILTER))).toEqual({
+      noteCount: 0,
+      totalWords: 0,
+      totalBytes: 0,
+      meanWords: 0,
+      medianWords: 0,
+    });
+  });
+});

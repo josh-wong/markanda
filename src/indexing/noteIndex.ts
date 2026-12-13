@@ -23,6 +23,7 @@ export interface NoteRecord extends Omit<ParsedNote, 'termCounts'> {
 export class NoteIndex {
   private records: NoteRecord[] = [];
   private currentGeneration = 0;
+  private idsByPath: Map<string, number> | null = null;
   // Postings hold ids in ascending order, because ids are appended in order.
   private readonly idsByTag = new Map<string, number[]>();
   private readonly tagSpellings = new Map<string, string>();
@@ -40,6 +41,15 @@ export class NoteIndex {
 
   get noteCount(): number {
     return this.records.length;
+  }
+
+  /** The note at the path, or undefined when no note has it, such as after a rescan removed the file. */
+  noteAtPath(path: string): NoteRecord | undefined {
+    if (!this.idsByPath) {
+      this.idsByPath = new Map(this.records.map((record) => [record.path, record.id]));
+    }
+    const id = this.idsByPath.get(path);
+    return id === undefined ? undefined : this.records[id];
   }
 
   /** Rises on every batch merge and every id reassignment. */
@@ -214,6 +224,7 @@ export class NoteIndex {
   private markChanged(): void {
     this.currentGeneration++;
     this.builtLookups.clear();
+    this.idsByPath = null;
   }
 
   private postingsIdSet(cacheKey: string, sortedIds: number[] | undefined): IdSet {
