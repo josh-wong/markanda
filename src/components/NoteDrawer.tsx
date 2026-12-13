@@ -74,6 +74,7 @@ export function NoteDrawer() {
   useAppStore((state) => state.scan.indexGeneration);
   const note = openNotePath === null ? undefined : noteIndex.noteAtPath(openNotePath);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const isClosingForMissingNoteRef = useRef(false);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -83,15 +84,16 @@ export function NoteDrawer() {
     if (note && !dialog.open) {
       dialog.showModal();
     } else if (!note && dialog.open) {
+      isClosingForMissingNoteRef.current = true;
       dialog.close();
     }
   }, [note]);
 
   function handleClose() {
     // A rescan empties the index for a moment, which closes the drawer. Keep the path then,
-    // so the note reopens when it is back; only a close with the note present is the user's.
-    const { openNotePath: pathAtClose, scan } = useAppStore.getState();
-    if (pathAtClose !== null && scan.noteIndex.noteAtPath(pathAtClose) === undefined) {
+    // so the note reopens when it is back; any other close is the user's.
+    if (isClosingForMissingNoteRef.current) {
+      isClosingForMissingNoteRef.current = false;
       return;
     }
     setOpenNotePath(null);

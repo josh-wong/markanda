@@ -66,6 +66,9 @@ test('Escape closes the drawer and forgets the note', async ({ page }) => {
   await expect(page.getByRole('dialog')).toBeVisible();
 
   await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
 
+  await page.getByRole('button', { name: 'Rescan' }).click();
+  await expect(page.getByText('Parsed 4 notes.')).toBeVisible();
   await expect(page.getByRole('dialog')).toBeHidden();
 });
