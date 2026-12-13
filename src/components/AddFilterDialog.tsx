@@ -159,6 +159,14 @@ function FrontmatterKeyChoice({ onChooseKey }: { onChooseKey: (key: string) => v
   return <FacetList searchLabel="Search frontmatter keys" options={options} onChoose={onChooseKey} />;
 }
 
+/** A null value and an empty string both print as nothing, so each gets a visible name. */
+function describeValueOption(value: FrontmatterScalar): string {
+  if (value === null) {
+    return '(empty)';
+  }
+  return value === '' ? '(empty string)' : String(value);
+}
+
 interface FrontmatterValueChoiceProps {
   frontmatterKey: string;
   onBack: () => void;
@@ -174,7 +182,7 @@ function FrontmatterValueChoice({ frontmatterKey, onBack, onDone }: FrontmatterV
     const valueOptions: FacetOption[] = valueCounts.map(({ value, noteCount }) => {
       const id = `value:${scalarKey(value)}`;
       valuesById.set(id, value);
-      return { id, label: value === null ? '(empty)' : String(value), noteCount };
+      return { id, label: describeValueOption(value), noteCount };
     });
     const keyCount = filterEngine.aggregate('frontmatterKeyCounts', matched).find((entry) => entry.key === frontmatterKey)?.noteCount ?? 0;
     const options = [

@@ -67,7 +67,10 @@ function removeWords(filter: FilterState): FilterState {
 }
 
 function describeScalar(value: FrontmatterScalar): string {
-  return value === null ? 'empty' : String(value);
+  if (value === null) {
+    return 'empty';
+  }
+  return value === '' ? 'empty string' : String(value);
 }
 
 function describeCondition(condition: FrontmatterCondition): string {

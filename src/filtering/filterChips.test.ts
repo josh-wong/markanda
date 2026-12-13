@@ -9,6 +9,11 @@ describe('chip labels', () => {
     expect(describeFilterChips(EMPTY_FILTER)).toEqual([]);
   });
 
+  test('an empty-string frontmatter value gets a readable chip', () => {
+    const filter: FilterState = { ...EMPTY_FILTER, fm: [{ key: 'title', op: 'eq', value: '' }] };
+    expect(labelsOf(filter)).toEqual(['title: empty string']);
+  });
+
   test('each folder, tag and frontmatter condition gets its own chip', () => {
     const filter: FilterState = {
       ...EMPTY_FILTER,
