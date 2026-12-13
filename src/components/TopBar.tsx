@@ -14,7 +14,7 @@ function scanSummary(scan: ScanState, isStale: boolean): string {
     case 'done':
       return `${noteCount} ${scan.filesTotal === 1 ? 'note' : 'notes'}${staleSuffix}`;
     case 'failed':
-      return 'Scan failed';
+      return `Scan failed${staleSuffix}`;
     case 'idle':
       return `${noteCount} files${staleSuffix}`;
   }

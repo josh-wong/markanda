@@ -89,7 +89,6 @@ export function App() {
             <h1>{activeTab}</h1>
             <p className={isStale ? 'stale-count' : undefined}>
               Opened {openedFolder.source.rootName}: {openedFolder.files.length} {openedFolder.files.length === 1 ? 'file' : 'files'} to scan.
-              {isStale && ' (out of date: the last attempt to read the folder failed)'}
             </p>
             <ScanProgress scan={scan} />
             {openedFolder.files.length === 0 && (

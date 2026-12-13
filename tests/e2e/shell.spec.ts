@@ -95,10 +95,10 @@ test('a failed rescan keeps its error until dismissed and marks the file count o
   await page.getByRole('button', { name: 'Rescan' }).click();
 
   await expect(page.getByRole('alert')).toContainText('permission revoked');
-  await expect(page.getByText('Opened Vault: 1 file to scan. (out of date: the last attempt to read the folder failed)')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'out of date: the last attempt to read the folder failed' })).toBeVisible();
   await page.getByRole('button', { name: 'Dismiss' }).click();
   await expect(page.getByRole('alert')).toBeHidden();
-  await expect(page.getByText(/out of date/).first()).toBeVisible();
+  await expect(page.getByText(/out of date/)).toBeVisible();
 });
 
 test('Open another folder replaces the notes and clears the filter', async ({ page }) => {
