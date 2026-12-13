@@ -64,6 +64,7 @@ export function NotesList() {
           <label key={column.id}>
             <input
               type="checkbox"
+              title={sort.columnId === column.id ? 'Sort by another column to hide this one' : undefined}
               checked={shownColumnIds.includes(column.id)}
               // A table with no column has nothing to open a note from, and a hidden sort column leaves the order unexplained.
               disabled={(shownColumnIds.length === 1 && shownColumnIds.includes(column.id)) || sort.columnId === column.id}
