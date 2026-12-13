@@ -123,6 +123,26 @@ describe('parseFiles', () => {
     expect(parsersCreated).toBe(2);
   });
 
+  test('a failed batch keeps an oversized file as oversized instead of unreadable', async () => {
+    let parsersCreated = 0;
+    const createFailingOnce = (): BatchParser => {
+      parsersCreated++;
+      const shouldFail = parsersCreated === 1;
+      return {
+        parse: (files, options) =>
+          shouldFail ? Promise.reject(new Error('worker crashed')) : createInProcessBatchParser().parse(files, options),
+        terminate: () => {},
+      };
+    };
+    const files = [sourceFile('big.md', 'word', { size: MAX_PARSED_FILE_BYTES + 1 }), sourceFile('small.md', 'word')];
+
+    const { notes } = await scan(files, createFailingOnce, 1);
+
+    expect(notes.find((note) => note.path === 'big.md')).toMatchObject({ oversized: true });
+    expect(notes.find((note) => note.path === 'big.md')?.readError).toBeUndefined();
+    expect(notes.find((note) => note.path === 'small.md')).toMatchObject({ readError: 'worker crashed' });
+  });
+
   test('aborting stops new batches and reports nothing more', async () => {
     const controller = new AbortController();
     const reports: number[] = [];

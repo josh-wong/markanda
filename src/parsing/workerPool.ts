@@ -1,6 +1,6 @@
 import type { SourceFile } from '../ingestion/fileSource';
 import { parseBatch, type BatchFile } from './parseBatch';
-import { parseUnreadableFile, type ParseOptions } from './parseNote';
+import { MAX_PARSED_FILE_BYTES, parseOversizedFile, parseUnreadableFile, type ParseOptions } from './parseNote';
 import type { ParsedNote } from './parsedNote';
 import type { ParseBatchReply, ParseBatchRequest } from './parser.worker';
 
@@ -123,7 +123,10 @@ export async function parseFiles(request: ParseFilesRequest): Promise<void> {
           }
           parser.terminate();
           parser = createParser();
-          notes = batch.map((file) => parseUnreadableFile(file, reason));
+          // Oversized files were never going to be read, so a crash is not why they have no words.
+          notes = batch.map((file) =>
+            file.size > MAX_PARSED_FILE_BYTES ? parseOversizedFile(file) : parseUnreadableFile(file, reason),
+          );
         }
         if (signal.aborted) {
           return;
