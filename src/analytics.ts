@@ -117,15 +117,25 @@ export function storedConsentChoice(storage: SettingsStorage | undefined, nowMs:
   return choice;
 }
 
+/** What `saveConsentChoice` needs: it also removes a stored choice it could not overwrite. */
+export type ConsentStorage = SettingsStorage & Pick<Storage, 'removeItem'>;
+
 /**
  * Stores the choice with its time, in the format `storedConsentChoice` reads. Returns
- * false when storage is blocked or full, so the choice lasts for this visit only.
+ * false when storage is blocked or full, so the choice lasts for this visit only. A full
+ * storage can still be read, so the earlier choice is then removed: otherwise it would
+ * come back on the next load and could restart analytics after a decline.
  */
-export function saveConsentChoice(storage: SettingsStorage | undefined, choice: ConsentChoice, nowMs: number): boolean {
+export function saveConsentChoice(storage: ConsentStorage | undefined, choice: ConsentChoice, nowMs: number): boolean {
   try {
     storage?.setItem(CONSENT_STORAGE_KEY, JSON.stringify({ choice, decidedAtMs: nowMs }));
     return storage !== undefined;
   } catch {
+    try {
+      storage?.removeItem(CONSENT_STORAGE_KEY);
+    } catch {
+      // Nothing more can be done. chooseAnalytics checks what a reload would read.
+    }
     return false;
   }
 }
@@ -301,16 +311,18 @@ export function startAnalyticsIfAllowed(): void {
 /**
  * Records the visitor's choice. Allowing starts analytics at once on a page that sends
  * hits. Declining deletes the Google cookies, and once gtag.js has loaded it also stops
- * further hits and reloads the page so no Google script stays in memory. Returns false
- * when the choice could not be stored and lasts for this visit only. Does nothing and
- * returns false in an offline build.
+ * further hits and reloads the page so no Google script stays in memory. It skips the
+ * reload only when an earlier allow is stuck in storage, which would restart analytics.
+ * Returns false when the choice could not be stored and lasts for this visit only. Does
+ * nothing and returns false in an offline build.
  */
 export function chooseAnalytics(choice: ConsentChoice): boolean {
   if (!hostedAnalytics) {
     return false;
   }
   choiceThisVisit = choice;
-  const isStored = saveConsentChoice(browserLocalStorage(), choice, Date.now());
+  const storage = browserLocalStorage();
+  const isStored = saveConsentChoice(storage, choice, Date.now());
   if (choice === 'allowed') {
     if (pageRunsAnalytics) {
       hostedAnalytics.start();
@@ -318,9 +330,16 @@ export function chooseAnalytics(choice: ConsentChoice): boolean {
     return isStored;
   }
   deleteGoogleCookies(MEASUREMENT_ID);
-  if (hostedAnalytics.hasStarted()) {
-    // Google's documented opt-out flag, which gtag.js checks before each hit, covers the moment before the reload.
-    (window as unknown as Record<string, unknown>)[`ga-disable-${MEASUREMENT_ID}`] = true;
+  if (!hostedAnalytics.hasStarted()) {
+    return isStored;
+  }
+  // Google's documented opt-out flag, which gtag.js checks before each hit, covers the
+  // moment before the reload, or the rest of the visit when there is no reload.
+  (window as unknown as Record<string, unknown>)[`ga-disable-${MEASUREMENT_ID}`] = true;
+  // The reloaded page forgets this visit's choice and reads storage instead. An allow
+  // still stored there would start analytics again.
+  const restartsAfterReload = storedConsentChoice(storage, Date.now()) === 'allowed';
+  if (!restartsAfterReload) {
     window.location.reload();
   }
   return isStored;

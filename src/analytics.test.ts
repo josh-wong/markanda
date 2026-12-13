@@ -14,6 +14,8 @@ import {
   scanTimeBucket,
   storedConsentChoice,
   type AnalyticsEvent,
+  type ConsentChoice,
+  type ConsentStorage,
   type GtagPage,
 } from './analytics';
 import type { SettingsStorage } from './ingestion/browserStorage';
@@ -152,9 +154,23 @@ describe('storedConsentChoice', () => {
   });
 });
 
-function memoryStorage(): SettingsStorage {
+function memoryStorage(): ConsentStorage {
   const items = new Map<string, string>();
-  return { getItem: (key) => items.get(key) ?? null, setItem: (key, value) => void items.set(key, value) };
+  return {
+    getItem: (key) => items.get(key) ?? null,
+    setItem: (key, value) => void items.set(key, value),
+    removeItem: (key) => void items.delete(key),
+  };
+}
+
+/** Storage that still reads and removes but refuses new writes, as a full `localStorage` does. */
+function fullStorageHolding(choice: ConsentChoice, nowMs: number): ConsentStorage {
+  const storage = memoryStorage();
+  saveConsentChoice(storage, choice, nowMs);
+  storage.setItem = () => {
+    throw new Error('QuotaExceededError');
+  };
+  return storage;
 }
 
 describe('saveConsentChoice', () => {
@@ -179,14 +195,29 @@ describe('saveConsentChoice', () => {
   });
 
   test('returns false when writing throws', () => {
-    const fullStorage: SettingsStorage = {
+    expect(saveConsentChoice(fullStorageHolding('declined', nowMs), 'allowed', nowMs)).toBe(false);
+  });
+
+  test('a decline that cannot be written removes the earlier allow, so a reload cannot restart analytics', () => {
+    const storage = fullStorageHolding('allowed', nowMs);
+
+    saveConsentChoice(storage, 'declined', nowMs);
+
+    expect(storedConsentChoice(storage, nowMs)).toBeNull();
+  });
+
+  test('returns false without throwing when removing the earlier choice throws too', () => {
+    const lockedStorage: ConsentStorage = {
       getItem: () => null,
       setItem: () => {
-        throw new Error('QuotaExceededError');
+        throw new Error('SecurityError');
+      },
+      removeItem: () => {
+        throw new Error('SecurityError');
       },
     };
 
-    expect(saveConsentChoice(fullStorage, 'allowed', nowMs)).toBe(false);
+    expect(saveConsentChoice(lockedStorage, 'declined', nowMs)).toBe(false);
   });
 });
 

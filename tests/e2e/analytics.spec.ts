@@ -232,6 +232,31 @@ test('declining from Analytics settings after an allow deletes both Google cooki
   await expect(consentPanel(page)).toHaveCount(0);
 });
 
+test('declining after an allow when storage is full does not start analytics again after the reload', async ({ page, context }) => {
+  await recordGoogleRequests(context);
+  await storeConsent(page, 'allowed', 0);
+  // Added after storeConsent, so the stored allow is written first and every later write of the choice fails.
+  await page.addInitScript((key) => {
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (itemKey: string, value: string) {
+      if (itemKey === key) {
+        throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+      }
+      setItem.call(this, itemKey, value);
+    };
+  }, CONSENT_STORAGE_KEY);
+  await page.goto('/');
+  await expect(gtagScripts(page)).toHaveCount(1);
+
+  await page.getByRole('contentinfo').getByRole('button', { name: 'Analytics settings' }).click();
+  const settings = page.getByRole('dialog', { name: 'Analytics settings' });
+  await Promise.all([page.waitForEvent('load'), settings.getByRole('button', { name: 'Decline' }).click()]);
+
+  await expect(consentPanel(page)).toBeVisible();
+  await expect(gtagScripts(page)).toHaveCount(0);
+  expect(await context.cookies()).toEqual([]);
+});
+
 test('a visitor sending Global Privacy Control finds Decline pressed in Analytics settings and can still opt in', async ({ page, context }) => {
   const requests = await recordGoogleRequests(context);
   await sendOptOutSignal(page, 'Global Privacy Control');
