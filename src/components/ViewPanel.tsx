@@ -9,6 +9,15 @@ import type { ChartPalette } from './chartPalette';
 const TOP_FOLDER_LIMIT = 10;
 const MAX_COUNT_TICKS = 8;
 
+/** Says what the chart shows, or why it is empty: no matching notes, or matching notes that all sit in the root. */
+function describeTopFolders(topFolders: { folder: string; noteCount: number }[], matchedCount: number): string {
+  const largest = topFolders[0];
+  if (largest) {
+    return `${largest.folder} holds the most notes, ${largest.noteCount.toLocaleString('en')}, of ${topFolders.length} top-level ${topFolders.length === 1 ? 'folder' : 'folders'} shown.`;
+  }
+  return matchedCount === 0 ? 'No notes match the filter.' : 'No matching note sits in a folder. Notes in the root are not counted.';
+}
+
 /**
  * Notes per top-level folder. It exercises the filter, the engine and the chart together
  * until the Overview view replaces it.
@@ -40,10 +49,7 @@ function SampleChart() {
     [topFolders],
   );
 
-  const largest = topFolders[0];
-  const description = largest
-    ? `${largest.folder} holds the most notes, ${largest.noteCount.toLocaleString('en')}, of ${topFolders.length} top-level ${topFolders.length === 1 ? 'folder' : 'folders'} shown.`
-    : 'No matching note sits in a folder. Notes in the root are not counted.';
+  const description = describeTopFolders(topFolders, matched.ids.size);
 
   return (
     <Chart
