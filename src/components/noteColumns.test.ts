@@ -54,4 +54,12 @@ describe('the Created column', () => {
     ]);
     expect(late.created).toBeGreaterThan(early.created);
   });
+
+  test('sorts descending with reliable dates newest first and file dates still last', () => {
+    expect(sortNotes(index.notes, { columnId: 'created', direction: 'descending' }).map((note) => note.path)).toEqual([
+      'late.md',
+      'early.md',
+      'file-date.md',
+    ]);
+  });
 });
