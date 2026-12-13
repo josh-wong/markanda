@@ -15,7 +15,7 @@ export default defineConfig(
     rules: reactHooks.configs.recommended.rules,
   },
   {
-    files: ['scripts/**/*.mjs', 'tests/**/*.ts', 'fixtures/*.ts', '*.config.{js,ts}'],
+    files: ['build/**/*.ts', 'scripts/**/*.mjs', 'tests/**/*.ts', 'fixtures/*.ts', '*.config.{js,ts}'],
     languageOptions: { globals: globals.node },
   },
 );
