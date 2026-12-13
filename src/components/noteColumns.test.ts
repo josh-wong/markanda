@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { NoteIndex, type NoteRecord } from '../indexing/noteIndex';
 import { Vocabulary } from '../indexing/vocabulary';
 import { createUnparsedNote } from '../parsing/parsedNote';
-import { sortNotes } from './noteColumns';
+import { NOTE_COLUMNS, sortNotes } from './noteColumns';
 
 function recordsWithWords(wordCounts: Record<string, number>): NoteRecord[] {
   const index = new NoteIndex(new Vocabulary());
@@ -28,5 +28,30 @@ describe('sortNotes', () => {
 
   test('returns an empty list for no notes', () => {
     expect(sortNotes([], { columnId: 'title', direction: 'ascending' })).toEqual([]);
+  });
+});
+
+describe('the Created column', () => {
+  const index = new NoteIndex(new Vocabulary());
+  index.addBatch([
+    { ...createUnparsedNote({ path: 'file-date.md', size: 0, lastModified: 1 }, {}), created: 1, createdSource: 'mtime' },
+    { ...createUnparsedNote({ path: 'late.md', size: 0, lastModified: 0 }, {}), created: 900_000_000_000, createdSource: 'frontmatter' },
+    { ...createUnparsedNote({ path: 'early.md', size: 0, lastModified: 0 }, {}), created: 800_000_000_000, createdSource: 'filename' },
+  ]);
+  const [fileDate, late, early] = index.notes as [NoteRecord, NoteRecord, NoteRecord];
+  const createdColumn = NOTE_COLUMNS.find((column) => column.id === 'created')!;
+
+  test('shows Unknown instead of a file date', () => {
+    expect(createdColumn.text(fileDate)).toBe('Unknown');
+    expect(createdColumn.text(early)).not.toBe('Unknown');
+  });
+
+  test('sorts ascending with reliable dates first and file dates last', () => {
+    expect(sortNotes(index.notes, { columnId: 'created', direction: 'ascending' }).map((note) => note.path)).toEqual([
+      'early.md',
+      'late.md',
+      'file-date.md',
+    ]);
+    expect(late.created).toBeGreaterThan(early.created);
   });
 });
