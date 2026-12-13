@@ -22,8 +22,11 @@ export function coveragePercent(noteCount: number, matchedCount: number): number
     return 0;
   }
   const percent = Math.round((noteCount / matchedCount) * 100);
+  if (noteCount === 0) {
+    return 0;
+  }
   if (noteCount < matchedCount) {
-    return Math.min(percent, 99);
+    return Math.min(Math.max(percent, 1), 99);
   }
   return percent;
 }

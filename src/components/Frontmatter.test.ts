@@ -11,6 +11,10 @@ describe('coveragePercent', () => {
     expect(coveragePercent(999, 1000)).toBe(99);
   });
 
+  test('shows 1 rather than 0 while some note has the key', () => {
+    expect(coveragePercent(1, 1000)).toBe(1);
+  });
+
   test('shows 100 when every note has the key', () => {
     expect(coveragePercent(5, 5)).toBe(100);
   });
