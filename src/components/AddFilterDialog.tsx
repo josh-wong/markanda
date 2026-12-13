@@ -236,6 +236,7 @@ function DateChoice({ onDone }: { onDone: () => void }) {
           <option value="created">Created</option>
         </select>
       </label>
+      {field === 'created' && <p>Created counts only dates from frontmatter or the file name. Notes dated by their file are left out.</p>}
       <label>
         From
         <input type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
