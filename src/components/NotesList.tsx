@@ -10,6 +10,7 @@ import {
   type NoteSort,
 } from './noteColumns';
 
+// The header row is as tall as a body row and sits above the virtual rows inside the scroll box.
 const ROW_HEIGHT_PX = 36;
 const OVERSCAN_ROWS = 10;
 
@@ -38,6 +39,7 @@ export function NotesList() {
   // eslint-disable-next-line react-hooks/incompatible-library
   const virtualizer = useVirtualizer({
     count: sortedNotes.length,
+    scrollMargin: ROW_HEIGHT_PX,
     getScrollElement: () => scrollBoxRef.current,
     estimateSize: () => ROW_HEIGHT_PX,
     overscan: OVERSCAN_ROWS,
@@ -63,8 +65,8 @@ export function NotesList() {
             <input
               type="checkbox"
               checked={shownColumnIds.includes(column.id)}
-              // A table with no column has nothing to open a note from.
-              disabled={shownColumnIds.length === 1 && shownColumnIds.includes(column.id)}
+              // A table with no column has nothing to open a note from, and a hidden sort column leaves the order unexplained.
+              disabled={(shownColumnIds.length === 1 && shownColumnIds.includes(column.id)) || sort.columnId === column.id}
               onChange={(event) => toggleColumn(column.id, event.target.checked)}
             />
             {column.label}
@@ -99,7 +101,7 @@ export function NotesList() {
                 role="row"
                 aria-rowindex={virtualRow.index + 2}
                 className="notes-row"
-                style={{ gridTemplateColumns: gridTemplate, transform: `translateY(${virtualRow.start}px)`, height: ROW_HEIGHT_PX }}
+                style={{ gridTemplateColumns: gridTemplate, transform: `translateY(${virtualRow.start - ROW_HEIGHT_PX}px)`, height: ROW_HEIGHT_PX }}
               >
                 {shownColumns.map((column, columnPosition) => (
                   <div key={column.id} role="cell" className={column.isNumeric ? 'numeric-cell' : undefined}>
