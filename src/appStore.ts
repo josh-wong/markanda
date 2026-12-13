@@ -103,7 +103,8 @@ interface AppState {
   scan: ScanState;
   /** Swapped in by tests, which have no module workers. */
   createBatchParser: () => BatchParser;
-  openSource: (source: FileSource) => Promise<void>;
+  /** `settings_changed` lists and scans the source again without reporting a folder open. */
+  openSource: (source: FileSource, openReason?: OpenReason) => Promise<void>;
   reportOpenFolderError: (message: string) => void;
 }
 
@@ -114,6 +115,12 @@ let runningScan: AbortController | null = null;
 let latestOpenRequestId = 0;
 // The source still being listed, so a settings change re-lists what the user last asked for.
 let sourceBeingListed: FileSource | null = null;
+
+type OpenReason = 'chosen' | 'settings_changed';
+
+// A settings change can abort the scan of a folder the user just chose, so the open is
+// reported by whichever scan finishes next, not by the scan the choice started.
+let isFolderOpenUnreported = false;
 
 export const useAppStore = create<AppState>((set, get) => ({
   activeTab: 'Overview',
@@ -145,7 +152,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     const { openedFolder, openSource } = get();
     const sourceToList = sourceBeingListed ?? openedFolder?.source;
     if (sourceToList) {
-      await openSource(sourceToList);
+      await openSource(sourceToList, 'settings_changed');
     }
   },
 
@@ -156,9 +163,12 @@ export const useAppStore = create<AppState>((set, get) => ({
   dismissOpenFolderError: () => set({ openFolderError: null }),
   scan: createIdleScan(),
   createBatchParser: createBrowserBatchParser,
-  openSource: async (source) => {
+  openSource: async (source, openReason = 'chosen') => {
     const openRequestId = ++latestOpenRequestId;
     sourceBeingListed = source;
+    if (openReason === 'chosen') {
+      isFolderOpenUnreported = true;
+    }
     set({ openFolderError: null, isOpeningFolder: true });
     try {
       // Dialect detection reads the top-level names before the ignore rules drop any of them.
@@ -179,6 +189,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       if (openRequestId !== latestOpenRequestId) {
         return;
       }
+      // The folder on screen, if any, was reported when it opened.
+      isFolderOpenUnreported = false;
       track({ name: 'problem_seen', problem: 'scan_failed' });
       const reason = error instanceof Error ? error.message : 'Unknown error';
       set({ openFolderError: `Could not read that folder: ${reason}`, isOpenedFolderStale: get().openedFolder !== null });
@@ -248,19 +260,23 @@ async function scanFolder({ source, files, dialect }: OpenedFolder): Promise<voi
       noteIndex.reassignIdsByPath();
       const { scan } = useAppStore.getState();
       useAppStore.setState({ scan: { ...scan, status: 'done', indexGeneration: noteIndex.generation } });
-      track({
-        name: 'folder_opened',
-        method: SOURCE_KIND_LABELS[source.kind],
-        notes: noteCountBucket(noteIndex.noteCount),
-        scan: scanTimeBucket(performance.now() - startedAtMs),
-        dialect: DIALECT_LABELS[dialect],
-      });
-      if (scan.unreadableCount + scan.oversizedCount > 0) {
-        track({ name: 'problem_seen', problem: 'unsupported_file' });
+      if (isFolderOpenUnreported) {
+        isFolderOpenUnreported = false;
+        track({
+          name: 'folder_opened',
+          method: SOURCE_KIND_LABELS[source.kind],
+          notes: noteCountBucket(noteIndex.noteCount),
+          scan: scanTimeBucket(performance.now() - startedAtMs),
+          dialect: DIALECT_LABELS[dialect],
+        });
+        if (scan.unreadableCount + scan.oversizedCount > 0) {
+          track({ name: 'problem_seen', problem: 'unsupported_file' });
+        }
       }
     }
   } catch (error) {
     if (!thisScan.signal.aborted) {
+      isFolderOpenUnreported = false;
       track({ name: 'problem_seen', problem: 'scan_failed' });
       const reason = error instanceof Error ? error.message : 'Unknown error';
       useAppStore.setState({ scan: { ...createIdleScan(), status: 'failed', error: `Could not parse the notes: ${reason}` } });

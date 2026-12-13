@@ -132,3 +132,36 @@ test('a scan with notes it could not read reports unsupported_file once, after t
   expect(trackedEvents.map((event) => event.name)).toEqual(['folder_opened', 'problem_seen']);
   expect(trackedEvents[1]).toEqual({ name: 'problem_seen', problem: 'unsupported_file' });
 });
+
+test('a scan settings change rescans the open folder and reports neither the open nor its unsupported files again', async () => {
+  useAppStore.setState({
+    createBatchParser: () => ({ parse: () => Promise.reject(new Error('worker crashed')), terminate: () => {} }),
+  });
+  await openAndScan(SOURCES.picker());
+  trackedEvents.length = 0;
+
+  await useAppStore.getState().updateScanSettings({ ...DEFAULT_SCAN_SETTINGS, createdDateKey: 'date' });
+  await vi.waitFor(() => expect(useAppStore.getState().scan.status).toBe('done'));
+
+  expect(trackedEvents).toEqual([]);
+});
+
+test('a folder whose scan a settings change aborts is still reported once', async () => {
+  // Holds every batch of the first scan until the abort terminates its parsers.
+  useAppStore.setState({
+    createBatchParser: () => {
+      let rejectBatch = () => {};
+      return {
+        parse: () => new Promise((_, reject) => (rejectBatch = () => reject(new Error('terminated')))),
+        terminate: () => rejectBatch(),
+      };
+    },
+  });
+  await useAppStore.getState().openSource(SOURCES.picker());
+  useAppStore.setState({ createBatchParser: createInProcessBatchParser });
+
+  await useAppStore.getState().updateScanSettings({ ...DEFAULT_SCAN_SETTINGS, createdDateKey: 'date' });
+  await vi.waitFor(() => expect(useAppStore.getState().scan.status).toBe('done'));
+
+  expect(trackedEvents.map((event) => event.name)).toEqual(['folder_opened']);
+});
