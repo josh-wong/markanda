@@ -64,7 +64,10 @@ export function FacetList({ searchLabel, options, onChoose }: FacetListProps) {
     const movedTo = moves[event.key];
     if (movedTo !== undefined) {
       event.preventDefault();
-      setHighlightedPosition(movedTo);
+      // With no rows `lastPosition` is -1, and storing it would leave nothing highlighted once rows arrive.
+      if (shownOptions.length > 0) {
+        setHighlightedPosition(movedTo);
+      }
       return;
     }
     const activeOption = shownOptions[activePosition];
