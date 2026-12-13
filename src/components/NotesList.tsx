@@ -1,5 +1,5 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppStore } from '../appStore';
 import { useMatchedNotes } from '../useMatchedNotes';
 import {
@@ -26,6 +26,10 @@ export function NotesList() {
     const matchedNotes = Array.from(matched.ids.toArray(), (id) => noteIndex.notes[id]!);
     return sortNotes(matchedNotes, sort);
   }, [noteIndex, matched, sort]);
+  useEffect(() => {
+    // A new order or a narrower filter starts at the top, not at the old offset.
+    scrollBoxRef.current?.scrollTo({ top: 0 });
+  }, [sortedNotes]);
   const shownColumns = NOTE_COLUMNS.filter((column) => shownColumnIds.includes(column.id));
   const gridTemplate = shownColumns.map((column) => (column.isNumeric ? '6rem' : 'minmax(8rem, 1fr)')).join(' ');
 
@@ -70,22 +74,22 @@ export function NotesList() {
         {sortedNotes.length.toLocaleString('en')} {sortedNotes.length === 1 ? 'note matches' : 'notes match'} the filter.
       </p>
       <div role="table" aria-label="Notes" aria-rowcount={sortedNotes.length + 1} className="notes-table">
-        <div role="row" className="notes-row notes-header" style={{ gridTemplateColumns: gridTemplate }}>
-          {shownColumns.map((column) => (
-            <div
-              key={column.id}
-              role="columnheader"
-              aria-sort={sort.columnId === column.id ? sort.direction : undefined}
-              className={column.isNumeric ? 'numeric-cell' : undefined}
-            >
-              <button type="button" onClick={() => sortBy(column.id)}>
-                {column.label}
-                {sort.columnId === column.id && <span aria-hidden="true">{sort.direction === 'ascending' ? ' ▲' : ' ▼'}</span>}
-              </button>
-            </div>
-          ))}
-        </div>
-        <div ref={scrollBoxRef} className="notes-scroll" role="rowgroup" tabIndex={0} aria-label="Note rows">
+        <div ref={scrollBoxRef} className="notes-scroll" tabIndex={0} aria-label="Note rows">
+          <div role="row" className="notes-row notes-header" style={{ gridTemplateColumns: gridTemplate }}>
+            {shownColumns.map((column) => (
+              <div
+                key={column.id}
+                role="columnheader"
+                aria-sort={sort.columnId === column.id ? sort.direction : undefined}
+                className={column.isNumeric ? 'numeric-cell' : undefined}
+              >
+                <button type="button" onClick={() => sortBy(column.id)}>
+                  {column.label}
+                  {sort.columnId === column.id && <span aria-hidden="true">{sort.direction === 'ascending' ? ' ▲' : ' ▼'}</span>}
+                </button>
+              </div>
+            ))}
+          </div>
           <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
             {virtualizer.getVirtualItems().map((virtualRow) => {
               const note = sortedNotes[virtualRow.index]!;

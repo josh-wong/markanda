@@ -633,6 +633,12 @@ dialog textarea {
   border-bottom: 1px solid color-mix(in srgb, currentColor 10%, transparent);
 }
 
+.notes-scroll .notes-header {
+  position: sticky;
+  z-index: 1;
+  background: Canvas;
+}
+
 .numeric-cell {
   text-align: right;
   font-variant-numeric: tabular-nums;

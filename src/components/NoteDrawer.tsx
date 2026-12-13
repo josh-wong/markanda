@@ -15,7 +15,12 @@ function describeFrontmatterValue(value: unknown): string {
   if (typeof value === 'string') {
     return value;
   }
-  return JSON.stringify(value) ?? String(value);
+  try {
+    return JSON.stringify(value) ?? String(value);
+  } catch {
+    // A cyclic YAML alias or a BigInt cannot be stringified, and one odd value must not blank the app.
+    return String(value);
+  }
 }
 
 function NoteDetails({ note }: { note: NoteRecord }) {
@@ -65,11 +70,10 @@ export function NoteDrawer() {
   const openNotePath = useAppStore((state) => state.openNotePath);
   const setOpenNotePath = useAppStore((state) => state.setOpenNotePath);
   const noteIndex = useAppStore((state) => state.scan.noteIndex);
-  // The index changes in place, so reading it each render picks up a rescan.
+  // The index changes in place, so the generation is what re-renders the drawer after a batch or a rescan.
+  useAppStore((state) => state.scan.indexGeneration);
   const note = openNotePath === null ? undefined : noteIndex.noteAtPath(openNotePath);
   const dialogRef = useRef<HTMLDialogElement>(null);
-  // A rescan empties the index for a moment. That closes the drawer but must keep the path, so the note reopens when it is back.
-  const isClosedForMissingNote = useRef(false);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -79,14 +83,15 @@ export function NoteDrawer() {
     if (note && !dialog.open) {
       dialog.showModal();
     } else if (!note && dialog.open) {
-      isClosedForMissingNote.current = true;
       dialog.close();
     }
   }, [note]);
 
   function handleClose() {
-    if (isClosedForMissingNote.current) {
-      isClosedForMissingNote.current = false;
+    // A rescan empties the index for a moment, which closes the drawer. Keep the path then,
+    // so the note reopens when it is back; only a close with the note present is the user's.
+    const { openNotePath: pathAtClose, scan } = useAppStore.getState();
+    if (pathAtClose !== null && scan.noteIndex.noteAtPath(pathAtClose) === undefined) {
       return;
     }
     setOpenNotePath(null);

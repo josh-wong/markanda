@@ -35,13 +35,18 @@ export function buildFolderTree(folderCounts: readonly FolderCount[]): FolderNod
   return roots;
 }
 
-/** Says what the chart shows, or why it is empty: no matching notes, or matching notes that all sit in the root. */
+/** Why no folder is listed: no matching notes, or matching notes that all sit in the root. */
+function describeNoFolders(matchedCount: number): string {
+  return matchedCount === 0 ? 'No notes match the filter.' : 'No matching note sits in a folder. Notes in the root are not counted.';
+}
+
+/** Says what the chart shows, or why it is empty. */
 function describeTopFolders(topFolders: FolderCount[], matchedCount: number): string {
   const largest = topFolders[0];
   if (largest) {
     return `${largest.folder} holds the most notes, ${largest.noteCount.toLocaleString('en')}, of ${topFolders.length} top-level ${topFolders.length === 1 ? 'folder' : 'folders'} shown.`;
   }
-  return matchedCount === 0 ? 'No notes match the filter.' : 'No matching note sits in a folder. Notes in the root are not counted.';
+  return describeNoFolders(matchedCount);
 }
 
 function TopFoldersChart({ folderCounts, matchedCount }: { folderCounts: FolderCount[]; matchedCount: number }) {
@@ -139,13 +144,17 @@ export function Overview() {
           value={`${formatCount(totals.medianWords)} words`}
           detail={totals.noteCount === 0 ? 'No notes match' : `about ${minutesToRead} ${minutesToRead === 1 ? 'minute' : 'minutes'} to read`}
         />
-        <StatCard label="Size on disk" value={formatBytes(totals.totalBytes)} detail={`across ${formatCount(folderTree.length)} top-level ${folderTree.length === 1 ? 'folder' : 'folders'}`} />
+        <StatCard
+          label="Size on disk"
+          value={formatBytes(totals.totalBytes)}
+          detail={`${formatBytes(totals.noteCount === 0 ? 0 : totals.totalBytes / totals.noteCount)} per note on average`}
+        />
       </div>
       <TopFoldersChart folderCounts={folderCounts} matchedCount={totals.noteCount} />
       <section className="panel">
         <h2>Folder tree</h2>
         {folderTree.length === 0 ? (
-          <p>{totals.noteCount === 0 ? 'No notes match the filter.' : 'No matching note sits in a folder. Notes in the root are not counted.'}</p>
+          <p>{describeNoFolders(totals.noteCount)}</p>
         ) : (
           <FolderBranch nodes={folderTree} largestCount={largestCount} />
         )}
