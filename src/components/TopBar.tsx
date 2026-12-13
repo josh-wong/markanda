@@ -7,7 +7,7 @@ const THEME_LABELS = { system: 'System', light: 'Light', dark: 'Dark' } as const
 
 function scanSummary(scan: ScanState, isStale: boolean): string {
   const noteCount = scan.filesTotal.toLocaleString('en');
-  const staleSuffix = isStale ? ' (out of date: the last rescan failed)' : '';
+  const staleSuffix = isStale ? ' (out of date: the last attempt to read the folder failed)' : '';
   switch (scan.status) {
     case 'scanning':
       return `Parsing ${scan.filesParsed.toLocaleString('en')} of ${noteCount} notes…`;
