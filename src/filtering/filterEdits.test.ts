@@ -58,6 +58,12 @@ test('addFrontmatterPresence adds a presence condition once', () => {
   expect(addFrontmatterPresence(once, 'status', 'missing').fm).toEqual([{ key: 'status', op: 'missing' }]);
 });
 
+test('addFrontmatterPresence replaces the opposite presence condition on the same key', () => {
+  const missing = addFrontmatterPresence(EMPTY_FILTER, 'status', 'missing');
+
+  expect(addFrontmatterPresence(missing, 'status', 'exists').fm).toEqual([{ key: 'status', op: 'exists' }]);
+});
+
 describe('withDateRange', () => {
   test('leaves a blank bound open', () => {
     expect(withDateRange(EMPTY_FILTER, 'modified', '2025-01-01', '').date).toEqual({ field: 'modified', from: '2025-01-01' });

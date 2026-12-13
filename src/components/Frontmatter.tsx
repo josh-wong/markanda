@@ -187,7 +187,7 @@ function KeyDetail({ stats, matchedCount }: { stats: FrontmatterKeyStats; matche
         </>
       )}
       <div className="detail-actions">
-        <button type="button" onClick={() => setFilter(addFrontmatterPresence(filter, stats.key, 'exists'))}>
+        <button type="button" disabled={missingCount === 0} onClick={() => setFilter(addFrontmatterPresence(filter, stats.key, 'exists'))}>
           Show only notes with it
         </button>
         <button type="button" disabled={missingCount === 0} onClick={() => setFilter(addFrontmatterPresence(filter, stats.key, 'missing'))}>
