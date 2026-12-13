@@ -36,6 +36,11 @@ export interface ScanState {
    */
   noteIndex: NoteIndex;
   filterEngine: FilterEngine;
+  /**
+   * `noteIndex.generation` when this state was published. The index and engine change in
+   * place, so a view keys its memos on this, not on them, or it aggregates a stale match.
+   */
+  indexGeneration: number;
   /** Notes that came back as error records instead of parsed content. */
   unreadableCount: number;
   /** Notes over the size limit, which are listed by name and size but never read. */
@@ -55,6 +60,7 @@ export function createIdleScan(): ScanState {
     filesParsed: 0,
     noteIndex,
     filterEngine: createFilterEngine(noteIndex),
+    indexGeneration: noteIndex.generation,
     unreadableCount: 0,
     oversizedCount: 0,
     error: null,
@@ -167,6 +173,7 @@ async function scanFolder({ files, dialect }: OpenedFolder): Promise<void> {
             ...scan,
             ...progress,
             status: 'scanning',
+            indexGeneration: noteIndex.generation,
             unreadableCount: unreadableCount + batchNotes.filter((note) => note.readError !== undefined).length,
             oversizedCount: oversizedCount + batchNotes.filter((note) => note.oversized).length,
             error: null,
@@ -176,7 +183,7 @@ async function scanFolder({ files, dialect }: OpenedFolder): Promise<void> {
     });
     if (!thisScan.signal.aborted) {
       noteIndex.reassignIdsByPath();
-      useAppStore.setState({ scan: { ...useAppStore.getState().scan, status: 'done' } });
+      useAppStore.setState({ scan: { ...useAppStore.getState().scan, status: 'done', indexGeneration: noteIndex.generation } });
     }
   } catch (error) {
     if (!thisScan.signal.aborted) {
