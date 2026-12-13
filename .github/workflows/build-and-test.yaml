@@ -1,7 +1,8 @@
 # build-and-test.yaml
 #
 # Builds the Vite app and runs the Vitest suite through the `build` and
-# `test` scripts, then runs the Playwright suite through `test:e2e`.
+# `test` scripts, then runs the Playwright suite through `test:e2e`. A third
+# job checks the note index and filter engine against the performance budget.
 name: Build and test
 
 on:
@@ -70,3 +71,26 @@ jobs:
 
       - name: Run end-to-end tests
         run: npm run test:e2e
+
+  index-benchmark:
+    # A full-size runner, because the budget thresholds are timings and the slim one is shared.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate benchmark folders
+        run: npm run bench:generate
+
+      - name: Benchmark index build and filters
+        run: npm run bench:index
