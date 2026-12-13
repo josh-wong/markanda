@@ -31,7 +31,7 @@ export const NOTE_COLUMNS: readonly NoteColumn[] = [
   { id: 'size', label: 'Size', isNumeric: true, text: (note) => formatBytes(note.size), compare: (a, b) => a.size - b.size },
   { id: 'created', label: 'Created', isNumeric: false, text: (note) => (hasReliableCreated(note) ? formatUtcDate(note.created) : 'Unknown'), compare: (a, b) => a.created - b.created, hasNoValue: (note) => !hasReliableCreated(note) },
   { id: 'modified', label: 'Modified', isNumeric: false, text: (note) => formatDate(note.modified), compare: (a, b) => a.modified - b.modified },
-  { id: 'tags', label: 'Tags', isNumeric: false, text: (note) => note.tags.join(', '), compare: (a, b) => compareStrings(a.tags.join(', ').toLowerCase(), b.tags.join(', ').toLowerCase()) },
+  { id: 'tags', label: 'Tags', isNumeric: false, text: (note) => note.tags.join(', '), compare: (a, b) => compareStrings(a.tags.join(', ').toLowerCase(), b.tags.join(', ').toLowerCase()), hasNoValue: (note) => note.tags.length === 0 },
 ];
 
 export type NoteColumnId = NoteColumn['id'];

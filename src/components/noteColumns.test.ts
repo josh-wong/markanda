@@ -85,3 +85,25 @@ describe('Words column for notes that were not read', () => {
     }
   });
 });
+
+describe('Tags column for untagged notes', () => {
+  const index = new NoteIndex(new Vocabulary());
+  index.addBatch(
+    [
+      ['untagged.md', []],
+      ['tagged.md', ['alpha']],
+    ].map(([path, tags]) => ({
+      ...createUnparsedNote({ path: path as string, size: 0, lastModified: 0 }, {}),
+      tags: tags as string[],
+    })),
+  );
+  const notes = [...index.notes];
+
+  test('keeps untagged notes last when sorting ascending', () => {
+    expect(sortNotes(notes, { columnId: 'tags', direction: 'ascending' }).map((note) => note.path)).toEqual(['tagged.md', 'untagged.md']);
+  });
+
+  test('keeps untagged notes last when sorting descending', () => {
+    expect(sortNotes(notes, { columnId: 'tags', direction: 'descending' }).map((note) => note.path)).toEqual(['tagged.md', 'untagged.md']);
+  });
+});
