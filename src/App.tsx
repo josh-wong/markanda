@@ -1,8 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { isAnalyticsBuild, shouldAskForConsent } from './analytics';
 import { useAppStore, type ScanState } from './appStore';
+import { ConsentPanel } from './components/ConsentPanel';
 import { FilterBar } from './components/FilterBar';
 import { FirstRunScreen } from './components/FirstRunScreen';
 import { NoteDrawer } from './components/NoteDrawer';
+import { SiteFooter } from './components/SiteFooter';
 import { TopBar } from './components/TopBar';
 import { ViewPanel } from './components/ViewPanel';
 import { preventBrowserFileDrop } from './preventBrowserFileDrop';
@@ -51,6 +54,8 @@ export function App() {
   const dismissOpenFolderError = useAppStore((state) => state.dismissOpenFolderError);
   const isStale = useAppStore((state) => state.isOpenedFolderStale);
   const scan = useAppStore((state) => state.scan);
+  // Read once, so the panel stays to show the result after the visitor chooses.
+  const [asksForConsent] = useState(shouldAskForConsent);
 
   useEffect(preventBrowserFileDrop, []);
 
@@ -100,8 +105,10 @@ export function App() {
           <NoteDrawer />
         </>
       ) : (
-        <FirstRunScreen />
+        // isAnalyticsBuild comes first so an offline build drops the panel and its text.
+        <FirstRunScreen consentPanel={isAnalyticsBuild && asksForConsent && <ConsentPanel />} />
       )}
+      <SiteFooter hasOpenFolder={openedFolder !== null} />
     </>
   );
 }

@@ -2,10 +2,9 @@ import { useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { track } from '../analytics';
 import { useAppStore } from '../appStore';
 import { sourceFromDrop } from '../ingestion/openFolder';
+import { SOURCE_URL } from '../siteLinks';
 import { BraveHint } from './BraveHint';
 import { useFolderChooser } from './useFolderChooser';
-
-const SOURCE_URL = 'https://github.com/josh-wong/markanda';
 
 /** Text and link drags have nothing to open, so the zone ignores them. */
 function isFileDrag(event: DragEvent): boolean {
@@ -13,7 +12,7 @@ function isFileDrag(event: DragEvent): boolean {
 }
 
 interface FirstRunScreenProps {
-  /** The analytics consent panel arrives with its own issue and renders here. */
+  /** The analytics consent panel, when the hosted build still needs the visitor's choice. */
   consentPanel?: ReactNode;
 }
 

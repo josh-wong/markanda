@@ -1,5 +1,6 @@
 /// <reference types="vitest/config" />
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 import { buildModeFor, contentSecurityPolicy } from './build/contentSecurityPolicy.ts';
@@ -43,11 +44,27 @@ function measurementIdConstant(): Plugin {
   };
 }
 
+// The privacy notice describes the hosted site and names Google, so only the hosted build
+// emits it. An offline build has no analytics to describe and must contain no Google text.
+function hostedOnlyPrivacyNotice(): Plugin {
+  return {
+    name: 'markanda:hosted-only-privacy-notice',
+    config() {
+      const pages = { main: fileURLToPath(new URL('index.html', import.meta.url)) };
+      if (buildModeFor(process.env.GA_MEASUREMENT_ID) === 'offline') {
+        return { build: { rolldownOptions: { input: pages } } };
+      }
+      const privacy = fileURLToPath(new URL('privacy.html', import.meta.url));
+      return { build: { rolldownOptions: { input: { ...pages, privacy } } } };
+    },
+  };
+}
+
 export default defineConfig({
   // A relative base lets one build run at a domain root and from any folder
   // of a static server, which a local or self-hosted copy needs.
   base: './',
-  plugins: [react(), contentSecurityPolicyMetaTag(), measurementIdConstant()],
+  plugins: [react(), contentSecurityPolicyMetaTag(), measurementIdConstant(), hostedOnlyPrivacyNotice()],
   resolve: { alias: { 'decode-named-character-reference': entityDecoderWithoutDom } },
   // The analytics e2e tests serve the hosted build under its real hostname, mapped to
   // 127.0.0.1, because Google Analytics sends nothing when its pinned cookie domain
