@@ -63,6 +63,14 @@ describe('withDateRange', () => {
     expect(withDateRange(EMPTY_FILTER, 'modified', '2025-01-01', '').date).toEqual({ field: 'modified', from: '2025-01-01' });
   });
 
+  test('swaps bounds given in the wrong order', () => {
+    expect(withDateRange(EMPTY_FILTER, 'modified', '2025-12-31', '2025-01-01').date).toEqual({
+      field: 'modified',
+      from: '2025-01-01',
+      to: '2025-12-31',
+    });
+  });
+
   test('removes the date filter when both bounds are blank', () => {
     const filter = withDateRange(EMPTY_FILTER, 'created', '2025-01-01', '2025-02-01');
 
@@ -78,6 +86,14 @@ describe('withWordRange', () => {
   test('treats blank and non-numeric bounds as open', () => {
     expect(withWordRange(EMPTY_FILTER, '', 'abc').words).toBeUndefined();
     expect(withWordRange(EMPTY_FILTER, '5', '').words).toEqual({ min: 5 });
+  });
+
+  test('swaps bounds given in the wrong order', () => {
+    expect(withWordRange(EMPTY_FILTER, '200', '10').words).toEqual({ min: 10, max: 200 });
+  });
+
+  test('treats negative and fractional bounds as open', () => {
+    expect(withWordRange(EMPTY_FILTER, '-5', '2.5').words).toBeUndefined();
   });
 
   test('keeps a bound of zero', () => {

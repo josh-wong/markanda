@@ -33,29 +33,30 @@ export function addFrontmatterPresence(filter: FilterState, key: string, op: 'ex
   return isPresent ? filter : { ...filter, fm: [...filter.fm, { key, op }] };
 }
 
-/** Blank bounds are open. Two blank bounds remove the date filter. */
+/** Blank bounds are open. Two blank bounds remove the date filter. Bounds given in the wrong order swap, as ISO dates sort as text. */
 export function withDateRange(filter: FilterState, field: 'created' | 'modified', from: string, to: string): FilterState {
   const rest = { ...filter };
   delete rest.date;
   if (from === '' && to === '') {
     return rest;
   }
-  return { ...rest, date: { field, ...(from !== '' && { from }), ...(to !== '' && { to }) } };
+  const [earliest, latest] = from !== '' && to !== '' && from > to ? [to, from] : [from, to];
+  return { ...rest, date: { field, ...(earliest !== '' && { from: earliest }), ...(latest !== '' && { to: latest }) } };
 }
 
-/** Blank or non-numeric bounds are open. Two open bounds remove the word-count filter. */
+/** Blank, non-numeric, negative and fractional bounds are open. Two open bounds remove the word-count filter. Bounds in the wrong order swap. */
 export function withWordRange(filter: FilterState, minText: string, maxText: string): FilterState {
   const rest = { ...filter };
   delete rest.words;
-  const min = parseBound(minText);
-  const max = parseBound(maxText);
-  if (min === undefined && max === undefined) {
+  const bounds = [parseBound(minText), parseBound(maxText)];
+  if (bounds[0] === undefined && bounds[1] === undefined) {
     return rest;
   }
+  const [min, max] = bounds[0] !== undefined && bounds[1] !== undefined && bounds[0] > bounds[1] ? [bounds[1], bounds[0]] : bounds;
   return { ...rest, words: { ...(min !== undefined && { min }), ...(max !== undefined && { max }) } };
 }
 
 function parseBound(text: string): number | undefined {
   const bound = text.trim() === '' ? NaN : Number(text);
-  return Number.isFinite(bound) ? bound : undefined;
+  return Number.isInteger(bound) && bound >= 0 ? bound : undefined;
 }
