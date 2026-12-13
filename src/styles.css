@@ -775,3 +775,81 @@ dialog textarea {
   gap: 0.5rem;
   margin-top: 1.25rem;
 }
+
+.consent-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.consent-panel h2,
+.consent-panel p {
+  margin: 0;
+}
+
+dialog .consent-panel {
+  margin-bottom: 1.5rem;
+  padding: 0;
+  border: 0;
+}
+
+.consent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* Allow and Decline share one style, so neither is more prominent than the other. */
+.consent-button {
+  min-height: 2.5rem;
+  padding: 0 1.25rem;
+  border-color: var(--accent-color);
+  color: var(--accent-color);
+  font-weight: 600;
+}
+
+.consent-button[aria-pressed='true'] {
+  background: var(--accent-color);
+  color: var(--on-accent-color);
+}
+
+.site-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+  max-width: 47.5rem;
+  margin: 0 auto;
+  padding: 1rem 2rem 2rem;
+  font-size: 0.8125rem;
+}
+
+.site-footer .link-button {
+  min-height: 0;
+  padding: 0;
+}
+
+.prose {
+  max-width: 47.5rem;
+  margin: 0 auto;
+  padding: 2rem;
+  line-height: 1.6;
+}
+
+.prose h2 {
+  margin-top: 2rem;
+  font-size: 1.25rem;
+}
+
+.prose table {
+  border-collapse: collapse;
+}
+
+.prose th,
+.prose td {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border-color);
+  text-align: left;
+  vertical-align: top;
+}

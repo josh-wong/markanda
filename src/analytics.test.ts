@@ -4,9 +4,13 @@ import {
   CONSENT_LIFETIME_MS,
   CONSENT_STORAGE_KEY,
   createGoogleAnalytics,
+  effectiveConsentChoice,
   EVENT_LABELS,
+  googleCookieDeletions,
+  hasOptOutSignal,
   isAllowedEvent,
   noteCountBucket,
+  saveConsentChoice,
   scanTimeBucket,
   storedConsentChoice,
   type AnalyticsEvent,
@@ -148,6 +152,88 @@ describe('storedConsentChoice', () => {
   });
 });
 
+function memoryStorage(): SettingsStorage {
+  const items = new Map<string, string>();
+  return { getItem: (key) => items.get(key) ?? null, setItem: (key, value) => void items.set(key, value) };
+}
+
+describe('saveConsentChoice', () => {
+  const nowMs = Date.UTC(2026, 11, 14);
+
+  test.each(['allowed', 'declined'] as const)('stores %s so storedConsentChoice reads it back', (choice) => {
+    const storage = memoryStorage();
+
+    expect(saveConsentChoice(storage, choice, nowMs)).toBe(true);
+    expect(storedConsentChoice(storage, nowMs)).toBe(choice);
+  });
+
+  test('a saved choice expires 12 months after it was made', () => {
+    const storage = memoryStorage();
+    saveConsentChoice(storage, 'allowed', nowMs);
+
+    expect(storedConsentChoice(storage, nowMs + CONSENT_LIFETIME_MS)).toBeNull();
+  });
+
+  test('returns false when storage is blocked', () => {
+    expect(saveConsentChoice(undefined, 'allowed', nowMs)).toBe(false);
+  });
+
+  test('returns false when writing throws', () => {
+    const fullStorage: SettingsStorage = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      },
+    };
+
+    expect(saveConsentChoice(fullStorage, 'allowed', nowMs)).toBe(false);
+  });
+});
+
+describe('hasOptOutSignal', () => {
+  test.each([
+    ['Global Privacy Control', { navigator: { globalPrivacyControl: true }, window: {} }],
+    ['Do Not Track', { navigator: { doNotTrack: '1' }, window: {} }],
+    ['the older window.doNotTrack', { navigator: {}, window: { doNotTrack: '1' } }],
+  ])('is true for %s', (_signal, signals) => {
+    expect(hasOptOutSignal(signals)).toBe(true);
+  });
+
+  test.each([
+    ['no signal', { navigator: {}, window: {} }],
+    ['Do Not Track switched off', { navigator: { doNotTrack: '0', globalPrivacyControl: false }, window: { doNotTrack: null } }],
+  ])('is false for %s', (_signal, signals) => {
+    expect(hasOptOutSignal(signals)).toBe(false);
+  });
+});
+
+describe('effectiveConsentChoice', () => {
+  test('is null with no choice and no signal, so the panel asks', () => {
+    expect(effectiveConsentChoice(null, null, false)).toBeNull();
+  });
+
+  test('an opt-out signal with no choice counts as a decline', () => {
+    expect(effectiveConsentChoice(null, null, true)).toBe('declined');
+  });
+
+  test('a stored allow wins over an opt-out signal, so a visitor who sends one can opt in', () => {
+    expect(effectiveConsentChoice(null, 'allowed', true)).toBe('allowed');
+  });
+
+  test('a choice made this visit wins over the stored one, for when storage cannot save it', () => {
+    expect(effectiveConsentChoice('declined', 'allowed', false)).toBe('declined');
+  });
+});
+
+describe('googleCookieDeletions', () => {
+  test('expires _ga and _ga_<ID without G-> on the pinned domain and the root path', () => {
+    expect(googleCookieDeletions('G-E2ETEST0')).toEqual([
+      '_ga=; expires=Thu, 01 Jan 1970 00:00:00 GMT; domain=markanda.080f53.com; path=/',
+      '_ga_E2ETEST0=; expires=Thu, 01 Jan 1970 00:00:00 GMT; domain=markanda.080f53.com; path=/',
+    ]);
+  });
+});
+
 function fakePage(): GtagPage & { scripts: string[] } {
   const scripts: string[] = [];
   return { global: {}, scripts, appendScript: (src) => scripts.push(src) };
@@ -192,6 +278,15 @@ describe('createGoogleAnalytics', () => {
       page_title: 'Markanda',
     });
     expect(page.scripts).toEqual(['https://www.googletagmanager.com/gtag/js?id=G-TEST123']);
+  });
+
+  test('hasStarted is false until start runs', () => {
+    const analytics = createGoogleAnalytics('G-TEST123', fakePage());
+    const beforeStart = analytics.hasStarted();
+
+    analytics.start();
+
+    expect([beforeStart, analytics.hasStarted()]).toEqual([false, true]);
   });
 
   test('a second start queues and loads nothing more', () => {

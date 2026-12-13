@@ -45,11 +45,27 @@ async function recordGoogleRequests(context: BrowserContext): Promise<GoogleRequ
   return requests;
 }
 
+/** Stores a choice on the first load of the tab only, since an init script runs again on every reload. */
 async function storeConsent(page: Page, choice: 'allowed' | 'declined', ageMs: number): Promise<void> {
   await page.addInitScript(
-    ({ key, value }) => localStorage.setItem(key, value),
+    ({ key, value }) => {
+      if (sessionStorage.getItem('consentStored') === null) {
+        sessionStorage.setItem('consentStored', 'yes');
+        localStorage.setItem(key, value);
+      }
+    },
     { key: CONSENT_STORAGE_KEY, value: JSON.stringify({ choice, decidedAtMs: Date.now() - ageMs }) },
   );
+}
+
+async function sendOptOutSignal(page: Page, signal: 'Global Privacy Control' | 'Do Not Track'): Promise<void> {
+  await page.addInitScript((signalName) => {
+    if (signalName === 'Global Privacy Control') {
+      Object.defineProperty(Navigator.prototype, 'globalPrivacyControl', { get: () => true });
+    } else {
+      Object.defineProperty(Navigator.prototype, 'doNotTrack', { get: () => '1' });
+    }
+  }, signal);
 }
 
 /** Opens the marker folder and uses every control that reports an event. */
@@ -115,6 +131,8 @@ const UNLOADED_CASES: [string, (page: Page) => Promise<void>][] = [
   ['no stored choice', async () => {}],
   ['a stored decline', (page) => storeConsent(page, 'declined', 0)],
   ['an allow 12 months old', (page) => storeConsent(page, 'allowed', CONSENT_LIFETIME_MS)],
+  ['a Global Privacy Control signal', (page) => sendOptOutSignal(page, 'Global Privacy Control')],
+  ['a Do Not Track signal', (page) => sendOptOutSignal(page, 'Do Not Track')],
 ];
 
 for (const [situation, arrange] of UNLOADED_CASES) {
@@ -131,3 +149,116 @@ for (const [situation, arrange] of UNLOADED_CASES) {
     await expect(page.locator('script[src*="google"]')).toHaveCount(0);
   });
 }
+
+function consentPanel(page: Page) {
+  return page.getByRole('region', { name: 'Help improve Markanda?' });
+}
+
+function gtagScripts(page: Page) {
+  return page.locator('script[src*="googletagmanager"]');
+}
+
+const ASKING_CASES: [string, (page: Page) => Promise<void>][] = [
+  ['no stored choice', async () => {}],
+  ['an allow 12 months old', (page) => storeConsent(page, 'allowed', CONSENT_LIFETIME_MS)],
+];
+
+for (const [situation, arrange] of ASKING_CASES) {
+  test(`with ${situation}, the first-run screen asks with Allow and Decline and links the privacy notice`, async ({ page, context }) => {
+    await recordGoogleRequests(context);
+    await arrange(page);
+
+    await page.goto('/');
+
+    const panel = consentPanel(page);
+    await expect(panel.getByRole('button', { name: 'Allow analytics' })).toHaveAttribute('aria-pressed', 'false');
+    await expect(panel.getByRole('button', { name: 'Decline' })).toHaveAttribute('aria-pressed', 'false');
+    await expect(panel.getByRole('link', { name: 'Privacy notice' })).toHaveAttribute('href', 'privacy.html');
+    await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Privacy notice' })).toHaveAttribute('href', 'privacy.html');
+  });
+}
+
+for (const signal of ['Global Privacy Control', 'Do Not Track'] as const) {
+  test(`with a ${signal} signal, the first-run screen does not ask`, async ({ page, context }) => {
+    await recordGoogleRequests(context);
+    await sendOptOutSignal(page, signal);
+
+    await page.goto('/');
+
+    await expect(page.getByRole('heading', { name: 'Open a folder of Markdown notes' })).toBeVisible();
+    await expect(consentPanel(page)).toHaveCount(0);
+  });
+}
+
+test('choosing Allow loads gtag.js and sends a page view without a reload', async ({ page, context }) => {
+  const requests = await recordGoogleRequests(context);
+  await page.goto('/');
+  let reloaded = false;
+  page.on('framenavigated', () => (reloaded = true));
+
+  await consentPanel(page).getByRole('button', { name: 'Allow analytics' }).click();
+
+  await expect(consentPanel(page).getByRole('status')).toHaveText('Analytics is allowed.');
+  await expect(gtagScripts(page)).toHaveCount(1);
+  await expect.poll(() => sentHits(requests).some((hit) => hit.includes('en=page_view')), { timeout: 20_000 }).toBe(true);
+  expect(reloaded).toBe(false);
+});
+
+test('choosing Decline loads nothing from Google', async ({ page, context }) => {
+  const requests = await recordGoogleRequests(context);
+  await page.goto('/');
+
+  await consentPanel(page).getByRole('button', { name: 'Decline' }).click();
+  await page.waitForTimeout(6000);
+
+  await expect(consentPanel(page).getByRole('status')).toHaveText('Analytics is off.');
+  expect(requests.map((request) => request.url)).toEqual([]);
+  await expect(gtagScripts(page)).toHaveCount(0);
+});
+
+test('declining from Analytics settings after an allow deletes both Google cookies and reloads without gtag.js', async ({ page, context }) => {
+  await recordGoogleRequests(context);
+  await storeConsent(page, 'allowed', 0);
+  await page.goto('/');
+  await expect.poll(async () => (await context.cookies()).map((cookie) => cookie.name).sort()).toEqual(['_ga', '_ga_E2ETEST0']);
+
+  await page.getByRole('contentinfo').getByRole('button', { name: 'Analytics settings' }).click();
+  const settings = page.getByRole('dialog', { name: 'Analytics settings' });
+  await expect(settings.getByRole('button', { name: 'Allow analytics' })).toHaveAttribute('aria-pressed', 'true');
+  await Promise.all([page.waitForEvent('load'), settings.getByRole('button', { name: 'Decline' }).click()]);
+
+  expect(await context.cookies()).toEqual([]);
+  await expect(gtagScripts(page)).toHaveCount(0);
+  await expect(consentPanel(page)).toHaveCount(0);
+});
+
+test('a visitor sending Global Privacy Control finds Decline pressed in Analytics settings and can still opt in', async ({ page, context }) => {
+  const requests = await recordGoogleRequests(context);
+  await sendOptOutSignal(page, 'Global Privacy Control');
+  await page.goto('/');
+
+  await page.getByRole('contentinfo').getByRole('button', { name: 'Analytics settings' }).click();
+  const settings = page.getByRole('dialog', { name: 'Analytics settings' });
+  await expect(settings.getByRole('button', { name: 'Decline' })).toHaveAttribute('aria-pressed', 'true');
+  await settings.getByRole('button', { name: 'Allow analytics' }).click();
+
+  await expect(gtagScripts(page)).toHaveCount(1);
+  await expect.poll(() => sentHits(requests).some((hit) => hit.includes('en=page_view')), { timeout: 20_000 }).toBe(true);
+
+  // The explicit opt-in outlasts the reload, though the signal is still sent.
+  await page.reload();
+  await expect(gtagScripts(page)).toHaveCount(1);
+});
+
+test('the privacy notice loads no Google code, even with analytics allowed, and offers Analytics settings', async ({ page, context }) => {
+  const requests = await recordGoogleRequests(context);
+  await storeConsent(page, 'allowed', 0);
+
+  await page.goto('/privacy.html');
+
+  await expect(page.getByRole('heading', { name: 'Privacy notice', level: 1 })).toBeVisible();
+  await expect(page.getByRole('contentinfo').getByRole('button', { name: 'Analytics settings' })).toBeVisible();
+  await page.waitForTimeout(2000);
+  expect(requests.map((request) => request.url)).toEqual([]);
+  await expect(gtagScripts(page)).toHaveCount(0);
+});
