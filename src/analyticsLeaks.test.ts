@@ -10,7 +10,8 @@ import { createDroppedFolderSource } from './ingestion/droppedFolderSource';
 import { createFolderInputSource } from './ingestion/folderInputSource';
 import { createPickerSource } from './ingestion/pickerSource';
 import { DEFAULT_SCAN_SETTINGS } from './ingestion/scanSettings';
-import { createInProcessBatchParser } from './parsing/workerPool';
+import type { FileSource } from './ingestion/fileSource';
+import { createInProcessBatchParser, type BatchParser } from './parsing/workerPool';
 import { TAB_NAMES } from './tabs';
 
 // Drives the store through every action that reports an event, on a folder whose every
@@ -164,4 +165,66 @@ test('a folder whose scan a settings change aborts is still reported once', asyn
   await vi.waitFor(() => expect(useAppStore.getState().scan.status).toBe('done'));
 
   expect(trackedEvents.map((event) => event.name)).toEqual(['folder_opened']);
+});
+
+/** A promise that stays pending until `open` is called. */
+function createGate(): { gate: Promise<void>; open: () => void } {
+  let open = () => {};
+  const gate = new Promise<void>((resolve) => (open = resolve));
+  return { gate, open };
+}
+
+/** Parses in process, but holds every batch until `gate` resolves. */
+function createGatedBatchParser(gate: Promise<void>): () => BatchParser {
+  return () => {
+    const parser = createInProcessBatchParser();
+    return {
+      parse: async (files, options) => {
+        await gate;
+        return parser.parse(files, options);
+      },
+      terminate: () => parser.terminate(),
+    };
+  };
+}
+
+function withProbe(source: FileSource, probe: () => Promise<string[]>): FileSource {
+  return { rootName: source.rootName, kind: source.kind, list: (options) => source.list(options), probe };
+}
+
+test('an older folder whose scan finishes while a newer one is listed leaves the newer open to its own scan', async () => {
+  const { gate: firstScanGate, open: releaseFirstScan } = createGate();
+  const { gate: secondListingGate, open: releaseSecondListing } = createGate();
+  const secondSource = SOURCES.dropped();
+  useAppStore.setState({ createBatchParser: createGatedBatchParser(firstScanGate) });
+  await useAppStore.getState().openSource(SOURCES.picker());
+  useAppStore.setState({ createBatchParser: createInProcessBatchParser });
+
+  const secondOpen = useAppStore
+    .getState()
+    .openSource(withProbe(secondSource, () => secondListingGate.then(() => secondSource.probe())));
+  releaseFirstScan();
+  await vi.waitFor(() => expect(useAppStore.getState().scan.status).toBe('done'));
+  releaseSecondListing();
+  await secondOpen;
+  await vi.waitFor(() => expect(useAppStore.getState().scan.status).toBe('done'));
+
+  expect(trackedEvents.map((event) => event.name === 'folder_opened' && event.method)).toEqual(['picker', 'drop']);
+});
+
+test('a settings change that cannot re-list a folder still being scanned leaves that scan to report the open', async () => {
+  const { gate: firstScanGate, open: releaseFirstScan } = createGate();
+  const pickerSource = SOURCES.picker();
+  let probeCount = 0;
+  const revokedAfterFirstProbe = withProbe(pickerSource, () =>
+    ++probeCount === 1 ? pickerSource.probe() : Promise.reject(new Error('handle revoked')),
+  );
+  useAppStore.setState({ createBatchParser: createGatedBatchParser(firstScanGate) });
+  await useAppStore.getState().openSource(revokedAfterFirstProbe);
+
+  await useAppStore.getState().updateScanSettings({ ...DEFAULT_SCAN_SETTINGS, createdDateKey: 'date' });
+  releaseFirstScan();
+  await vi.waitFor(() => expect(useAppStore.getState().scan.status).toBe('done'));
+
+  expect(trackedEvents.map((event) => event.name)).toEqual(['problem_seen', 'folder_opened']);
 });

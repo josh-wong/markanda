@@ -118,9 +118,10 @@ let sourceBeingListed: FileSource | null = null;
 
 type OpenReason = 'chosen' | 'settings_changed';
 
-// A settings change can abort the scan of a folder the user just chose, so the open is
-// reported by whichever scan finishes next, not by the scan the choice started.
-let isFolderOpenUnreported = false;
+// A settings change can abort the scan of a folder the user just chose, so a chosen folder is
+// reported by the first scan of it that finishes, not only by the scan the choice started.
+// Keyed by source so that an older folder's scan cannot report or clear a newer choice.
+const unreportedSources = new WeakSet<FileSource>();
 
 export const useAppStore = create<AppState>((set, get) => ({
   activeTab: 'Overview',
@@ -167,7 +168,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     const openRequestId = ++latestOpenRequestId;
     sourceBeingListed = source;
     if (openReason === 'chosen') {
-      isFolderOpenUnreported = true;
+      unreportedSources.add(source);
     }
     set({ openFolderError: null, isOpeningFolder: true });
     try {
@@ -189,8 +190,10 @@ export const useAppStore = create<AppState>((set, get) => ({
       if (openRequestId !== latestOpenRequestId) {
         return;
       }
-      // The folder on screen, if any, was reported when it opened.
-      isFolderOpenUnreported = false;
+      // A failed re-list leaves the chosen folder's first scan running, and that scan still reports it.
+      if (openReason === 'chosen') {
+        unreportedSources.delete(source);
+      }
       track({ name: 'problem_seen', problem: 'scan_failed' });
       const reason = error instanceof Error ? error.message : 'Unknown error';
       set({ openFolderError: `Could not read that folder: ${reason}`, isOpenedFolderStale: get().openedFolder !== null });
@@ -260,8 +263,7 @@ async function scanFolder({ source, files, dialect }: OpenedFolder): Promise<voi
       noteIndex.reassignIdsByPath();
       const { scan } = useAppStore.getState();
       useAppStore.setState({ scan: { ...scan, status: 'done', indexGeneration: noteIndex.generation } });
-      if (isFolderOpenUnreported) {
-        isFolderOpenUnreported = false;
+      if (unreportedSources.delete(source)) {
         track({
           name: 'folder_opened',
           method: SOURCE_KIND_LABELS[source.kind],
@@ -276,7 +278,7 @@ async function scanFolder({ source, files, dialect }: OpenedFolder): Promise<voi
     }
   } catch (error) {
     if (!thisScan.signal.aborted) {
-      isFolderOpenUnreported = false;
+      unreportedSources.delete(source);
       track({ name: 'problem_seen', problem: 'scan_failed' });
       const reason = error instanceof Error ? error.message : 'Unknown error';
       useAppStore.setState({ scan: { ...createIdleScan(), status: 'failed', error: `Could not parse the notes: ${reason}` } });
