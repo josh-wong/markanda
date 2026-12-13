@@ -114,7 +114,8 @@ function FolderChoice({ onDone }: { onDone: () => void }) {
 function TagChoice({ onDone }: { onDone: () => void }) {
   const { filterEngine, matched } = useFacetMatch('tags');
   const applyFilter = useApplyFilter(onDone);
-  const [mustHaveEveryTag, setMustHaveEveryTag] = useState(false);
+  // A filter holds one tag mode, so the box starts on the current one instead of silently changing it.
+  const [mustHaveEveryTag, setMustHaveEveryTag] = useState(() => useAppStore.getState().filter.tags.mode === 'all');
   const options = useMemo(
     () => filterEngine.aggregate('tagCounts', matched).map(({ tag, noteCount }) => ({ id: tag, label: tag, noteCount })),
     [filterEngine, matched],
