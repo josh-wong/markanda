@@ -7,6 +7,10 @@ test.each([
   [['hugo.toml', 'content'], 'site-generator'],
   [['mkdocs.yml', 'docs'], 'site-generator'],
   [['_config.yml', 'index.md'], 'site-generator'],
+  [['config.toml', 'content'], 'site-generator'],
+  [['config.yaml', 'content'], 'site-generator'],
+  [['config.yaml', 'notes'], 'plain'],
+  [['config.toml'], 'plain'],
   [['README.md', 'notes'], 'plain'],
   [[], 'plain'],
 ] as const)('top-level names %j are detected as %s', (names, expected) => {
