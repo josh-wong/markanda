@@ -138,7 +138,12 @@ export function NoteDrawer() {
   }
 
   return (
-    <dialog ref={dialogRef} className="note-drawer" aria-labelledby="note-drawer-title" onClose={handleClose}>
+    <dialog
+      ref={dialogRef}
+      className="note-drawer"
+      aria-labelledby={note ? 'note-drawer-title' : undefined}
+      onClose={handleClose}
+    >
       {note && (
         <>
           <h2 id="note-drawer-title">{note.title}</h2>
