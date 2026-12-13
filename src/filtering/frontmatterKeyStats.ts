@@ -30,19 +30,60 @@ export interface FrontmatterSummary {
   variantGroups: string[][];
 }
 
-/** The shapes of date text a note author might write. A value matches the first format whose pattern fits. */
-const DATE_FORMATS: readonly { label: string; pattern: RegExp }[] = [
-  { label: 'YYYY-MM-DD', pattern: /^\d{4}-\d{2}-\d{2}$/ },
-  { label: 'YYYY-MM-DD with a time', pattern: /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/ },
-  { label: 'YYYY/MM/DD', pattern: /^\d{4}\/\d{1,2}\/\d{1,2}$/ },
-  { label: 'DD/MM/YYYY or MM/DD/YYYY', pattern: /^\d{1,2}[/.]\d{1,2}[/.]\d{4}$/ },
-  { label: 'a written month, such as 5 March 2026', pattern: /^(?:\d{1,2} [A-Za-z]{3,9},? \d{4}|[A-Za-z]{3,9} \d{1,2},? \d{4})$/ },
+const MONTH_NAMES = [
+  'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december',
+];
+
+function isMonthName(word: string): boolean {
+  const lowerWord = word.toLowerCase().replace(/\.$/, '');
+  return lowerWord.length >= 3 && MONTH_NAMES.some((month) => month.startsWith(lowerWord));
+}
+
+function isDayAndMonth(day: number, month: number): boolean {
+  return month >= 1 && month <= 12 && day >= 1 && day <= 31;
+}
+
+/** The shapes of date text a note author might write. A value matches the first format whose pattern and check fit. */
+const DATE_FORMATS: readonly { label: string; pattern: RegExp; isValid: (match: RegExpMatchArray) => boolean }[] = [
+  {
+    label: 'YYYY-MM-DD',
+    pattern: /^\d{4}-(\d{2})-(\d{2})$/,
+    isValid: ([, month, day]) => isDayAndMonth(Number(day), Number(month)),
+  },
+  {
+    label: 'YYYY-MM-DD with a time',
+    pattern: /^\d{4}-(\d{2})-(\d{2})[T ]\d{2}:\d{2}/,
+    isValid: ([, month, day]) => isDayAndMonth(Number(day), Number(month)),
+  },
+  {
+    label: 'YYYY/MM/DD',
+    pattern: /^\d{4}\/(\d{1,2})\/(\d{1,2})$/,
+    isValid: ([, month, day]) => isDayAndMonth(Number(day), Number(month)),
+  },
+  {
+    label: 'DD/MM/YYYY or MM/DD/YYYY',
+    pattern: /^(\d{1,2})[/.](\d{1,2})[/.]\d{4}$/,
+    // Either order is allowed, so each number only has to be a possible day or month.
+    isValid: ([, first, second]) => Number(first) >= 1 && Number(first) <= 31 && Number(second) >= 1 && Number(second) <= 31,
+  },
+  {
+    label: 'a written month, such as 5 March 2026',
+    pattern: /^(?:(\d{1,2}) ([A-Za-z]{3,9}\.?),? \d{4}|([A-Za-z]{3,9}\.?) (\d{1,2}),? \d{4})$/,
+    isValid: ([, dayFirst, monthSecond, monthFirst, dayLast]) =>
+      Number(dayFirst ?? dayLast) >= 1 && Number(dayFirst ?? dayLast) <= 31 && isMonthName(monthSecond ?? monthFirst ?? ''),
+  },
 ];
 
 /** The name of the date format the text is written in, or null for text that is not a date. */
 export function dateFormatOf(text: string): string | null {
   const trimmed = text.trim();
-  return DATE_FORMATS.find(({ pattern }) => pattern.test(trimmed))?.label ?? null;
+  for (const { label, pattern, isValid } of DATE_FORMATS) {
+    const match = trimmed.match(pattern);
+    if (match && isValid(match)) {
+      return label;
+    }
+  }
+  return null;
 }
 
 /** The type of one value, or null for a null value, which says nothing about the key's type. */

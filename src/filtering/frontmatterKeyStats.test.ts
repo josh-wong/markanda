@@ -107,7 +107,11 @@ describe('frontmatterSummary date formats', () => {
     ['2026-01-05T10:30:00Z', 'YYYY-MM-DD with a time'],
     ['2026/1/5', 'YYYY/MM/DD'],
     ['March 5, 2026', 'a written month, such as 5 March 2026'],
+    ['5 March 2026', 'a written month, such as 5 March 2026'],
     ['Draft 3', null],
+    ['2026-99-99', null],
+    ['Room 12 2026', null],
+    ['Chapter 3 1999', null],
   ])('reads %s as %s', (text, expectedFormat) => {
     expect(dateFormatOf(text)).toBe(expectedFormat);
   });
