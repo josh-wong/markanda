@@ -270,6 +270,9 @@ export const isAnalyticsBuild = MEASUREMENT_ID !== '';
 
 // A choice made on this page, kept for when storage is blocked and it cannot be saved.
 let choiceThisVisit: ConsentChoice | null = null;
+let isChoiceThisVisitStored = true;
+// Every consent panel on the page, so a choice made in one shows in all of them.
+const consentListeners = new Set<() => void>();
 // Only the app page sends hits. The privacy notice records a choice but loads no Google code.
 let pageRunsAnalytics = false;
 
@@ -278,6 +281,19 @@ export function currentConsentChoice(): ConsentChoice | null {
   const storedChoice = storedConsentChoice(browserLocalStorage(), Date.now());
   const signals = { navigator, window } as OptOutSignals;
   return effectiveConsentChoice(choiceThisVisit, storedChoice, hasOptOutSignal(signals));
+}
+
+/** False when the choice made on this page could not be stored and lasts for this visit only. True before any choice. */
+export function isConsentChoiceStored(): boolean {
+  return isChoiceThisVisitStored;
+}
+
+/** Calls the listener after every choice made on this page. Returns the function that removes it. */
+export function subscribeToConsentChoice(listener: () => void): () => void {
+  consentListeners.add(listener);
+  return () => {
+    consentListeners.delete(listener);
+  };
 }
 
 /** True when the visitor has no choice in force and no opt-out signal, so the consent panel should ask. */
@@ -323,6 +339,10 @@ export function chooseAnalytics(choice: ConsentChoice): boolean {
   choiceThisVisit = choice;
   const storage = browserLocalStorage();
   const isStored = saveConsentChoice(storage, choice, Date.now());
+  isChoiceThisVisitStored = isStored;
+  for (const listener of consentListeners) {
+    listener();
+  }
   if (choice === 'allowed') {
     if (pageRunsAnalytics) {
       hostedAnalytics.start();

@@ -1,5 +1,11 @@
-import { useId, useState } from 'react';
-import { chooseAnalytics, currentConsentChoice, type ConsentChoice } from '../analytics';
+import { useId, useSyncExternalStore } from 'react';
+import {
+  chooseAnalytics,
+  currentConsentChoice,
+  isConsentChoiceStored,
+  subscribeToConsentChoice,
+  type ConsentChoice,
+} from '../analytics';
 import { PRIVACY_NOTICE_URL } from '../siteLinks';
 
 function statusText(choice: ConsentChoice | null, isStored: boolean): string {
@@ -22,13 +28,9 @@ interface ConsentPanelProps {
  */
 export function ConsentPanel({ linksToNotice = true }: ConsentPanelProps) {
   const headingId = useId();
-  const [choice, setChoice] = useState(currentConsentChoice);
-  const [isStored, setIsStored] = useState(true);
-
-  function choose(nextChoice: ConsentChoice) {
-    setIsStored(chooseAnalytics(nextChoice));
-    setChoice(nextChoice);
-  }
+  // Read from analytics.ts rather than kept here, so the first-run panel follows a choice made in Analytics settings.
+  const choice = useSyncExternalStore(subscribeToConsentChoice, currentConsentChoice);
+  const isStored = useSyncExternalStore(subscribeToConsentChoice, isConsentChoiceStored);
 
   return (
     <section className="panel consent-panel" aria-labelledby={headingId}>
@@ -39,10 +41,10 @@ export function ConsentPanel({ linksToNotice = true }: ConsentPanelProps) {
         Allow. You can change this any time from Analytics settings at the bottom of the page.
       </p>
       <div className="consent-actions">
-        <button type="button" className="consent-button" aria-pressed={choice === 'allowed'} onClick={() => choose('allowed')}>
+        <button type="button" className="consent-button" aria-pressed={choice === 'allowed'} onClick={() => chooseAnalytics('allowed')}>
           Allow analytics
         </button>
-        <button type="button" className="consent-button" aria-pressed={choice === 'declined'} onClick={() => choose('declined')}>
+        <button type="button" className="consent-button" aria-pressed={choice === 'declined'} onClick={() => chooseAnalytics('declined')}>
           Decline
         </button>
         {linksToNotice && <a href={PRIVACY_NOTICE_URL}>Privacy notice</a>}

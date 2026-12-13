@@ -216,6 +216,22 @@ test('choosing Decline loads nothing from Google', async ({ page, context }) => 
   await expect(gtagScripts(page)).toHaveCount(0);
 });
 
+test('a choice made in Analytics settings also shows in the first-run panel', async ({ page, context }) => {
+  await recordGoogleRequests(context);
+  await page.goto('/');
+  const firstRunPanel = consentPanel(page).first();
+  await firstRunPanel.getByRole('button', { name: 'Decline' }).click();
+
+  await page.getByRole('contentinfo').getByRole('button', { name: 'Analytics settings' }).click();
+  const settings = page.getByRole('dialog', { name: 'Analytics settings' });
+  await settings.getByRole('button', { name: 'Allow analytics' }).click();
+  await settings.getByRole('button', { name: 'Close' }).click();
+
+  await expect(firstRunPanel.getByRole('button', { name: 'Allow analytics' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(firstRunPanel.getByRole('button', { name: 'Decline' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(firstRunPanel.getByRole('status')).toHaveText('Analytics is allowed.');
+});
+
 test('declining from Analytics settings after an allow deletes both Google cookies and reloads without gtag.js', async ({ page, context }) => {
   await recordGoogleRequests(context);
   await storeConsent(page, 'allowed', 0);
