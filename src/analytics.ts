@@ -191,7 +191,11 @@ function browserPage(): GtagPage {
 }
 
 const MEASUREMENT_ID = import.meta.env.GA_MEASUREMENT_ID;
-const hostedAnalytics = MEASUREMENT_ID === '' ? null : createGoogleAnalytics(MEASUREMENT_ID, browserPage());
+// Vitest builds with the same define, so a GA_MEASUREMENT_ID left in the shell reaches
+// this line in Node, which has no `window`. Tests then run as an offline build.
+const isInBrowser = typeof window !== 'undefined';
+const hostedAnalytics =
+  MEASUREMENT_ID === '' || !isInBrowser ? null : createGoogleAnalytics(MEASUREMENT_ID, browserPage());
 
 /** Starts analytics when the visitor's stored choice is to allow it. Does nothing in an offline build. */
 export function startAnalyticsIfAllowed(): void {
