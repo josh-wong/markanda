@@ -2,7 +2,7 @@ import type { SourceFile } from '../ingestion/fileSource';
 import { parseBatch, type BatchFile } from './parseBatch';
 import { parseUnreadableFile, type ParseOptions } from './parseNote';
 import type { ParsedNote } from './parsedNote';
-import type { ParseBatchRequest } from './parser.worker';
+import type { ParseBatchReply, ParseBatchRequest } from './parser.worker';
 
 export const FILES_PER_BATCH = 64;
 const MAX_WORKERS = 4;
@@ -36,15 +36,43 @@ export function chooseWorkerCount(hardwareConcurrency: number): number {
 
 export function createBrowserBatchParser(): BatchParser {
   const worker = new Worker(new URL('./parser.worker.ts', import.meta.url), { type: 'module' });
+  let pendingRequest: { resolve: (notes: ParsedNote[]) => void; reject: (reason: Error) => void } | null = null;
+  // The worker can fail before the first `parse()` call, so a failure is kept until one asks.
+  let failure: Error | null = null;
+
+  function fail(reason: Error) {
+    failure ??= reason;
+    pendingRequest?.reject(reason);
+    pendingRequest = null;
+  }
+
+  worker.onmessage = (event: MessageEvent<ParseBatchReply>) => {
+    const request = pendingRequest;
+    pendingRequest = null;
+    if ('error' in event.data) {
+      request?.reject(new Error(event.data.error));
+    } else {
+      request?.resolve(event.data.notes);
+    }
+  };
+  worker.onerror = (event) => fail(new Error(event.message || 'The parser worker stopped'));
+  worker.onmessageerror = () => fail(new Error('The parser worker sent a reply that could not be read'));
+
   return {
-    parse: (files, options) =>
-      new Promise<ParsedNote[]>((resolve, reject) => {
-        worker.onmessage = (event: MessageEvent<ParsedNote[]>) => resolve(event.data);
-        worker.onerror = (event) => reject(new Error(event.message || 'The parser worker stopped'));
+    parse: (files, options) => {
+      if (failure) {
+        return Promise.reject(failure);
+      }
+      return new Promise<ParsedNote[]>((resolve, reject) => {
+        pendingRequest = { resolve, reject };
         const request: ParseBatchRequest = { files, options };
         worker.postMessage(request);
-      }),
-    terminate: () => worker.terminate(),
+      });
+    },
+    terminate: () => {
+      fail(new Error('The parser worker was terminated'));
+      worker.terminate();
+    },
   };
 }
 

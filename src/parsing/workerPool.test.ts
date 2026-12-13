@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { SourceFile } from '../ingestion/fileSource';
 import { PLAIN_OPTIONS } from './fixtureNotes';
 import { MAX_PARSED_FILE_BYTES } from './parseNote';
@@ -6,6 +6,7 @@ import type { ParsedNote } from './parsedNote';
 import {
   FILES_PER_BATCH,
   chooseWorkerCount,
+  createBrowserBatchParser,
   createInProcessBatchParser,
   parseFiles,
   type BatchParser,
@@ -140,5 +141,56 @@ describe('parseFiles', () => {
     });
 
     expect(reports).toEqual([FILES_PER_BATCH]);
+  });
+});
+
+describe('createBrowserBatchParser', () => {
+  class FakeWorker {
+    static latest: FakeWorker;
+    onmessage: ((event: MessageEvent) => void) | null = null;
+    onerror: ((event: ErrorEvent) => void) | null = null;
+    onmessageerror: (() => void) | null = null;
+    terminated = false;
+    constructor() {
+      FakeWorker.latest = this;
+    }
+    postMessage() {}
+    terminate() {
+      this.terminated = true;
+    }
+  }
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  function createParserWithFakeWorker() {
+    vi.stubGlobal('Worker', FakeWorker);
+    return createBrowserBatchParser();
+  }
+
+  test('a worker error before the first parse call rejects that parse', async () => {
+    const parser = createParserWithFakeWorker();
+
+    FakeWorker.latest.onerror?.({ message: 'module failed to load' } as ErrorEvent);
+
+    await expect(parser.parse([], PLAIN_OPTIONS)).rejects.toThrow('module failed to load');
+  });
+
+  test('an error reply from the worker rejects the pending parse with its message', async () => {
+    const parser = createParserWithFakeWorker();
+    const pending = parser.parse([], PLAIN_OPTIONS);
+
+    FakeWorker.latest.onmessage?.({ data: { error: 'bad batch' } } as MessageEvent);
+
+    await expect(pending).rejects.toThrow('bad batch');
+  });
+
+  test('terminating rejects the pending parse and stops the worker', async () => {
+    const parser = createParserWithFakeWorker();
+    const pending = parser.parse([], PLAIN_OPTIONS);
+
+    parser.terminate();
+
+    await expect(pending).rejects.toThrow('terminated');
+    expect(FakeWorker.latest.terminated).toBe(true);
   });
 });
