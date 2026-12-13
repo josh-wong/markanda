@@ -190,8 +190,8 @@ const MOSTLY_UNIQUE_MIN_NOTES = 10;
 
 /**
  * True for a key such as `title`, where listing every value would repeat the note list.
- * Always false for a list key, whose distinct items are counted singly and so cannot be compared with the note count.
+ * Always false for a list or mixed key, whose distinct items may be counted singly and so cannot be compared with the note count.
  */
 export function hasMostlyUniqueValues({ type, noteCount, distinctValueCount }: FrontmatterKeyStats): boolean {
-  return type !== 'list' && noteCount >= MOSTLY_UNIQUE_MIN_NOTES && distinctValueCount >= noteCount * MOSTLY_UNIQUE_SHARE;
+  return type !== 'list' && type !== 'mixed' && noteCount >= MOSTLY_UNIQUE_MIN_NOTES && distinctValueCount >= noteCount * MOSTLY_UNIQUE_SHARE;
 }
