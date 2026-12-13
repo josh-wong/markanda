@@ -36,6 +36,12 @@ export interface OverviewTotals {
   medianWords: number;
 }
 
+/** The middle value, or the mean of the two middle values for an even count. Expects a non-empty ascending array. */
+function medianOfSorted(ascending: readonly number[]): number {
+  const middle = ascending.length >> 1;
+  return ascending.length % 2 === 1 ? ascending[middle]! : (ascending[middle - 1]! + ascending[middle]!) / 2;
+}
+
 export interface FrontmatterKeyCount {
   key: string;
   noteCount: number;
@@ -92,9 +98,10 @@ const AGGREGATES = {
     wordCounts.sort((first, second) => first - second);
     const noteCount = wordCounts.length;
     const totalWords = wordCounts.reduce((sum, words) => sum + words, 0);
-    const middle = noteCount >> 1;
-    const medianWords = noteCount === 0 ? 0 : noteCount % 2 === 1 ? (wordCounts[middle] as number) : ((wordCounts[middle - 1] as number) + (wordCounts[middle] as number)) / 2;
-    return { noteCount, totalWords, totalBytes, meanWords: noteCount === 0 ? 0 : totalWords / noteCount, medianWords };
+    if (noteCount === 0) {
+      return { noteCount, totalWords, totalBytes, meanWords: 0, medianWords: 0 };
+    }
+    return { noteCount, totalWords, totalBytes, meanWords: totalWords / noteCount, medianWords: medianOfSorted(wordCounts) };
   },
   /** Notes per frontmatter key, most used first, then by key. */
   frontmatterKeyCounts(index: NoteIndex, ids: IdSet): FrontmatterKeyCount[] {
