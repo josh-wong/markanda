@@ -24,6 +24,8 @@ export const NOTE_COLUMNS: readonly NoteColumn[] = [
 
 export type NoteColumnId = NoteColumn['id'];
 
+const NOTE_COLUMNS_BY_ID = Object.fromEntries(NOTE_COLUMNS.map((column) => [column.id, column])) as Record<NoteColumnId, NoteColumn>;
+
 export const DEFAULT_NOTE_COLUMN_IDS: readonly NoteColumnId[] = ['title', 'path', 'words', 'modified'];
 
 export interface NoteSort {
@@ -33,7 +35,7 @@ export interface NoteSort {
 
 /** A new array of the notes in sort order. Ties keep id order, which is path order after a scan. */
 export function sortNotes(notes: readonly NoteRecord[], sort: NoteSort): NoteRecord[] {
-  const column = NOTE_COLUMNS.find((candidate) => candidate.id === sort.columnId) as NoteColumn;
+  const column = NOTE_COLUMNS_BY_ID[sort.columnId];
   const sign = sort.direction === 'ascending' ? 1 : -1;
   return [...notes].sort((first, second) => sign * column.compare(first, second) || first.id - second.id);
 }
