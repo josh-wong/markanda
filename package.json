@@ -18,6 +18,7 @@
     "fixtures:generate-oversized": "node scripts/generate-oversized-fixture.mjs"
   },
   "dependencies": {
+    "decode-named-character-reference": "1.3.0",
     "micromark": "4.0.3",
     "micromark-extension-gfm": "3.0.0",
     "micromark-extension-math": "3.1.0",
@@ -36,6 +37,7 @@
     "eslint": "10.17.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "globals": "17.15.0",
+    "micromark-util-types": "2.0.3",
     "typescript": "6.0.3",
     "typescript-eslint": "8.75.0",
     "vite": "8.4.2",
