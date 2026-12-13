@@ -560,6 +560,12 @@ dialog textarea {
   margin-left: 1rem;
 }
 
+.folder-name-cell {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .folder-row {
   display: inline-grid;
   grid-template-columns: 10rem minmax(6rem, 20rem) 4rem;

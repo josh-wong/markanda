@@ -99,7 +99,7 @@ function FolderBranch({ nodes, largestCount }: { nodes: FolderNode[]; largestCou
       {nodes.map((node) => {
         const row = (
           <span className="folder-row">
-            <span className="folder-name-cell">{node.name}</span>
+            <span className="folder-name-cell" title={node.name}>{node.name}</span>
             <span className="folder-bar" aria-hidden="true">
               <span style={{ width: `${(node.noteCount / largestCount) * 100}%` }} />
             </span>
