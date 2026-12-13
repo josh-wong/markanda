@@ -26,6 +26,24 @@ export interface FolderCount {
   noteCount: number;
 }
 
+export interface OverviewTotals {
+  noteCount: number;
+  /** Notes that were read, so not oversized and not unreadable. The mean and median cover only these. */
+  readNoteCount: number;
+  totalWords: number;
+  totalBytes: number;
+  /** 0 when no matching note was read. */
+  meanWords: number;
+  /** Mean of the two middle notes for an even count; 0 when no matching note was read. */
+  medianWords: number;
+}
+
+/** The middle value, or the mean of the two middle values for an even count. Expects a non-empty ascending array. */
+function medianOfSorted(ascending: readonly number[]): number {
+  const middle = ascending.length >> 1;
+  return ascending.length % 2 === 1 ? ascending[middle]! : (ascending[middle - 1]! + ascending[middle]!) / 2;
+}
+
 export interface FrontmatterKeyCount {
   key: string;
   noteCount: number;
@@ -69,6 +87,28 @@ const AGGREGATES = {
     return [...countsByFolder]
       .map(([folder, noteCount]) => ({ folder, noteCount }))
       .sort((first, second) => compareStrings(first.folder, second.folder));
+  },
+  /** Sums over the matching notes, and the word-count mean and median over those that were read. */
+  overviewTotals(index: NoteIndex, ids: IdSet): OverviewTotals {
+    const readWordCounts: number[] = [];
+    let noteCount = 0;
+    let totalBytes = 0;
+    ids.forEach((id) => {
+      const note = index.notes[id];
+      noteCount += 1;
+      totalBytes += note?.size ?? 0;
+      // Unread notes are stored with zero words, which would pull the mean and median down.
+      if (note && note.readError === undefined && !note.oversized) {
+        readWordCounts.push(note.words);
+      }
+    });
+    readWordCounts.sort((first, second) => first - second);
+    const readNoteCount = readWordCounts.length;
+    const totalWords = readWordCounts.reduce((sum, words) => sum + words, 0);
+    if (readNoteCount === 0) {
+      return { noteCount, readNoteCount, totalWords, totalBytes, meanWords: 0, medianWords: 0 };
+    }
+    return { noteCount, readNoteCount, totalWords, totalBytes, meanWords: totalWords / readNoteCount, medianWords: medianOfSorted(readWordCounts) };
   },
   /** Notes per frontmatter key, most used first, then by key. */
   frontmatterKeyCounts(index: NoteIndex, ids: IdSet): FrontmatterKeyCount[] {

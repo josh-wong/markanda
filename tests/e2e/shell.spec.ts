@@ -15,7 +15,7 @@ async function pickTheme(page: Page, themeName: 'Light' | 'Dark') {
   }
 }
 
-test('the sample chart passes axe in the light and the dark theme', async ({ page }) => {
+test('the Overview passes axe in the light and the dark theme', async ({ page }) => {
   await openObsidianFixture(page);
   await expect(page.getByRole('img', { name: 'Notes per top-level folder' })).toBeVisible();
 
@@ -24,6 +24,16 @@ test('the sample chart passes axe in the light and the dark theme', async ({ pag
     const { violations } = await new AxeBuilder({ page }).analyze();
     expect(violations, themeName).toEqual([]);
   }
+});
+
+test('the Notes tab passes axe', async ({ page }) => {
+  await openObsidianFixture(page);
+  await page.getByRole('button', { name: 'Notes', exact: true }).click();
+  await expect(page.getByRole('table', { name: 'Notes' })).toBeVisible();
+
+  const { violations } = await new AxeBuilder({ page }).analyze();
+
+  expect(violations).toEqual([]);
 });
 
 test('the data table toggle swaps the chart for a table of the same numbers', async ({ page }) => {

@@ -117,3 +117,32 @@ test('a folder prefix matches its own folder and nested folders, not a sibling s
   expect(pathsOf(index, index.folderIds('Daily').toArray())).toEqual(['Daily/a.md', 'Daily/Archive/b.md']);
   expect(index.folderIds('').size).toBe(4);
 });
+
+test('noteAtPath finds a note by path and is undefined for an unknown path', () => {
+  const index = new NoteIndex(new Vocabulary());
+  index.addBatch([note('a.md'), note('b.md')]);
+
+  expect(index.noteAtPath('b.md')?.path).toBe('b.md');
+  expect(index.noteAtPath('missing.md')).toBeUndefined();
+});
+
+test('noteAtPath sees notes added after an earlier lookup', () => {
+  const index = new NoteIndex(new Vocabulary());
+  index.addBatch([note('a.md')]);
+  expect(index.noteAtPath('b.md')).toBeUndefined();
+
+  index.addBatch([note('b.md')]);
+
+  expect(index.noteAtPath('b.md')?.id).toBe(1);
+});
+
+test('noteAtPath returns the note with its new id after ids are reassigned by path', () => {
+  const index = new NoteIndex(new Vocabulary());
+  index.addBatch([note('b.md'), note('a.md')]);
+  expect(index.noteAtPath('a.md')?.id).toBe(1);
+
+  index.reassignIdsByPath();
+
+  expect(index.noteAtPath('a.md')?.id).toBe(0);
+  expect(index.noteAtPath('b.md')?.id).toBe(1);
+});

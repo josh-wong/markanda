@@ -73,6 +73,12 @@ export function createIdleScan(): ScanState {
 interface AppState {
   activeTab: TabName;
   selectTab: (tab: TabName) => void;
+  /**
+   * The note whose detail drawer is open, by path: ids change on every rescan, paths do not.
+   * It can name a note a rescan removed, in which case the drawer shows nothing.
+   */
+  openNotePath: string | null;
+  setOpenNotePath: (path: string | null) => void;
   /** The one global filter every view reads. */
   filter: FilterState;
   setFilter: (filter: FilterState) => void;
@@ -109,6 +115,8 @@ let sourceBeingListed: FileSource | null = null;
 export const useAppStore = create<AppState>((set, get) => ({
   activeTab: 'Overview',
   selectTab: (tab) => set({ activeTab: tab }),
+  openNotePath: null,
+  setOpenNotePath: (path) => set({ openNotePath: path }),
   filter: EMPTY_FILTER,
   setFilter: (filter) => set({ filter }),
   themePreference: loadThemePreference(browserLocalStorage()),
@@ -152,7 +160,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         // A folder input or a drop builds a new source object on every choice, so compare what names the folder.
         const previousSource = get().openedFolder?.source;
         const isSameFolder = previousSource?.kind === source.kind && previousSource.rootName === source.rootName;
-        set({ openedFolder, isOpenedFolderStale: false, ...(isSameFolder ? {} : { filter: EMPTY_FILTER }) });
+        set({ openedFolder, isOpenedFolderStale: false, ...(isSameFolder ? {} : { filter: EMPTY_FILTER, openNotePath: null }) });
         void scanFolder(openedFolder);
       }
     } catch (error) {
