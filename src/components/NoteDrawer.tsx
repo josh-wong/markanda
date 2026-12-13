@@ -4,10 +4,9 @@ import type { NoteRecord } from '../indexing/noteIndex';
 import type { CreatedSource } from '../parsing/parsedNote';
 import { formatBytes, formatCount, formatDate } from '../formatting/formatNumbers';
 
-const CREATED_SOURCE_LABELS: Record<CreatedSource, string> = {
+const CREATED_SOURCE_LABELS: Record<Exclude<CreatedSource, 'mtime'>, string> = {
   frontmatter: 'from frontmatter',
   filename: 'from the file name',
-  mtime: 'file date, not reliable',
 };
 
 /** Frontmatter values are untrusted text, so they are stringified and rendered as text, never as markup. */
@@ -51,9 +50,8 @@ function NoteFrontmatter({ note }: { note: NoteRecord }) {
     <>
       {note.fmError && <p role="note">The frontmatter could not be read: {note.fmError}</p>}
       {note.fmUnsupported && <p role="note">The frontmatter is {note.fmUnsupported.toUpperCase()}, which is not read yet.</p>}
-      {frontmatterEntries.length === 0 && !note.fmError && !note.fmUnsupported ? (
-        'None'
-      ) : (
+      {frontmatterEntries.length === 0 && !note.fmError && !note.fmUnsupported && 'None'}
+      {frontmatterEntries.length > 0 && (
         <dl className="frontmatter-pairs">
           {frontmatterEntries.map(([key, value]) => (
             <div key={key}>
@@ -75,7 +73,7 @@ function NoteDetails({ note }: { note: NoteRecord }) {
       <dd>{note.path}</dd>
       <dt>Created</dt>
       <dd>
-        {formatDate(note.created)} ({CREATED_SOURCE_LABELS[note.createdSource]})
+        {note.createdSource === 'mtime' ? 'Unknown' : `${formatDate(note.created)} (${CREATED_SOURCE_LABELS[note.createdSource]})`}
       </dd>
       <dt>Modified</dt>
       <dd>{formatDate(note.modified)}</dd>
@@ -103,6 +101,7 @@ export function NoteDrawer() {
   // The index changes in place, so the generation is what re-renders the drawer after a batch or a rescan.
   useAppStore((state) => state.scan.indexGeneration);
   const note = openNotePath === null ? undefined : noteIndex.noteAtPath(openNotePath);
+  const scanStatus = useAppStore((state) => state.scan.status);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const isClosingForMissingNoteRef = useRef(false);
 
@@ -118,6 +117,14 @@ export function NoteDrawer() {
       dialog.close();
     }
   }, [note]);
+
+  useEffect(() => {
+    // Once a scan has finished, a path with no note is a deleted file. Forget it, so a new file
+    // with that path does not pop the drawer open later.
+    if (scanStatus === 'done' && openNotePath !== null && !note) {
+      setOpenNotePath(null);
+    }
+  }, [scanStatus, openNotePath, note, setOpenNotePath]);
 
   function handleClose() {
     // A rescan empties the index for a moment, which closes the drawer. Keep the path then,
