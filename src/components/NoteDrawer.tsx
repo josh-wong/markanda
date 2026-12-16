@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useAppStore } from '../appStore';
-import { domainOf } from '../filtering/linkSummary';
+import { SHOWN_LINK_ROWS, domainOf } from '../filtering/linkSummary';
+import { MoreRows } from './Links';
 import type { NoteRecord } from '../indexing/noteIndex';
 import type { CreatedSource } from '../parsing/parsedNote';
 import { formatBytes, formatCount, formatDate, formatUtcDate } from '../formatting/formatNumbers';
@@ -78,20 +79,23 @@ function NoteLinks({ note }: { note: NoteRecord }) {
 
   function noteButtons(ids: readonly number[]) {
     return (
-      <ul className="link-list">
-        {ids.map((id) => {
-          const linked = noteIndex.notes[id];
-          return (
-            linked && (
-              <li key={id} className="value-name">
-                <button type="button" className="link-button" title={linked.path} onClick={() => setOpenNotePath(linked.path)}>
-                  {linked.title}
-                </button>
-              </li>
-            )
-          );
-        })}
-      </ul>
+      <>
+        <ul className="link-list">
+          {ids.slice(0, SHOWN_LINK_ROWS).map((id) => {
+            const linked = noteIndex.notes[id];
+            return (
+              linked && (
+                <li key={id} className="value-name">
+                  <button type="button" className="link-button" title={linked.path} onClick={() => setOpenNotePath(linked.path)}>
+                    {linked.title}
+                  </button>
+                </li>
+              )
+            );
+          })}
+        </ul>
+        <MoreRows total={ids.length} shown={SHOWN_LINK_ROWS} />
+      </>
     );
   }
 

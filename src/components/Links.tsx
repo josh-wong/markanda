@@ -17,7 +17,8 @@ function pluralize(count: number, singular: string, plural = `${singular}s`): st
   return `${formatCount(count)} ${count === 1 ? singular : plural}`;
 }
 
-function MoreRows({ total, shown }: { total: number; shown: number }) {
+/** Says how many rows a list left out; renders nothing when all of them are shown. */
+export function MoreRows({ total, shown }: { total: number; shown: number }) {
   return total > shown ? <p className="hint">and {formatCount(total - shown)} more, first {SHOWN_LINK_ROWS} shown</p> : null;
 }
 
