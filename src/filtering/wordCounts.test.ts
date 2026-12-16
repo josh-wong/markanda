@@ -66,6 +66,12 @@ describe('wordCounts', () => {
     expect(summary.topWordsWithoutStopwords.map((count) => count.word)).toEqual(['tea']);
   });
 
+  test('removes modal and negated contractions such as should\'ve, it\'ll and needn\'t', () => {
+    const summary = wordCountsOf([note('a.md', "should've it'll needn't ain't tea")]);
+
+    expect(summary.topWordsWithoutStopwords.map((count) => count.word)).toEqual(['tea']);
+  });
+
   test('keeps only the shown limit, ranked by uses then word, and still counts every distinct word', () => {
     const extra = 5;
     const words = Array.from({ length: SHOWN_WORD_LIMIT + extra }, (_unused, position) => `w${String(position).padStart(3, '0')}`);

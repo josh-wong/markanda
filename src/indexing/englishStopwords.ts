@@ -22,6 +22,7 @@ const ENGLISH_STOPWORD_LIST = [
   "i'd", "i'll", "i'm", "i've", "isn't", "it's", "let's", "mustn't", "shan't", "she'd", "she'll", "she's", "shouldn't",
   "that's", "there's", "they'd", "they'll", "they're", "they've", "wasn't", "we'd", "we'll", "we're", "we've", "weren't",
   "what's", "where's", "who's", "won't", "wouldn't", "you'd", "you'll", "you're", "you've",
+  "ain't", "could've", "it'd", "it'll", "might've", "mightn't", "must've", "needn't", "should've", "that'll", "would've",
 ];
 
 export const ENGLISH_STOPWORDS: ReadonlySet<string> = new Set(ENGLISH_STOPWORD_LIST);
