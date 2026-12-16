@@ -919,3 +919,49 @@ dialog .consent-panel {
   font-variant-numeric: tabular-nums;
   opacity: 0.85;
 }
+
+.word-table {
+  width: 100%;
+  table-layout: fixed;
+  margin-top: 0.75rem;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+}
+
+.word-table th,
+.word-table td {
+  padding: 0.25rem 0.75rem 0.25rem 0;
+  text-align: left;
+  font-weight: normal;
+}
+
+.word-table thead th {
+  font-weight: 600;
+}
+
+.word-table .numeric-cell {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.word-table th.value-name {
+  width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.word-table td:nth-child(2) {
+  width: 30%;
+}
+
+.word-table th.numeric-cell {
+  width: 5rem;
+}
+
+.stopword-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+}

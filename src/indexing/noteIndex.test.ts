@@ -146,3 +146,13 @@ test('noteAtPath returns the note with its new id after ids are reassigned by pa
   expect(index.noteAtPath('a.md')?.id).toBe(0);
   expect(index.noteAtPath('b.md')?.id).toBe(1);
 });
+
+test('the vocabulary size covers every term id and termOf returns the interned text', () => {
+  const index = new NoteIndex(new Vocabulary());
+
+  index.addBatch([note('a.md', { termCounts: new Map([['garden', 2], ['plan', 1]]) })]);
+
+  expect(index.vocabularySize).toBe(2);
+  expect([index.termOf(0), index.termOf(1)]).toEqual(['garden', 'plan']);
+  expect(index.termOf(2)).toBeUndefined();
+});

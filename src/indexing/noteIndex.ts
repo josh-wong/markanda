@@ -52,6 +52,16 @@ export class NoteIndex {
     return id === undefined ? undefined : this.records[id];
   }
 
+  /** How many different terms the session vocabulary holds. Every term id in a record is below it. */
+  get vocabularySize(): number {
+    return this.vocabulary.size;
+  }
+
+  /** The text of a term id from a record's `terms`. Undefined for an id the vocabulary never assigned. */
+  termOf(termId: number): string | undefined {
+    return this.vocabulary.termOf(termId);
+  }
+
   /** Rises on every batch merge and every id reassignment. */
   get generation(): number {
     return this.currentGeneration;

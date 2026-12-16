@@ -165,6 +165,12 @@ test('tag counts spell each tag as on the first note in path order', () => {
   expect(engine.aggregate('tagCounts', engine.match(EMPTY_FILTER))).toEqual([{ tag: 'Project', noteCount: 2 }]);
 });
 
+test('tag counts leave out a tag made only of separators', () => {
+  const { engine } = buildEngine([note('a.md', { tags: ['/', '//', 'project'] })]);
+
+  expect(engine.aggregate('tagCounts', engine.match(EMPTY_FILTER))).toEqual([{ tag: 'project', noteCount: 1 }]);
+});
+
 describe('facet counts', () => {
   const notes = [
     note('Daily/a.md', { folder: 'Daily', fm: { status: 'draft', aliases: ['x', 'x', 'y'] } }),

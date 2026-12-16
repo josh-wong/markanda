@@ -87,6 +87,9 @@ interface AppState {
   setFilter: (filter: FilterState, source: FilterSource) => void;
   /** The file-dates toggle (F9): when on, file dates stand in for missing created dates in the Time view and the date filter. */
   setIncludeFileDates: (includeFileDates: boolean) => void;
+  /** The Words view's stopword toggle. Kept here, not in the view, so it survives a switch to another tab. */
+  hideStopwords: boolean;
+  setHideStopwords: (hideStopwords: boolean) => void;
   themePreference: ThemePreference;
   setThemePreference: (preference: ThemePreference) => void;
   scanSettings: ScanSettings;
@@ -154,6 +157,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
     set({ filter: { ...get().filter, includeFileDates } });
   },
+  hideStopwords: true,
+  setHideStopwords: (hideStopwords) => set({ hideStopwords }),
   themePreference: loadThemePreference(browserLocalStorage()),
   setThemePreference: (preference) => {
     saveThemePreference(browserLocalStorage(), preference);

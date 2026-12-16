@@ -4,7 +4,9 @@ import { countWords } from '../parsing/words';
 import { canonicalFilterKey, compareStrings, normalizeFilter, type FilterState, type NormalizedCondition, type NormalizedFilter } from './filterState';
 import { summarizeFrontmatter } from './frontmatterKeyStats';
 import { complement, emptyIdSet, intersect, union, type IdSet } from './idSet';
+import { summarizeTagTree } from './tagTree';
 import { summarizeTime } from './timeSummary';
+import { summarizeWords } from './wordCounts';
 
 /** The notes a filter matched, tagged with what it takes to memoise views on them. */
 export interface MatchedNotes {
@@ -56,6 +58,11 @@ export interface FrontmatterValueCount {
   noteCount: number;
 }
 
+/** A tag such as `/` has no name to show, and the tag tree leaves it out too. */
+function isOnlySeparators(tag: string): boolean {
+  return tag.replaceAll('/', '') === '';
+}
+
 /**
  * One pure function per view, from matching notes to that view's chart data. Each view
  * issue adds its own entry here.
@@ -68,6 +75,9 @@ const AGGREGATES = {
       const seenOnThisNote = new Set<string>();
       for (const tag of index.notes[id]?.tags ?? []) {
         const lowerTag = tag.toLowerCase();
+        if (isOnlySeparators(lowerTag)) {
+          continue;
+        }
         if (!seenOnThisNote.has(lowerTag)) {
           seenOnThisNote.add(lowerTag);
           countsByLowerTag.set(lowerTag, (countsByLowerTag.get(lowerTag) ?? 0) + 1);
@@ -128,6 +138,10 @@ const AGGREGATES = {
   frontmatterSummary: summarizeFrontmatter,
   /** Created and modified dates by month and day, the oldest, newest and stalest notes, and the copy detector (F9). */
   timeSummary: summarizeTime,
+  /** Tags nested on `/`, each with the notes that have it or a tag below it. */
+  tagTree: summarizeTagTree,
+  /** The most used words with their occurrences and notes, with and without English stopwords. */
+  wordCounts: summarizeWords,
 } satisfies Record<string, (index: NoteIndex, ids: IdSet) => unknown>;
 
 /** 'a/b/c' gives ['a', 'a/b', 'a/b/c']. The root, '', gives nothing. */
