@@ -76,13 +76,25 @@ export function parseNoteText(rawText: string, file: FileDetails, options: Parse
     codeLangs: structure.codeLangs,
     images: structure.images,
     tables: structure.tables,
-    links: dedupeLinks([...extractWikilinks(proseText), ...markdownLinksOf(structure.linkDestinations)]),
+    links: dedupeLinks([
+      ...extractWikilinks(proseText),
+      ...markdownLinksOf(options.dialect === 'obsidian' ? destinationsOutsideComments(structure, split.body) : structure.linkDestinations),
+    ]),
     termCounts,
   };
 }
 
 function markdownLinksOf(destinations: string[]): NoteLink[] {
   return destinations.flatMap((destination) => linkFromDestination(destination) ?? []);
+}
+
+/** A link inside `%%...%%` is hidden from readers like the rest of the comment, so it is not a link. */
+function destinationsOutsideComments(structure: { linkDestinations: string[]; linkDestinationStarts: number[] }, body: string): string[] {
+  const commentRanges = [...body.matchAll(OBSIDIAN_COMMENT)].map((match) => [match.index, match.index + match[0].length] as const);
+  return structure.linkDestinations.filter((_, position) => {
+    const start = structure.linkDestinationStarts[position] ?? 0;
+    return !commentRanges.some(([commentStart, commentEnd]) => start >= commentStart && start < commentEnd);
+  });
 }
 
 /** Obsidian comments hide text from readers, and callout markers are syntax, so neither counts. */

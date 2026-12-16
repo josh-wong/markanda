@@ -23,6 +23,8 @@ export interface MarkdownStructure {
    * between the brackets. Images are left out. Fragments and schemes are still attached.
    */
   linkDestinations: string[];
+  /** Where each of `linkDestinations` starts in the body, in the same order. */
+  linkDestinationStarts: number[];
 }
 
 export interface MarkdownOptions {
@@ -81,6 +83,7 @@ export function walkMarkdown(body: string, options: MarkdownOptions): MarkdownSt
     tasksDone: 0,
     codeLangs: [],
     linkDestinations: [],
+    linkDestinationStarts: [],
   };
   const pieces: TextPiece[] = [];
   // Code is not prose, but a heading's title keeps it: `# \`config.yaml\`` is titled config.yaml.
@@ -177,9 +180,9 @@ export function walkMarkdown(body: string, options: MarkdownOptions): MarkdownSt
   });
 
   // Definitions are compiled before the rest of the document, so the pieces are not in source order.
-  structure.linkDestinations = destinationRanges
-    .sort((first, second) => first.start - second.start)
-    .map(({ start, end }) => body.slice(start, end));
+  destinationRanges.sort((first, second) => first.start - second.start);
+  structure.linkDestinations = destinationRanges.map(({ start, end }) => body.slice(start, end));
+  structure.linkDestinationStarts = destinationRanges.map(({ start }) => start);
   pieces.sort((first, second) => first.start - second.start);
   const prosePieces = withoutRanges(pieces, mergeRanges(nonProseRanges));
   structure.proseText = joinPieces(prosePieces, body, { splitAfterLiteralHash: true });

@@ -69,6 +69,16 @@ describe('links in a parsed note', () => {
     expect(note.links).toEqual([{ target: 'Shown', kind: 'wiki' }]);
   });
 
+  it('ignores a Markdown link inside an Obsidian comment', () => {
+    const note = parseText('%%[hidden](a.md)%% [shown](b.md)', { dialect: 'obsidian' });
+    expect(note.links).toEqual([{ target: 'b.md', kind: 'md' }]);
+  });
+
+  it('keeps a Markdown link inside %% text in a plain folder', () => {
+    const note = parseText('%%[kept](a.md)%%', { dialect: 'plain' });
+    expect(note.links).toEqual([{ target: 'a.md', kind: 'md' }]);
+  });
+
   it('reads every kind from the broken-links fixture', () => {
     expect(parseFixture('edge-cases', 'broken-links.md').links).toEqual([
       { target: 'Does not exist', kind: 'wiki' },
