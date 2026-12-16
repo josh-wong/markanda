@@ -12,6 +12,8 @@ export interface NoteLink {
 
 const WIKILINK = /(!?)\[\[([^\]\n]*)\]\]/g;
 const URL_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
+// `[[1]]` and `array[[0]]` are footnote marks and indexing in prose, not names a note answers to.
+const FOOTNOTE_LIKE_TARGET = /^\d+$/;
 const WEB_SCHEME = /^https?:\/\//i;
 
 /**
@@ -23,7 +25,7 @@ export function extractWikilinks(proseText: string): NoteLink[] {
   const links: NoteLink[] = [];
   for (const [, embedMark, inner = ''] of proseText.matchAll(WIKILINK)) {
     const target = (inner.split('|')[0] ?? '').split(/[#^]/)[0]?.trim() ?? '';
-    if (target !== '') {
+    if (target !== '' && !FOOTNOTE_LIKE_TARGET.test(target)) {
       links.push({ target, kind: embedMark === '!' ? 'embed' : 'wiki' });
     }
   }

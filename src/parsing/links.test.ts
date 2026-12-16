@@ -15,6 +15,10 @@ describe('extractWikilinks', () => {
     expect(extractWikilinks('![[diagram.png]] and [[#Tasks]]')).toEqual([{ target: 'diagram.png', kind: 'embed' }]);
   });
 
+  it('skips a target made only of digits, such as a footnote mark', () => {
+    expect(extractWikilinks('see [[1]] and array[[0]], but [[2024-01-05]] is a note')).toEqual([{ target: '2024-01-05', kind: 'wiki' }]);
+  });
+
   it('returns nothing for text without wikilinks', () => {
     expect(extractWikilinks('plain [text] with (parens)')).toEqual([]);
   });
