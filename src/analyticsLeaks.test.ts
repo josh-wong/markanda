@@ -80,6 +80,7 @@ function useEveryTrackedAction(): void {
   for (const nextFilter of filters) store.setFilter(nextFilter(), 'bar');
   store.setFilter(addTag(useAppStore.getState().filter, 'zqmarkinline', 'all'), 'chart');
   store.setThemePreference('dark');
+  store.setIncludeFileDates(true);
 }
 
 describe.each(Object.keys(SOURCES) as (keyof typeof SOURCES)[])('opening the marker folder through the %s', (sourceKind) => {
@@ -108,6 +109,14 @@ test('every tab change reports the tab, and selecting the open tab reports nothi
   useAppStore.getState().selectTab('Frontmatter');
 
   expect(trackedEvents).toEqual([{ name: 'tab_viewed', tab: 'frontmatter' }]);
+});
+
+test('turning file dates on reports file_dates, and turning them off reports nothing', () => {
+  useAppStore.getState().setIncludeFileDates(true);
+  useAppStore.getState().setIncludeFileDates(false);
+
+  expect(trackedEvents).toEqual([{ name: 'feature_used', feature: 'file_dates' }]);
+  expect(useAppStore.getState().filter.includeFileDates).toBe(false);
 });
 
 test('a scan that fails reports scan_failed', async () => {

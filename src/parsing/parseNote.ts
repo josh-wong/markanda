@@ -62,6 +62,7 @@ export function parseNoteText(rawText: string, file: FileDetails, options: Parse
     size: file.size,
     ...created,
     modified: deriveModified(yaml.fm, file.lastModified, options),
+    fileModified: file.lastModified,
     fm: yaml.fm,
     ...(yaml.error === undefined ? {} : { fmError: yaml.error }),
     ...(split.kind === 'unsupported' ? { fmUnsupported: split.format } : {}),

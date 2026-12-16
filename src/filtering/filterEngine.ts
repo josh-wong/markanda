@@ -4,6 +4,7 @@ import { countWords } from '../parsing/words';
 import { canonicalFilterKey, compareStrings, normalizeFilter, type FilterState, type NormalizedCondition, type NormalizedFilter } from './filterState';
 import { summarizeFrontmatter } from './frontmatterKeyStats';
 import { complement, emptyIdSet, intersect, union, type IdSet } from './idSet';
+import { summarizeTime } from './timeSummary';
 
 /** The notes a filter matched, tagged with what it takes to memoise views on them. */
 export interface MatchedNotes {
@@ -125,6 +126,8 @@ const AGGREGATES = {
   },
   /** Type, coverage inputs and spelling variants of every frontmatter key. */
   frontmatterSummary: summarizeFrontmatter,
+  /** Created and modified dates by month and day, the oldest, newest and stalest notes, and the copy detector (F9). */
+  timeSummary: summarizeTime,
 } satisfies Record<string, (index: NoteIndex, ids: IdSet) => unknown>;
 
 /** 'a/b/c' gives ['a', 'a/b', 'a/b/c']. The root, '', gives nothing. */

@@ -17,6 +17,8 @@ export interface ParsedNote {
   created: number;
   createdSource: CreatedSource;
   modified: number;
+  /** The file's own last-modified time, even when `modified` came from frontmatter. The copy detector reads it (F9). */
+  fileModified: number;
   fm: Record<string, unknown> | null;
   /** Why the YAML did not parse. The rest of the record is still filled in. */
   fmError?: string;
@@ -59,6 +61,7 @@ export function createUnparsedNote(
     created: file.lastModified,
     createdSource: 'mtime',
     modified: file.lastModified,
+    fileModified: file.lastModified,
     fm: null,
     ...reason,
     tags: [],

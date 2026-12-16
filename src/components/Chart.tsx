@@ -1,5 +1,5 @@
 import * as Plot from '@observablehq/plot';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useChartPalette, type ChartPalette } from './chartPalette';
 
 export interface ChartTable {
@@ -19,6 +19,10 @@ interface ChartProps {
    * theme. Wrap it in `useCallback`: a new function each render draws the chart again.
    */
   plotOptions: (palette: ChartPalette) => Plot.PlotOptions;
+  /** The plot's height, which the box keeps while the chart draws so the page does not jump. */
+  heightPx?: number;
+  /** Inputs that change what the chart shows, such as a year picker, placed under the description. */
+  controls?: ReactNode;
 }
 
 const MIN_CHART_WIDTH_PX = 240;
@@ -28,7 +32,7 @@ const CHART_HEIGHT_PX = 240;
  * The one way a view draws a chart: a titled figure whose picture has a text alternative
  * and whose numbers are one button away as a table.
  */
-export function Chart({ title, description, table, plotOptions }: ChartProps) {
+export function Chart({ title, description, table, plotOptions, heightPx = CHART_HEIGHT_PX, controls }: ChartProps) {
   const palette = useChartPalette();
   const [isTableShown, setIsTableShown] = useState(false);
   const plotBoxRef = useRef<HTMLDivElement>(null);
@@ -54,7 +58,7 @@ export function Chart({ title, description, table, plotOptions }: ChartProps) {
       return;
     }
     const plot = Plot.plot({
-      height: CHART_HEIGHT_PX,
+      height: heightPx,
       style: { background: 'transparent', color: palette.text, fontSize: '12px' },
       color: { range: palette.series },
       ...plotOptions(palette),
@@ -67,7 +71,7 @@ export function Chart({ title, description, table, plotOptions }: ChartProps) {
     }
     plotBox.replaceChildren(plot);
     return () => plot.remove();
-  }, [palette, plotOptions, widthPx, isTableShown]);
+  }, [palette, plotOptions, heightPx, widthPx, isTableShown]);
 
   return (
     <figure className="chart">
@@ -76,6 +80,7 @@ export function Chart({ title, description, table, plotOptions }: ChartProps) {
         <p id={descriptionId} className="chart-description">
           {description}
         </p>
+        {controls}
       </figcaption>
       {isTableShown ? (
         <div className="chart-table-scroll" id={tableId} tabIndex={0} role="region" aria-labelledby={titleId}>
@@ -108,7 +113,7 @@ export function Chart({ title, description, table, plotOptions }: ChartProps) {
           </table>
         </div>
       ) : (
-        <div ref={plotBoxRef} className="chart-plot" role="img" aria-labelledby={titleId} aria-describedby={descriptionId} />
+        <div ref={plotBoxRef} className="chart-plot" style={{ minHeight: heightPx }} role="img" aria-labelledby={titleId} aria-describedby={descriptionId} />
       )}
       <button
         type="button"
