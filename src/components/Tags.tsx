@@ -68,11 +68,13 @@ export function Tags() {
         </ul>
         {tagCounts.length > TOP_TAG_LIMIT && <p className="hint">and {formatCount(tagCounts.length - TOP_TAG_LIMIT)} more tags in the tree below</p>}
       </section>
-      <section className="panel" aria-labelledby="tag-tree-title">
-        <h2 id="tag-tree-title">Tag tree</h2>
-        <p className="hint">Tags such as project/alpha nest under project. A count includes the notes of every tag below it.</p>
-        <TagBranch nodes={tagTree} largestCount={largestTreeCount} />
-      </section>
+      {tagTree.length > 0 && (
+        <section className="panel" aria-labelledby="tag-tree-title">
+          <h2 id="tag-tree-title">Tag tree</h2>
+          <p className="hint">Tags such as project/alpha nest under project. A count includes the notes of every tag below it.</p>
+          <TagBranch nodes={tagTree} largestCount={largestTreeCount} />
+        </section>
+      )}
     </>
   );
 }
