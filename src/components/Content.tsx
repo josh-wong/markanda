@@ -1,8 +1,7 @@
 import * as Plot from '@observablehq/plot';
 import { useCallback } from 'react';
 import { useAppStore } from '../appStore';
-import type { CodeLanguageCount } from '../filtering/contentSummary';
-import { SHOWN_CODE_LANGUAGES } from '../filtering/contentSummary';
+import { SHOWN_CODE_LANGUAGES, type CodeLanguageCount } from '../filtering/contentSummary';
 import { formatCount } from '../formatting/formatNumbers';
 import { useMatchedNotes } from '../useMatchedNotes';
 import { Chart } from './Chart';
@@ -10,6 +9,9 @@ import type { ChartPalette } from './chartPalette';
 import { LinkPanel, MoreRows, pluralize } from './Links';
 
 const MAX_COUNT_TICKS = 8;
+const LANGUAGE_BAR_HEIGHT_PX = 22;
+const LANGUAGE_CHART_PADDING_PX = 60;
+const MIN_LANGUAGE_CHART_HEIGHT_PX = 240;
 
 function describeCodeLanguages(codeLanguages: CodeLanguageCount[], codeBlockCount: number): string {
   const most = codeLanguages[0];
@@ -42,6 +44,7 @@ function CodeLanguagesChart({ codeLanguages, codeBlockCount }: { codeLanguages: 
         rows: codeLanguages.map(({ language, blockCount, noteCount }) => [language, blockCount, noteCount]),
       }}
       plotOptions={plotOptions}
+      heightPx={Math.max(LANGUAGE_CHART_PADDING_PX + LANGUAGE_BAR_HEIGHT_PX * codeLanguages.length, MIN_LANGUAGE_CHART_HEIGHT_PX)}
     />
   );
 }
@@ -119,13 +122,13 @@ export function Content() {
             <tr>
               <th scope="row">Headings</th>
               <td className="numeric-cell">{formatCount(headingCount)}</td>
-              <td className="numeric-cell" />
+              <td className="numeric-cell"><span aria-hidden="true">–</span><span className="visually-hidden">Not counted</span></td>
             </tr>
             {summary.headingCounts.map((count, levelIndex) => (
               <tr key={levelIndex}>
                 <th scope="row" className="heading-level-row">Heading level {levelIndex + 1}</th>
                 <td className="numeric-cell">{formatCount(count)}</td>
-                <td className="numeric-cell" />
+                <td className="numeric-cell"><span aria-hidden="true">–</span><span className="visually-hidden">Not counted</span></td>
               </tr>
             ))}
           </tbody>
