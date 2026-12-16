@@ -56,7 +56,7 @@ export class NoteIndex {
 
   /**
    * Every link resolved against the notes held now. Resolution depends on which notes exist, so the
-   * graph is rebuilt on first use after any change and never stored.
+   * graph is rebuilt on first use after any change and never stored. An empty index gives an empty graph.
    */
   linkGraph(): LinkGraph {
     if (this.resolvedLinks?.generation !== this.currentGeneration) {

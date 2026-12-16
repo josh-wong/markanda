@@ -66,6 +66,7 @@ function NoteFrontmatter({ note }: { note: NoteRecord }) {
   );
 }
 
+/** Backlinks and links out of one note; each row says "None" when it is empty. */
 function NoteLinks({ note }: { note: NoteRecord }) {
   const noteIndex = useAppStore((state) => state.scan.noteIndex);
   const setOpenNotePath = useAppStore((state) => state.setOpenNotePath);

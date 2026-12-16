@@ -36,15 +36,18 @@ const NOTE_EXTENSION = /\.(md|markdown)$/i;
 // (`app.ts`, `deploy.yaml`). Digits-first endings such as `v1.2` are part of a name, not an extension.
 const NON_NOTE_EXTENSION = /\.[a-z][a-z0-9]*$/i;
 
+/** True for a name ending in a file extension other than a note's; false for an empty target. */
 function isNonNoteFileLink(target: string): boolean {
   return NON_NOTE_EXTENSION.test(target) && !NOTE_EXTENSION.test(target);
 }
 
+/** Markdown targets keep `#` and `^` because file names may contain them; an empty target stays empty. */
 function withoutSubpathFor(target: string, kind: NoteLink['kind']): string {
   return kind === 'md' ? target : withoutSubpath(target);
 }
 
-export function isAttachmentTarget(target: string): boolean {
+/** True when the target ends in a known attachment extension; false for an empty target or none. */
+function isAttachmentTarget(target: string): boolean {
   const extension = /\.([a-z0-9]+)$/i.exec(target)?.[1]?.toLowerCase();
   return extension !== undefined && ATTACHMENT_EXTENSIONS.has(extension);
 }
