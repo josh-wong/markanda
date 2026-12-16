@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useAppStore } from '../appStore';
+import { domainOf } from '../filtering/linkSummary';
 import type { NoteRecord } from '../indexing/noteIndex';
 import type { CreatedSource } from '../parsing/parsedNote';
 import { formatBytes, formatCount, formatDate, formatUtcDate } from '../formatting/formatNumbers';
@@ -72,7 +73,7 @@ function NoteLinks({ note }: { note: NoteRecord }) {
   const backlinkIds = graph.incoming[note.id] ?? [];
   const outgoingIds = graph.outgoing[note.id] ?? [];
   const brokenLinks = graph.unresolved[note.id] ?? [];
-  const externalCount = note.links.filter(({ kind }) => kind === 'url').length;
+  const externalCount = note.links.filter(({ kind, target }) => kind === 'url' && domainOf(target) !== undefined).length;
 
   function noteButtons(ids: readonly number[]) {
     return (
@@ -100,11 +101,11 @@ function NoteLinks({ note }: { note: NoteRecord }) {
       <dt>Links out</dt>
       <dd>
         {outgoingIds.length + brokenLinks.length + externalCount === 0 && 'None'}
-        {noteButtons(outgoingIds)}
+        {outgoingIds.length > 0 && noteButtons(outgoingIds)}
         {brokenLinks.length > 0 && (
           <ul className="link-list">
-            {brokenLinks.map(({ target }) => (
-              <li key={target} className="value-name" title={target}>{target} (no matching note)</li>
+            {brokenLinks.map(({ target, kind }) => (
+              <li key={`${kind}\0${target}`} className="value-name" title={target}>{target} (no matching note)</li>
             ))}
           </ul>
         )}

@@ -112,8 +112,8 @@ export function Links() {
               </tr>
             </thead>
             <tbody>
-              {summary.brokenLinks.map(({ fromPath, fromTitle, target }) => (
-                <tr key={`${fromPath}\0${target}`}>
+              {summary.brokenLinks.map(({ fromPath, fromTitle, target, kind }) => (
+                <tr key={`${fromPath}\0${kind}\0${target}`}>
                   <th scope="row" className="value-name"><NoteButton path={fromPath} title={fromTitle} /></th>
                   <td className="value-name" title={target}>{target}</td>
                 </tr>

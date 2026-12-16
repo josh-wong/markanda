@@ -1,3 +1,4 @@
+import type { NoteLink } from '../parsing/links';
 import type { NoteIndex } from '../indexing/noteIndex';
 import { compareStrings } from './filterState';
 import type { IdSet } from './idSet';
@@ -17,6 +18,7 @@ export interface BrokenLink {
   fromPath: string;
   fromTitle: string;
   target: string;
+  kind: NoteLink['kind'];
 }
 
 export interface ExternalDomain {
@@ -34,9 +36,9 @@ export interface LinkSummary {
   orphanCount: number;
   /** Matching notes with backlinks, most linked first, then by path. */
   mostLinked: LinkedNote[];
-  /** Matching notes with no backlinks and no resolved links out, in path order. A note with only broken links is one. */
+  /** Matching notes with no backlinks and no resolved links out, in note id order. A note with only broken links is one. */
   orphans: LinkedNote[];
-  /** In note path order. */
+  /** In note id order, which is path order only once the scan has finished. Capped at `SHOWN_BROKEN_LINKS`. */
   brokenLinks: BrokenLink[];
   externalDomains: ExternalDomain[];
 }
@@ -79,9 +81,9 @@ export function summarizeLinks(index: NoteIndex, ids: IdSet): LinkSummary {
         summary.orphans.push({ path: note.path, title: note.title, backlinkCount });
       }
     }
-    for (const { target } of brokenOnNote) {
+    for (const { target, kind } of brokenOnNote) {
       if (summary.brokenLinks.length < SHOWN_BROKEN_LINKS) {
-        summary.brokenLinks.push({ fromPath: note.path, fromTitle: note.title, target });
+        summary.brokenLinks.push({ fromPath: note.path, fromTitle: note.title, target, kind });
       }
     }
     const domainsOnNote = new Set<string>();
@@ -112,7 +114,7 @@ export function summarizeLinks(index: NoteIndex, ids: IdSet): LinkSummary {
 }
 
 /** The host without a leading `www.`, in lower case, or undefined for an address that does not parse. */
-function domainOf(address: string): string | undefined {
+export function domainOf(address: string): string | undefined {
   try {
     const withScheme = /^https?:\/\//i.test(address) ? address : `https://${address}`;
     return new URL(withScheme).hostname.toLowerCase().replace(/^www\./, '') || undefined;
