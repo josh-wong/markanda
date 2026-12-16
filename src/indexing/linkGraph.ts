@@ -32,6 +32,14 @@ const ATTACHMENT_EXTENSIONS = new Set([
 ]);
 const NOTE_EXTENSION = /\.(md|markdown)$/i;
 
+// A Markdown link names a file path, so any extension but a note's means a file the scan never reads
+// (`app.ts`, `deploy.yaml`). Digits-first endings such as `v1.2` are part of a name, not an extension.
+const NON_NOTE_EXTENSION = /\.[a-z][a-z0-9]*$/i;
+
+function isNonNoteFileLink(target: string): boolean {
+  return NON_NOTE_EXTENSION.test(target) && !NOTE_EXTENSION.test(target);
+}
+
 export function isAttachmentTarget(target: string): boolean {
   const extension = /\.([a-z0-9]+)$/i.exec(target)?.[1]?.toLowerCase();
   return extension !== undefined && ATTACHMENT_EXTENSIONS.has(extension);
@@ -56,13 +64,16 @@ export function buildLinkGraph(notes: readonly LinkSource[]): LinkGraph {
     const missing: UnresolvedLink[] = [];
     const folder = note.path.slice(0, Math.max(note.path.lastIndexOf('/'), 0));
     for (const { target, kind } of note.links) {
-      if (kind === 'url' || isAttachmentTarget(target)) {
+      if (kind === 'url' || isAttachmentTarget(target) || (kind === 'md' && isNonNoteFileLink(target))) {
         continue;
       }
       const targetId =
         kind === 'md' ? resolveMarkdownLink(target, folder, idsByPathSuffix, notes) : resolveWikilink(target, folder, idsByPathSuffix, notes);
       if (targetId === undefined) {
-        missing.push({ target, kind });
+        // A folder link with no index note points at a directory, not at a missing note.
+        if (!(kind === 'md' && target.endsWith('/'))) {
+          missing.push({ target, kind });
+        }
       } else if (targetId !== id) {
         targetIds.add(targetId);
       }

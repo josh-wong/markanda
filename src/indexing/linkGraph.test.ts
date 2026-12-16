@@ -56,6 +56,25 @@ describe('wikilinks', () => {
 });
 
 describe('Markdown links', () => {
+  it('skip links to source and config files, which are not notes', () => {
+    const graph = buildLinkGraph([note('docs/guide.md', md('../src/app.ts'), md('deploy.yaml'), md('page.html'), md('missing.md'))]);
+
+    expect(graph.unresolved[0]).toEqual([{ target: 'missing.md', kind: 'md' }]);
+  });
+
+  it('skip a folder link that has no index note, and follow one that has', () => {
+    const graph = buildLinkGraph([note('a.md', md('empty/'), md('guide/')), note('guide/index.md')]);
+
+    expect(graph.outgoing[0]).toEqual([1]);
+    expect(graph.unresolved[0]).toEqual([]);
+  });
+
+  it('keep a name that merely ends in a version number as a note link', () => {
+    const graph = buildLinkGraph([note('a.md', md('release 1.2'))]);
+
+    expect(graph.unresolved[0]).toEqual([{ target: 'release 1.2', kind: 'md' }]);
+  });
+
   it('resolve relative to the linking note', () => {
     const graph = buildLinkGraph([
       note('docs/a.md', md('b.md'), md('../top.md'), md('./sub/c'), md('missing.md')),
