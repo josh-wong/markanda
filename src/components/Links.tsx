@@ -17,6 +17,10 @@ function pluralize(count: number, singular: string, plural = `${singular}s`): st
   return `${formatCount(count)} ${count === 1 ? singular : plural}`;
 }
 
+function MoreRows({ total, shown }: { total: number; shown: number }) {
+  return total > shown ? <p className="hint">and {formatCount(total - shown)} more, first {SHOWN_LINK_ROWS} shown</p> : null;
+}
+
 function LinkPanel({ id, title, hint, children }: { id: string; title: string; hint: string; children: ReactNode }) {
   return (
     <section className="panel" aria-labelledby={id}>
@@ -76,6 +80,7 @@ export function Links() {
             </tbody>
           </table>
         )}
+        <MoreRows total={summary.linkedNoteCount} shown={summary.mostLinked.length} />
       </LinkPanel>
       <LinkPanel
         id="orphans-title"
@@ -91,9 +96,7 @@ export function Links() {
             ))}
           </ul>
         )}
-        {summary.orphanCount > summary.orphans.length && (
-          <p className="hint">and {formatCount(summary.orphanCount - summary.orphans.length)} more, first {SHOWN_LINK_ROWS} shown</p>
-        )}
+        <MoreRows total={summary.orphanCount} shown={summary.orphans.length} />
       </LinkPanel>
       <LinkPanel
         id="broken-links-title"
@@ -153,6 +156,7 @@ export function Links() {
             </tbody>
           </table>
         )}
+        <MoreRows total={summary.externalDomainCount} shown={summary.externalDomains.length} />
       </LinkPanel>
     </>
   );

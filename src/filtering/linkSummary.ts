@@ -34,6 +34,10 @@ export interface LinkSummary {
   brokenLinkCount: number;
   externalLinkCount: number;
   orphanCount: number;
+  /** Matching notes with a backlink, of which `mostLinked` lists the top few. */
+  linkedNoteCount: number;
+  /** Distinct domains, of which `externalDomains` lists the top few. */
+  externalDomainCount: number;
   /** Matching notes with backlinks, most linked first, then by path. */
   mostLinked: LinkedNote[];
   /** Matching notes with no backlinks and no resolved links out, in note id order. A note with only broken links is one. */
@@ -55,6 +59,8 @@ export function summarizeLinks(index: NoteIndex, ids: IdSet): LinkSummary {
     brokenLinkCount: 0,
     externalLinkCount: 0,
     orphanCount: 0,
+    linkedNoteCount: 0,
+    externalDomainCount: 0,
     mostLinked: [],
     orphans: [],
     brokenLinks: [],
@@ -103,6 +109,8 @@ export function summarizeLinks(index: NoteIndex, ids: IdSet): LinkSummary {
     }
   });
 
+  summary.linkedNoteCount = linkedNotes.length;
+  summary.externalDomainCount = domainStats.size;
   summary.mostLinked = linkedNotes
     .sort((first, second) => second.backlinkCount - first.backlinkCount || compareStrings(first.path, second.path))
     .slice(0, SHOWN_LINK_ROWS);

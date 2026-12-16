@@ -70,6 +70,16 @@ describe('the broken-links fixture beside the Obsidian notes', () => {
   });
 });
 
+describe('the capped lists', () => {
+  it('count every linked note and domain, not only the rows shown', () => {
+    const index = indexOfFixture('obsidian');
+    const summary = summarizeLinks(index, fullIdSet(index.noteCount));
+
+    expect(summary.linkedNoteCount).toBeGreaterThanOrEqual(summary.mostLinked.length);
+    expect(summary.externalDomainCount).toBeGreaterThanOrEqual(summary.externalDomains.length);
+  });
+});
+
 describe('the filter', () => {
   it('limits the notes whose links are counted but not the backlinks they get', () => {
     const index = indexOfFixture('obsidian');
