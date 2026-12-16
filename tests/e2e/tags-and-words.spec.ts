@@ -21,6 +21,7 @@ test('the Words tab hides English stopwords until the toggle is cleared', async 
   await openTab(page, 'Words');
   const wordTable = page.getByRole('table', { name: 'Most used words with their counts' });
 
+  await expect(wordTable).toBeVisible();
   await expect(wordTable.getByRole('rowheader', { name: 'the', exact: true })).toHaveCount(0);
 
   await page.getByLabel(/Hide common English words/).uncheck();
