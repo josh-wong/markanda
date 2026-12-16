@@ -77,10 +77,10 @@ export function buildLinkGraph(notes: readonly LinkSource[]): LinkGraph {
       const targetId =
         kind === 'md' ? resolveMarkdownLink(target, folder, idsByPathSuffix, notes) : resolveWikilinkText(target, folder, idsByPathSuffix, notes);
       if (targetId === undefined) {
-        const shownTarget = kind === 'md' ? target : withoutSubpath(target);
-        const isListed = missing.some((link) => link.kind === kind && link.target === shownTarget);
-        if (!isListed && !isNotANoteName(shownTarget, kind)) {
-          missing.push({ target: shownTarget, kind });
+        // The whole text is shown: `[[C# notes]]` must not read as `C`, and `[[Ghost#One]]` is a link someone wrote.
+        const isListed = missing.some((link) => link.kind === kind && link.target === target);
+        if (!isListed && !isNotANoteName(withoutSubpathFor(target, kind), kind)) {
+          missing.push({ target, kind });
         }
       } else if (targetId !== id) {
         targetIds.add(targetId);
@@ -162,14 +162,24 @@ function resolveMarkdownLink(
     return undefined;
   }
   const lowerPath = path.toLowerCase();
-  for (const candidate of [lowerPath, `${lowerPath}/index`, `${lowerPath}/_index`]) {
-    // A root-relative link in a site folder leaves out the content directory, so a suffix is as close as it gets.
-    const candidateIds = idsByPathSuffix.get(candidate);
-    const matchingIds = isRootRelative
-      ? candidateIds
-      : candidateIds?.filter((id) => (notes[id] as LinkSource).path.replace(NOTE_EXTENSION, '').toLowerCase() === candidate);
-    if (matchingIds && matchingIds.length > 0) {
+  const candidates = [lowerPath, `${lowerPath}/index`, `${lowerPath}/_index`];
+  const exactMatch = (candidate: string) =>
+    idsByPathSuffix.get(candidate)?.filter((id) => (notes[id] as LinkSource).path.replace(NOTE_EXTENSION, '').toLowerCase() === candidate) ?? [];
+  for (const candidate of candidates) {
+    const matchingIds = exactMatch(candidate);
+    if (matchingIds.length > 0) {
       return closestNote(matchingIds, fromFolder, notes);
+    }
+  }
+  if (!isRootRelative) {
+    return undefined;
+  }
+  // A root-relative link in a site folder leaves out the content directory, so a suffix is as close as it gets,
+  // but only once no note sits at that exact path.
+  for (const candidate of candidates) {
+    const suffixIds = idsByPathSuffix.get(candidate);
+    if (suffixIds && suffixIds.length > 0) {
+      return closestNote(suffixIds, fromFolder, notes);
     }
   }
   return undefined;

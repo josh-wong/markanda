@@ -81,10 +81,10 @@ describe('wikilink names that look like something else', () => {
     expect(graph.outgoing[0]).toEqual([1, 2]);
   });
 
-  it('list a missing note once, without its heading, however many headings are linked', () => {
-    const graph = buildLinkGraph([note('a.md', wiki('Ghost#One'), wiki('Ghost#Two'))]);
+  it('list a missing link with its whole text, so a name containing # or ^ stays readable', () => {
+    const graph = buildLinkGraph([note('a.md', wiki('C# notes'), wiki('C^2'), wiki('C# notes'))]);
 
-    expect(graph.unresolved[0]).toEqual([wiki('Ghost')]);
+    expect(graph.unresolved[0]).toEqual([wiki('C# notes'), wiki('C^2')]);
   });
 });
 
@@ -140,6 +140,12 @@ describe('Markdown links', () => {
     ]);
 
     expect(graph.outgoing[0]).toEqual([1, 2]);
+  });
+
+  it('prefer a note at the exact root path over a deeper note with the same ending', () => {
+    const graph = buildLinkGraph([note('docs/a.md', md('/guide')), note('archive/old/guide.md'), note('guide.md')]);
+
+    expect(graph.outgoing[0]).toEqual([2]);
   });
 });
 
