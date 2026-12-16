@@ -16,7 +16,7 @@ export function Words() {
     <section className="panel" aria-labelledby="top-words-title">
       <h2 id="top-words-title">Top words</h2>
       <p className="hint">
-        Across the {formatCount(matched.ids.size)} notes in the current filter, {formatCount(wordSummary.distinctWordCount)} different words, common English words included.
+        Across the {formatCount(matched.ids.size)} notes in the current filter, {formatCount(wordSummary.distinctWordCount)} different words, counting common English words whether or not they are hidden below.
       </p>
       <label className="stopword-toggle">
         <input type="checkbox" checked={hideStopwords} onChange={(event) => setHideStopwords(event.target.checked)} />
@@ -30,8 +30,8 @@ export function Words() {
           <thead>
             <tr>
               <th scope="col">Word</th>
-              <th scope="col">Uses</th>
-              <th scope="col" className="numeric-cell">Times</th>
+              <th scope="col"><span className="visually-hidden">Share of the top word</span></th>
+              <th scope="col" className="numeric-cell">Uses</th>
               <th scope="col" className="numeric-cell">Notes</th>
             </tr>
           </thead>
