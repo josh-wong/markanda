@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest';
+import type { NoteLink } from '../parsing/links';
+import { buildLinkGraph, type LinkSource } from './linkGraph';
+
+function note(path: string, ...links: NoteLink[]): LinkSource {
+  return { path, links };
+}
+const wiki = (target: string): NoteLink => ({ target, kind: 'wiki' });
+const embed = (target: string): NoteLink => ({ target, kind: 'embed' });
+const md = (target: string): NoteLink => ({ target, kind: 'md' });
+
+describe('wikilinks', () => {
+  it('resolve by note name ignoring case and the extension', () => {
+    const graph = buildLinkGraph([note('a.md', wiki('garden'), wiki('Garden.md')), note('Projects/Garden.md')]);
+
+    expect(graph.outgoing).toEqual([[1], []]);
+    expect(graph.incoming).toEqual([[], [0]]);
+  });
+
+  it('resolve by the shortest path that is unique', () => {
+    const graph = buildLinkGraph([
+      note('a.md', wiki('Projects/Garden'), wiki('Archive/Garden')),
+      note('Projects/Garden.md'),
+      note('Archive/Garden.md'),
+    ]);
+
+    expect(graph.outgoing[0]).toEqual([1, 2]);
+  });
+
+  it('prefer a note in the same folder, then the shortest path, when a name is shared', () => {
+    const graph = buildLinkGraph([
+      note('Projects/a.md', wiki('Garden')),
+      note('Garden.md'),
+      note('Projects/Garden.md'),
+      note('x.md', wiki('Garden')),
+    ]);
+
+    expect(graph.outgoing[0]).toEqual([2]);
+    expect(graph.outgoing[3]).toEqual([1]);
+  });
+
+  it('are unresolved when no note has the name', () => {
+    const graph = buildLinkGraph([note('a.md', wiki('Nowhere'), embed('Nowhere too'))]);
+
+    expect(graph.unresolved[0]).toEqual([
+      { target: 'Nowhere', kind: 'wiki' },
+      { target: 'Nowhere too', kind: 'embed' },
+    ]);
+  });
+
+  it('skip attachments, which are not notes, instead of calling them broken', () => {
+    const graph = buildLinkGraph([note('a.md', embed('diagram.PNG'), wiki('Notes v1.2'))]);
+
+    expect(graph.unresolved[0]).toEqual([{ target: 'Notes v1.2', kind: 'wiki' }]);
+  });
+});
+
+describe('Markdown links', () => {
+  it('resolve relative to the linking note', () => {
+    const graph = buildLinkGraph([
+      note('docs/a.md', md('b.md'), md('../top.md'), md('./sub/c'), md('missing.md')),
+      note('docs/b.md'),
+      note('top.md'),
+      note('docs/sub/c.md'),
+    ]);
+
+    expect(graph.outgoing[0]).toEqual([1, 2, 3]);
+    expect(graph.unresolved[0]).toEqual([{ target: 'missing.md', kind: 'md' }]);
+  });
+
+  it('do not resolve a path that climbs above the folder root', () => {
+    const graph = buildLinkGraph([note('a.md', md('../a.md')), note('b.md')]);
+
+    expect(graph.unresolved[0]).toEqual([{ target: '../a.md', kind: 'md' }]);
+  });
+
+  it('resolve a site-style address to a folder index or a note under the content folder', () => {
+    const graph = buildLinkGraph([
+      note('content/posts/first.md', md('/posts/second/'), md('/about/')),
+      note('content/posts/second.md'),
+      note('content/about/_index.md'),
+    ]);
+
+    expect(graph.outgoing[0]).toEqual([1, 2]);
+  });
+});
+
+describe('graph shape', () => {
+  it('lists each target once and leaves out a note linking itself', () => {
+    const graph = buildLinkGraph([note('a.md', wiki('b'), md('b.md'), wiki('a')), note('b.md')]);
+
+    expect(graph.outgoing[0]).toEqual([1]);
+    expect(graph.incoming[0]).toEqual([]);
+  });
+
+  it('keeps backlinks in ascending id order', () => {
+    const graph = buildLinkGraph([note('a.md', wiki('t')), note('b.md', wiki('t')), note('t.md')]);
+
+    expect(graph.incoming[2]).toEqual([0, 1]);
+  });
+
+  it('is empty for no notes', () => {
+    expect(buildLinkGraph([])).toEqual({ outgoing: [], incoming: [], unresolved: [] });
+  });
+});

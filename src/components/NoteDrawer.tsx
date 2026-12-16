@@ -65,6 +65,55 @@ function NoteFrontmatter({ note }: { note: NoteRecord }) {
   );
 }
 
+function NoteLinks({ note }: { note: NoteRecord }) {
+  const noteIndex = useAppStore((state) => state.scan.noteIndex);
+  const setOpenNotePath = useAppStore((state) => state.setOpenNotePath);
+  const graph = noteIndex.linkGraph();
+  const backlinkIds = graph.incoming[note.id] ?? [];
+  const outgoingIds = graph.outgoing[note.id] ?? [];
+  const brokenLinks = graph.unresolved[note.id] ?? [];
+  const externalCount = note.links.filter(({ kind }) => kind === 'url').length;
+
+  function noteButtons(ids: readonly number[]) {
+    return (
+      <ul className="link-list">
+        {ids.map((id) => {
+          const linked = noteIndex.notes[id];
+          return (
+            linked && (
+              <li key={id} className="value-name">
+                <button type="button" className="link-button" title={linked.path} onClick={() => setOpenNotePath(linked.path)}>
+                  {linked.title}
+                </button>
+              </li>
+            )
+          );
+        })}
+      </ul>
+    );
+  }
+
+  return (
+    <>
+      <dt>Backlinks</dt>
+      <dd>{backlinkIds.length === 0 ? 'None' : noteButtons(backlinkIds)}</dd>
+      <dt>Links out</dt>
+      <dd>
+        {outgoingIds.length + brokenLinks.length + externalCount === 0 && 'None'}
+        {noteButtons(outgoingIds)}
+        {brokenLinks.length > 0 && (
+          <ul className="link-list">
+            {brokenLinks.map(({ target }) => (
+              <li key={target} className="value-name" title={target}>{target} (no matching note)</li>
+            ))}
+          </ul>
+        )}
+        {externalCount > 0 && <p className="hint">{formatCount(externalCount)} external {externalCount === 1 ? 'link' : 'links'}</p>}
+      </dd>
+    </>
+  );
+}
+
 function NoteDetails({ note }: { note: NoteRecord }) {
   const unreadReason = describeUnreadNote(note);
   return (
@@ -87,6 +136,7 @@ function NoteDetails({ note }: { note: NoteRecord }) {
       <dd>{note.tags.length === 0 ? 'None' : note.tags.join(', ')}</dd>
       <dt>Counts</dt>
       <dd>{unreadReason === undefined ? <NoteCounts note={note} /> : `${formatBytes(note.size)}; the other counts are not available`}</dd>
+      {unreadReason === undefined && <NoteLinks note={note} />}
       <dt>Frontmatter</dt>
       <dd>{unreadReason === undefined ? <NoteFrontmatter note={note} /> : 'Not available'}</dd>
     </dl>

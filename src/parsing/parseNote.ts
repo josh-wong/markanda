@@ -1,6 +1,7 @@
 import { deriveCreated, deriveModified } from './dates';
 import type { Dialect } from './dialect';
 import { parseYamlFrontmatter, splitFrontmatter } from './frontmatter';
+import { dedupeLinks, extractWikilinks, linkFromDestination, type NoteLink } from './links';
 import { walkMarkdown } from './markdownStructure';
 import {
   createUnparsedNote,
@@ -75,8 +76,13 @@ export function parseNoteText(rawText: string, file: FileDetails, options: Parse
     codeLangs: structure.codeLangs,
     images: structure.images,
     tables: structure.tables,
+    links: dedupeLinks([...extractWikilinks(proseText), ...markdownLinksOf(structure.linkDestinations)]),
     termCounts,
   };
+}
+
+function markdownLinksOf(destinations: string[]): NoteLink[] {
+  return destinations.flatMap((destination) => linkFromDestination(destination) ?? []);
 }
 
 /** Obsidian comments hide text from readers, and callout markers are syntax, so neither counts. */

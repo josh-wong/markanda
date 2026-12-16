@@ -1,12 +1,13 @@
 import { compareStrings } from '../filtering/filterState';
 import { emptyIdSet, fullIdSet, idSetFromIds, idSetFromSortedIds, type IdSet } from '../filtering/idSet';
 import type { ParsedNote } from '../parsing/parsedNote';
+import { buildLinkGraph, type LinkGraph } from './linkGraph';
 import { scalarKey, scalarsOf, type FrontmatterScalar } from './frontmatterValues';
 import type { Vocabulary } from './vocabulary';
 
 /**
  * The design doc's `NoteRecord`: a parsed note once the main thread has given it an id and
- * turned its term counts into ids. `links` arrives with the Links view.
+ * turned its term counts into ids. `links` are as written; `NoteIndex.linkGraph` resolves them.
  */
 export interface NoteRecord extends Omit<ParsedNote, 'termCounts'> {
   /** Position in every id set. Valid only for the generation it was read in, so never store it. */
@@ -24,6 +25,7 @@ export class NoteIndex {
   private records: NoteRecord[] = [];
   private currentGeneration = 0;
   private idsByPath: Map<string, number> | null = null;
+  private resolvedLinks: { generation: number; graph: LinkGraph } | null = null;
   // Postings hold ids in ascending order, because ids are appended in order.
   private readonly idsByTag = new Map<string, number[]>();
   private readonly tagSpellings = new Map<string, string>();
@@ -50,6 +52,17 @@ export class NoteIndex {
     }
     const id = this.idsByPath.get(path);
     return id === undefined ? undefined : this.records[id];
+  }
+
+  /**
+   * Every link resolved against the notes held now. Resolution depends on which notes exist, so the
+   * graph is rebuilt on first use after any change and never stored.
+   */
+  linkGraph(): LinkGraph {
+    if (this.resolvedLinks?.generation !== this.currentGeneration) {
+      this.resolvedLinks = { generation: this.currentGeneration, graph: buildLinkGraph(this.records) };
+    }
+    return this.resolvedLinks.graph;
   }
 
   /** How many different terms the session vocabulary holds. Every term id in a record is below it. */

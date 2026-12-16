@@ -920,7 +920,8 @@ dialog .consent-panel {
   opacity: 0.85;
 }
 
-.word-table {
+.word-table,
+.link-table {
   width: 100%;
   table-layout: fixed;
   margin-top: 0.75rem;
@@ -929,17 +930,21 @@ dialog .consent-panel {
 }
 
 .word-table th,
-.word-table td {
+.word-table td,
+.link-table th,
+.link-table td {
   padding: 0.25rem 0.75rem 0.25rem 0;
   text-align: left;
   font-weight: normal;
 }
 
-.word-table thead th {
+.word-table thead th,
+.link-table thead th {
   font-weight: 600;
 }
 
-.word-table .numeric-cell {
+.word-table .numeric-cell,
+.link-table .numeric-cell {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
@@ -964,4 +969,25 @@ dialog .consent-panel {
   align-items: center;
   gap: 0.5rem;
   font-size: 0.875rem;
+}
+
+.link-table th.numeric-cell {
+  width: 6rem;
+}
+
+.link-table td.value-name,
+.link-table th.value-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.link-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
 }

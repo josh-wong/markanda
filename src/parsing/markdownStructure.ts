@@ -18,6 +18,11 @@ export interface MarkdownStructure {
   tasksOpen: number;
   tasksDone: number;
   codeLangs: string[];
+  /**
+   * Destinations of Markdown links, link reference definitions and autolinks, as written
+   * between the brackets. Images are left out. Fragments and schemes are still attached.
+   */
+  linkDestinations: string[];
 }
 
 export interface MarkdownOptions {
@@ -75,6 +80,7 @@ export function walkMarkdown(body: string, options: MarkdownOptions): MarkdownSt
     tasksOpen: 0,
     tasksDone: 0,
     codeLangs: [],
+    linkDestinations: [],
   };
   const pieces: TextPiece[] = [];
   // Code is not prose, but a heading's title keeps it: `# \`config.yaml\`` is titled config.yaml.
@@ -88,11 +94,24 @@ export function walkMarkdown(body: string, options: MarkdownOptions): MarkdownSt
   const nonProseEnterHandlers = Object.fromEntries(
     NON_PROSE_CONTAINERS.map((type) => [type, (token: Token) => void nonProseRanges.push(rangeOf(token))]),
   );
+  const destinationRanges: OffsetRange[] = [];
+  const recordDestination = (token: Token) => {
+    nonProseRanges.push(rangeOf(token));
+    if (!isImageDestination(body, token.start.offset)) {
+      destinationRanges.push(rangeOf(token));
+    }
+  };
+  const recordAutolink = (token: Token) => void destinationRanges.push(rangeOf(token));
 
   // The library's handler map names only core tokens, not the GFM ones (`table`, task checks).
   const collector = {
     enter: {
       ...nonProseEnterHandlers,
+      definitionDestination: recordDestination,
+      resourceDestination: recordDestination,
+      autolinkProtocol: recordAutolink,
+      literalAutolinkHttp: recordAutolink,
+      literalAutolinkWww: recordAutolink,
       characterEscape(token: Token) {
         openEscapeOrReference = rangeOf(token);
       },
@@ -158,6 +177,9 @@ export function walkMarkdown(body: string, options: MarkdownOptions): MarkdownSt
   });
 
   // Definitions are compiled before the rest of the document, so the pieces are not in source order.
+  structure.linkDestinations = destinationRanges
+    .sort((first, second) => first.start - second.start)
+    .map(({ start, end }) => body.slice(start, end));
   pieces.sort((first, second) => first.start - second.start);
   const prosePieces = withoutRanges(pieces, mergeRanges(nonProseRanges));
   structure.proseText = joinPieces(prosePieces, body, { splitAfterLiteralHash: true });
@@ -186,6 +208,32 @@ function decodeCharacterReference(value: string, marker: string | undefined): st
     return isCharacter ? String.fromCodePoint(codePoint) : '\uFFFD';
   }
   return decodeNamedCharacterReference(value) || `&${value};`;
+}
+
+/**
+ * True for the `(url)` of `![alt](url)`: it walks back from the destination over the `(` and the
+ * balanced `[...]` and looks for the `!`. A reference definition has no `(`, so it is never an image.
+ */
+function isImageDestination(body: string, destinationStart: number): boolean {
+  let position = destinationStart - 1;
+  while (position >= 0 && /\s/.test(body[position] as string)) {
+    position--;
+  }
+  if (body[position] !== '(' || body[position - 1] !== ']') {
+    return false;
+  }
+  let depth = 0;
+  for (position -= 1; position >= 0; position--) {
+    if (body[position - 1] === '\\') {
+      continue;
+    }
+    if (body[position] === ']') {
+      depth++;
+    } else if (body[position] === '[' && --depth === 0) {
+      return body[position - 1] === '!';
+    }
+  }
+  return false;
 }
 
 function rangeOf(token: Token): OffsetRange {
