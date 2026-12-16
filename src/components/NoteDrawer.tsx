@@ -109,11 +109,12 @@ function NoteLinks({ note }: { note: NoteRecord }) {
         {outgoingIds.length > 0 && noteButtons(outgoingIds)}
         {brokenLinks.length > 0 && (
           <ul className="link-list">
-            {brokenLinks.map(({ target, kind }) => (
+            {brokenLinks.slice(0, SHOWN_LINK_ROWS).map(({ target, kind }) => (
               <li key={`${kind}\0${target}`} className="value-name" title={target}>{target} (no matching note)</li>
             ))}
           </ul>
         )}
+        <MoreRows total={brokenLinks.length} shown={SHOWN_LINK_ROWS} />
         {externalCount > 0 && <p className="hint">{formatCount(externalCount)} external {externalCount === 1 ? 'link' : 'links'}</p>}
       </dd>
     </>

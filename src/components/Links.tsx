@@ -18,8 +18,8 @@ function pluralize(count: number, singular: string, plural = `${singular}s`): st
 }
 
 /** Says how many rows a list left out; renders nothing when all of them are shown. */
-export function MoreRows({ total, shown }: { total: number; shown: number }) {
-  return total > shown ? <p className="hint">and {formatCount(total - shown)} more, first {SHOWN_LINK_ROWS} shown</p> : null;
+export function MoreRows({ total, shown, limit = SHOWN_LINK_ROWS }: { total: number; shown: number; limit?: number }) {
+  return total > shown ? <p className="hint">and {formatCount(total - shown)} more, first {limit} shown</p> : null;
 }
 
 function LinkPanel({ id, title, hint, children }: { id: string; title: string; hint: string; children: ReactNode }) {
@@ -125,9 +125,7 @@ export function Links() {
             </tbody>
           </table>
         )}
-        {summary.brokenLinkCount > summary.brokenLinks.length && (
-          <p className="hint">and {formatCount(summary.brokenLinkCount - summary.brokenLinks.length)} more, first {SHOWN_BROKEN_LINKS} shown</p>
-        )}
+        <MoreRows total={summary.brokenLinkCount} shown={summary.brokenLinks.length} limit={SHOWN_BROKEN_LINKS} />
       </LinkPanel>
       <LinkPanel
         id="external-domains-title"
