@@ -39,14 +39,16 @@ export function summarizeWords(index: NoteIndex, ids: IdSet): WordCount[] {
   return wordCounts.sort((first, second) => second.occurrences - first.occurrences || compareStrings(first.word, second.word));
 }
 
-/** The first `limit` words of the sorted counts, skipping English stopwords when asked. */
+const TYPOGRAPHIC_APOSTROPHE = /\u2019/g;
+
+/** The first `limit` words of the sorted counts, skipping English stopwords (curly-apostrophe contractions too) when asked. */
 export function topWords(wordCounts: readonly WordCount[], limit: number, hideStopwords: boolean): WordCount[] {
   const shown: WordCount[] = [];
   for (const wordCount of wordCounts) {
     if (shown.length === limit) {
       break;
     }
-    if (!hideStopwords || !ENGLISH_STOPWORDS.has(wordCount.word)) {
+    if (!hideStopwords || !ENGLISH_STOPWORDS.has(wordCount.word.replace(TYPOGRAPHIC_APOSTROPHE, "'"))) {
       shown.push(wordCount);
     }
   }

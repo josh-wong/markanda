@@ -65,6 +65,12 @@ describe('topWords', () => {
     expect(topWords(counts, 2, true).map((count) => count.word)).toEqual(['tea', 'coffee']);
   });
 
+  test('removes contractions written with a typographic apostrophe', () => {
+    const curly = [{ word: 'don\u2019t', occurrences: 4, noteCount: 2 }, { word: 'tea', occurrences: 2, noteCount: 1 }];
+
+    expect(topWords(curly, 2, true).map((count) => count.word)).toEqual(['tea']);
+  });
+
   test('keeps stopwords when they are not hidden', () => {
     expect(topWords(counts, 2, false).map((count) => count.word)).toEqual(['the', 'tea']);
   });
