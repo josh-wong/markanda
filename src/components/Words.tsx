@@ -19,7 +19,7 @@ export function Words() {
     <section className="panel" aria-labelledby="top-words-title">
       <h2 id="top-words-title">Top words</h2>
       <p className="hint">
-        Across the {formatCount(matched.ids.size)} notes in the current filter, {formatCount(wordCounts.length)} different words.
+        Across the {formatCount(matched.ids.size)} notes in the current filter, {formatCount(wordCounts.length)} different words, common English words included.
       </p>
       <label className="stopword-toggle">
         <input type="checkbox" checked={hideStopwords} onChange={(event) => setHideStopwords(event.target.checked)} />

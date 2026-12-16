@@ -922,6 +922,7 @@ dialog .consent-panel {
 
 .word-table {
   width: 100%;
+  table-layout: fixed;
   margin-top: 0.75rem;
   border-collapse: collapse;
   font-size: 0.8125rem;
@@ -944,14 +945,18 @@ dialog .consent-panel {
 }
 
 .word-table th.value-name {
-  max-width: 14rem;
+  width: 40%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .word-table td:nth-child(2) {
-  width: 40%;
+  width: 30%;
+}
+
+.word-table th.numeric-cell {
+  width: 5rem;
 }
 
 .stopword-toggle {
