@@ -34,14 +34,24 @@ function monthStartOf(period: string): Date {
 }
 
 /**
+ * Midnight UTC on the given day, with a month or day out of range rolling over into the next or previous one.
+ * `Date.UTC` would read years 0 to 99 as 1900 to 1999, and a frontmatter typo such as `0026-01-05` is a valid date.
+ */
+function utcMidnight(year: number, monthIndex: number, day: number): Date {
+  const midnight = new Date(0);
+  midnight.setUTCFullYear(year, monthIndex, day);
+  return midnight;
+}
+
+/**
  * From the first month to the end of the last, widened back to `MIN_SHOWN_MONTHS` months so a
  * month or two of notes draws as narrow bars rather than one bar across the chart. Expects ascending periods.
  */
 export function monthDomain(ascendingPeriods: readonly string[]): [Date, Date] {
   const first = monthStartOf(ascendingPeriods[0] ?? '1970-01');
   const last = monthStartOf(ascendingPeriods[ascendingPeriods.length - 1] ?? '1970-01');
-  const end = new Date(Date.UTC(last.getUTCFullYear(), last.getUTCMonth() + 1, 1));
-  const earliestStart = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - MIN_SHOWN_MONTHS, 1));
+  const end = utcMidnight(last.getUTCFullYear(), last.getUTCMonth() + 1, 1);
+  const earliestStart = utcMidnight(end.getUTCFullYear(), end.getUTCMonth() - MIN_SHOWN_MONTHS, 1);
   return [first < earliestStart ? first : earliestStart, end];
 }
 
@@ -247,7 +257,7 @@ export interface HeatmapCell {
 
 /** Every UTC day of the year, with its column and row in a calendar heatmap and its count, 0 for a day missing from `countsByDay`. */
 export function heatmapCells(year: number, countsByDay: ReadonlyMap<string, number>): HeatmapCell[] {
-  const firstDayMs = Date.UTC(year, 0, 1);
+  const firstDayMs = utcMidnight(year, 0, 1).getTime();
   const firstWeekday = new Date(firstDayMs).getUTCDay();
   const cells: HeatmapCell[] = [];
   for (let dayMs = firstDayMs, dayOfYear = 0; new Date(dayMs).getUTCFullYear() === year; dayMs += MILLISECONDS_PER_DAY, dayOfYear++) {

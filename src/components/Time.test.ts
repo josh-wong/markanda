@@ -48,6 +48,14 @@ describe('heatmapCells', () => {
     expect(cells[1]).toEqual({ day: '2028-01-02', week: 1, weekday: 0, noteCount: 3 });
     expect(cells[365]?.day).toBe('2028-12-31');
   });
+
+  test('fills a year below 100 rather than reading it as a year in the 1900s', () => {
+    const cells = heatmapCells(26, new Map([['0026-01-05', 1]]));
+
+    expect(cells).toHaveLength(365);
+    expect(cells[0]?.day).toBe('0026-01-01');
+    expect(cells[4]?.noteCount).toBe(1);
+  });
 });
 
 describe('monthDomain', () => {
@@ -57,6 +65,10 @@ describe('monthDomain', () => {
 
   test('keeps a span longer than twelve months as it is', () => {
     expect(monthDomain(['2020-01', '2026-12'])).toEqual([new Date('2020-01-01T00:00:00Z'), new Date('2027-01-01T00:00:00Z')]);
+  });
+
+  test('ends a span of years below 100 in that year rather than in the 1900s', () => {
+    expect(monthDomain(['0026-03'])).toEqual([new Date('0025-04-01T00:00:00Z'), new Date('0026-04-01T00:00:00Z')]);
   });
 });
 
