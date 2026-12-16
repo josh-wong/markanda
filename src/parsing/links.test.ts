@@ -59,6 +59,26 @@ describe('links in a parsed note', () => {
     ]);
   });
 
+  it('does not count a definition that only images use, but counts one a link also uses', () => {
+    const links = parseText(
+      [
+        '![logo][cdn] and ![Photo][] and ![shot]',
+        'A [page][site], and ![site][site] too.',
+        '',
+        '[cdn]: https://cdn.example.org/logo.png',
+        '[photo]: https://img.example.org/p.png',
+        '[SHOT]: https://img.example.org/s.png',
+        '[site]: https://site.example.org/',
+        '[spare]: https://spare.example.org/',
+      ].join('\n'),
+    ).links;
+
+    expect(links).toEqual([
+      { target: 'https://site.example.org/', kind: 'url' },
+      { target: 'https://spare.example.org/', kind: 'url' },
+    ]);
+  });
+
   it('ignores images, code and links hidden in code spans', () => {
     const note = parseText('![alt [x]](pic.png) `[[Code]]` and [real](real.md)\n\n```\n[[Fenced]] [f](f.md)\n```');
     expect(note.links).toEqual([{ target: 'real.md', kind: 'md' }]);

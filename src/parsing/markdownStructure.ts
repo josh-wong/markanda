@@ -103,9 +103,17 @@ export function walkMarkdown(body: string, options: MarkdownOptions): MarkdownSt
     NON_PROSE_CONTAINERS.map((type) => [type, (token: Token) => void nonProseRanges.push(rangeOf(token))]),
   );
   const destinationRanges: OffsetRange[] = [];
+  // A definition says nothing about how it is used, so the labels that references use are collected to decide afterwards.
+  const definitions: { label: string; range: OffsetRange }[] = [];
+  const labelTexts: OffsetRange[] = [];
+  const referenceStrings = new Map<number, OffsetRange>();
+  const imageMarkerOffsets = new Set<number>();
+  let definitionLabel = '';
   const recordDestination = (token: Token) => {
     nonProseRanges.push(rangeOf(token));
-    if (!isImageDestination(body, token.start.offset)) {
+    if (token.type === 'definitionDestination') {
+      definitions.push({ label: definitionLabel, range: rangeOf(token) });
+    } else if (!isImageDestination(body, token.start.offset)) {
       destinationRanges.push(rangeOf(token));
     }
   };
@@ -115,6 +123,18 @@ export function walkMarkdown(body: string, options: MarkdownOptions): MarkdownSt
   const collector = {
     enter: {
       ...nonProseEnterHandlers,
+      // `definitionLabelString` has a default `enter` handler, so the bracketed `definitionLabel` is used and its brackets cut off.
+      definitionLabel(token: Token) {
+        nonProseRanges.push(rangeOf(token));
+        definitionLabel = normalizeLabel(body.slice(token.start.offset + 1, token.end.offset - 1));
+      },
+      labelText(token: Token) {
+        labelTexts.push(rangeOf(token));
+      },
+      referenceString(token: Token) {
+        nonProseRanges.push(rangeOf(token));
+        referenceStrings.set(token.start.offset, rangeOf(token));
+      },
       definitionDestination: recordDestination,
       resourceDestination: recordDestination,
       autolinkProtocol: recordAutolink,
@@ -139,8 +159,9 @@ export function walkMarkdown(body: string, options: MarkdownOptions): MarkdownSt
         const underlinesLevelOne = this.sliceSerialize(token).startsWith('=');
         (headingRanges[headingRanges.length - 1] as HeadingRange).level = underlinesLevelOne ? 1 : 2;
       },
-      labelImageMarker() {
+      labelImageMarker(token: Token) {
         structure.images++;
+        imageMarkerOffsets.add(token.start.offset);
       },
       table() {
         structure.tables++;
@@ -188,6 +209,13 @@ export function walkMarkdown(body: string, options: MarkdownOptions): MarkdownSt
     htmlExtensions: [collector],
   });
 
+  const { imageLabels, linkLabels } = labelsReferenced(body, labelTexts, referenceStrings, imageMarkerOffsets);
+  for (const { label, range } of definitions) {
+    // A definition nothing references stays, since someone wrote that link; one only images use is a picture, not a link.
+    if (linkLabels.has(label) || !imageLabels.has(label)) {
+      destinationRanges.push(range);
+    }
+  }
   // Definitions are compiled before the rest of the document, so the pieces are not in source order.
   destinationRanges.sort((first, second) => first.start - second.start);
   structure.linkDestinations = destinationRanges.map(({ start, end }) => body.slice(start, end));
@@ -220,6 +248,38 @@ function decodeCharacterReference(value: string, marker: string | undefined): st
     return isCharacter ? String.fromCodePoint(codePoint) : '\uFFFD';
   }
   return decodeNamedCharacterReference(value) || `&${value};`;
+}
+
+/** Reference labels match ignoring case and runs of white space. */
+function normalizeLabel(label: string): string {
+  return label.replace(/[\t\n\r ]+/g, ' ').trim().toLowerCase();
+}
+
+/**
+ * The labels that `![alt][label]`, `![label][]` and `![label]` use, and the labels that the same
+ * three forms of a link use. `labelTexts` holds the bracketed text of every resolved reference or
+ * resource, so an image is one whose text starts right after its `![`; one with `(` after it is an
+ * inline resource and has no label.
+ */
+function labelsReferenced(
+  body: string,
+  labelTexts: readonly OffsetRange[],
+  referenceStrings: ReadonlyMap<number, OffsetRange>,
+  imageMarkerOffsets: ReadonlySet<number>,
+): { imageLabels: Set<string>; linkLabels: Set<string> } {
+  const imageLabels = new Set<string>();
+  const linkLabels = new Set<string>();
+  for (const text of labelTexts) {
+    if (body[text.end + 1] === '(') {
+      continue;
+    }
+    // `[` after the closing `]` starts a full or collapsed reference; `[]` has no string, so the text is the label.
+    const reference = body[text.end + 1] === '[' ? referenceStrings.get(text.end + 2) : undefined;
+    const range = reference ?? text;
+    const label = normalizeLabel(body.slice(range.start, range.end));
+    (imageMarkerOffsets.has(text.start - 2) ? imageLabels : linkLabels).add(label);
+  }
+  return { imageLabels, linkLabels };
 }
 
 /**
