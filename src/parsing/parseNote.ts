@@ -1,7 +1,8 @@
 import { deriveCreated, deriveModified } from './dates';
 import type { Dialect } from './dialect';
 import { parseYamlFrontmatter, splitFrontmatter } from './frontmatter';
-import { walkMarkdown } from './markdownStructure';
+import { dedupeLinks, extractWikilinks, linkFromDestination, type NoteLink } from './links';
+import { walkMarkdown, type MarkdownStructure } from './markdownStructure';
 import {
   createUnparsedNote,
   fileNameOf,
@@ -75,8 +76,34 @@ export function parseNoteText(rawText: string, file: FileDetails, options: Parse
     codeLangs: structure.codeLangs,
     images: structure.images,
     tables: structure.tables,
+    links: dedupeLinks([
+      ...extractWikilinks(proseText),
+      ...markdownLinksOf(options.dialect === 'obsidian' ? destinationsOutsideComments(structure, split.body) : structure.linkDestinations),
+    ]),
     termCounts,
   };
+}
+
+/** Turns link destinations into links, leaving out those that are not links; empty input gives no links. */
+function markdownLinksOf(destinations: string[]): NoteLink[] {
+  return destinations.flatMap((destination) => linkFromDestination(destination) ?? []);
+}
+
+/** A link inside `%%...%%` is hidden from readers like the rest of the comment, so it is not a link. */
+function destinationsOutsideComments(
+  structure: Pick<MarkdownStructure, 'linkDestinations' | 'linkDestinationStarts' | 'codeRanges'>,
+  body: string,
+): string[] {
+  // Blanked with same-length spaces so offsets still line up, and a `%%` in code opens no comment.
+  let bodyWithoutCode = body;
+  for (const { start, end } of structure.codeRanges) {
+    bodyWithoutCode = bodyWithoutCode.slice(0, start) + ' '.repeat(end - start) + bodyWithoutCode.slice(end);
+  }
+  const commentRanges = [...bodyWithoutCode.matchAll(OBSIDIAN_COMMENT)].map((match) => [match.index, match.index + match[0].length] as const);
+  return structure.linkDestinations.filter((_, position) => {
+    const start = structure.linkDestinationStarts[position] ?? 0;
+    return !commentRanges.some(([commentStart, commentEnd]) => start >= commentStart && start < commentEnd);
+  });
 }
 
 /** Obsidian comments hide text from readers, and callout markers are syntax, so neither counts. */

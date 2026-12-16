@@ -18,6 +18,17 @@ export interface MarkdownStructure {
   tasksOpen: number;
   tasksDone: number;
   codeLangs: string[];
+  /**
+   * Destinations of Markdown links, link reference definitions and autolinks, as written
+   * between the brackets. Images are left out. Fragments and schemes are still attached.
+   * A definition counts whether or not any text references it, because reference links
+   * carry no destination of their own.
+   */
+  linkDestinations: string[];
+  /** Where each of `linkDestinations` starts in the body, in the same order. */
+  linkDestinationStarts: number[];
+  /** Offsets of code block lines and code span text, where `%%` and other syntax is literal. */
+  codeRanges: { start: number; end: number }[];
 }
 
 export interface MarkdownOptions {
@@ -75,6 +86,9 @@ export function walkMarkdown(body: string, options: MarkdownOptions): MarkdownSt
     tasksOpen: 0,
     tasksDone: 0,
     codeLangs: [],
+    linkDestinations: [],
+    linkDestinationStarts: [],
+    codeRanges: [],
   };
   const pieces: TextPiece[] = [];
   // Code is not prose, but a heading's title keeps it: `# \`config.yaml\`` is titled config.yaml.
@@ -88,11 +102,44 @@ export function walkMarkdown(body: string, options: MarkdownOptions): MarkdownSt
   const nonProseEnterHandlers = Object.fromEntries(
     NON_PROSE_CONTAINERS.map((type) => [type, (token: Token) => void nonProseRanges.push(rangeOf(token))]),
   );
+  const destinationRanges: OffsetRange[] = [];
+  // A definition says nothing about how it is used, so the labels that references use are collected to decide afterwards.
+  const definitions: { label: string; range: OffsetRange }[] = [];
+  const labelTexts: OffsetRange[] = [];
+  const referenceStrings = new Map<number, OffsetRange>();
+  const imageMarkerOffsets = new Set<number>();
+  let definitionLabel = '';
+  const recordDestination = (token: Token) => {
+    nonProseRanges.push(rangeOf(token));
+    if (token.type === 'definitionDestination') {
+      definitions.push({ label: definitionLabel, range: rangeOf(token) });
+    } else if (!isImageDestination(body, token.start.offset)) {
+      destinationRanges.push(rangeOf(token));
+    }
+  };
+  const recordAutolink = (token: Token) => void destinationRanges.push(rangeOf(token));
 
   // The library's handler map names only core tokens, not the GFM ones (`table`, task checks).
   const collector = {
     enter: {
       ...nonProseEnterHandlers,
+      // `definitionLabelString` has a default `enter` handler, so the bracketed `definitionLabel` is used and its brackets cut off.
+      definitionLabel(token: Token) {
+        nonProseRanges.push(rangeOf(token));
+        definitionLabel = normalizeLabel(body.slice(token.start.offset + 1, token.end.offset - 1));
+      },
+      labelText(token: Token) {
+        labelTexts.push(rangeOf(token));
+      },
+      referenceString(token: Token) {
+        nonProseRanges.push(rangeOf(token));
+        referenceStrings.set(token.start.offset, rangeOf(token));
+      },
+      definitionDestination: recordDestination,
+      resourceDestination: recordDestination,
+      autolinkProtocol: recordAutolink,
+      literalAutolinkHttp: recordAutolink,
+      literalAutolinkWww: recordAutolink,
       characterEscape(token: Token) {
         openEscapeOrReference = rangeOf(token);
       },
@@ -112,8 +159,9 @@ export function walkMarkdown(body: string, options: MarkdownOptions): MarkdownSt
         const underlinesLevelOne = this.sliceSerialize(token).startsWith('=');
         (headingRanges[headingRanges.length - 1] as HeadingRange).level = underlinesLevelOne ? 1 : 2;
       },
-      labelImageMarker() {
+      labelImageMarker(token: Token) {
         structure.images++;
+        imageMarkerOffsets.add(token.start.offset);
       },
       table() {
         structure.tables++;
@@ -123,6 +171,9 @@ export function walkMarkdown(body: string, options: MarkdownOptions): MarkdownSt
       },
       taskListCheckValueUnchecked() {
         structure.tasksOpen++;
+      },
+      codeFlowValue(token: Token) {
+        structure.codeRanges.push(rangeOf(token));
       },
       codeFencedFenceInfo(this: SerializingContext, token: Token) {
         const language = this.sliceSerialize(token).trim().split(/\s+/)[0]?.toLowerCase();
@@ -138,6 +189,7 @@ export function walkMarkdown(body: string, options: MarkdownOptions): MarkdownSt
         pieces.push({ ...rangeOf(token), text: this.sliceSerialize(token) });
       },
       codeTextData(this: SerializingContext, token: Token) {
+        structure.codeRanges.push(rangeOf(token));
         codeSpanPieces.push({ ...rangeOf(token), text: this.sliceSerialize(token) });
       },
       characterEscapeValue(this: SerializingContext, token: Token) {
@@ -157,7 +209,17 @@ export function walkMarkdown(body: string, options: MarkdownOptions): MarkdownSt
     htmlExtensions: [collector],
   });
 
+  const { imageLabels, linkLabels } = labelsReferenced(body, labelTexts, referenceStrings, imageMarkerOffsets);
+  for (const { label, range } of definitions) {
+    // A definition nothing references stays, since someone wrote that link; one only images use is a picture, not a link.
+    if (linkLabels.has(label) || !imageLabels.has(label)) {
+      destinationRanges.push(range);
+    }
+  }
   // Definitions are compiled before the rest of the document, so the pieces are not in source order.
+  destinationRanges.sort((first, second) => first.start - second.start);
+  structure.linkDestinations = destinationRanges.map(({ start, end }) => body.slice(start, end));
+  structure.linkDestinationStarts = destinationRanges.map(({ start }) => start);
   pieces.sort((first, second) => first.start - second.start);
   const prosePieces = withoutRanges(pieces, mergeRanges(nonProseRanges));
   structure.proseText = joinPieces(prosePieces, body, { splitAfterLiteralHash: true });
@@ -186,6 +248,64 @@ function decodeCharacterReference(value: string, marker: string | undefined): st
     return isCharacter ? String.fromCodePoint(codePoint) : '\uFFFD';
   }
   return decodeNamedCharacterReference(value) || `&${value};`;
+}
+
+/** Reference labels match ignoring case and runs of white space. */
+function normalizeLabel(label: string): string {
+  return label.replace(/[\t\n\r ]+/g, ' ').trim().toLowerCase();
+}
+
+/**
+ * The labels that `![alt][label]`, `![label][]` and `![label]` use, and the labels that the same
+ * three forms of a link use. `labelTexts` holds the bracketed text of every resolved reference or
+ * resource, so an image is one whose text starts right after its `![`; one with `(` after it is an
+ * inline resource and has no label.
+ */
+function labelsReferenced(
+  body: string,
+  labelTexts: readonly OffsetRange[],
+  referenceStrings: ReadonlyMap<number, OffsetRange>,
+  imageMarkerOffsets: ReadonlySet<number>,
+): { imageLabels: Set<string>; linkLabels: Set<string> } {
+  const imageLabels = new Set<string>();
+  const linkLabels = new Set<string>();
+  for (const text of labelTexts) {
+    if (body[text.end + 1] === '(') {
+      continue;
+    }
+    // `[` after the closing `]` starts a full or collapsed reference; `[]` has no string, so the text is the label.
+    const reference = body[text.end + 1] === '[' ? referenceStrings.get(text.end + 2) : undefined;
+    const range = reference ?? text;
+    const label = normalizeLabel(body.slice(range.start, range.end));
+    (imageMarkerOffsets.has(text.start - 2) ? imageLabels : linkLabels).add(label);
+  }
+  return { imageLabels, linkLabels };
+}
+
+/**
+ * True for the `(url)` of `![alt](url)`: it walks back from the destination over the `(` and the
+ * balanced `[...]` and looks for the `!`. A reference definition has no `(`, so it is never an image.
+ */
+function isImageDestination(body: string, destinationStart: number): boolean {
+  let position = destinationStart - 1;
+  while (position >= 0 && /\s/.test(body[position] as string)) {
+    position--;
+  }
+  if (body[position] !== '(' || body[position - 1] !== ']') {
+    return false;
+  }
+  let depth = 0;
+  for (position -= 1; position >= 0; position--) {
+    if (body[position - 1] === '\\') {
+      continue;
+    }
+    if (body[position] === ']') {
+      depth++;
+    } else if (body[position] === '[' && --depth === 0) {
+      return body[position - 1] === '!';
+    }
+  }
+  return false;
 }
 
 function rangeOf(token: Token): OffsetRange {

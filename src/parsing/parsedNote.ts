@@ -1,3 +1,5 @@
+import type { NoteLink } from './links';
+
 export type CreatedSource = 'frontmatter' | 'filename' | 'mtime';
 
 /** Frontmatter formats the parser recognises but does not read yet. */
@@ -5,7 +7,7 @@ export type UnsupportedFrontmatter = 'toml' | 'json';
 
 /**
  * What a worker returns for one file. It is the design doc's `NoteRecord` before the
- * main thread indexes it: no `id`, no `links` (they arrive with the Links view), and
+ * main thread indexes it: no `id`, links as written rather than resolved, and
  * term counts keyed by plain strings, because only the main thread assigns term ids.
  */
 export interface ParsedNote {
@@ -39,6 +41,8 @@ export interface ParsedNote {
   codeLangs: string[];
   images: number;
   tables: number;
+  /** Distinct links in the body, as written. Resolving them needs the other notes, so the main thread does it. */
+  links: NoteLink[];
   termCounts: Map<string, number>;
 }
 
@@ -73,6 +77,7 @@ export function createUnparsedNote(
     codeLangs: [],
     images: 0,
     tables: 0,
+    links: [],
     termCounts: new Map(),
   };
 }
