@@ -85,6 +85,8 @@ interface AppState {
   filter: FilterState;
   /** Reports any filter the change adds as coming from `source`. */
   setFilter: (filter: FilterState, source: FilterSource) => void;
+  /** The file-dates toggle (F9): when on, file dates stand in for missing created dates in the Time view and the date filter. */
+  setIncludeFileDates: (includeFileDates: boolean) => void;
   themePreference: ThemePreference;
   setThemePreference: (preference: ThemePreference) => void;
   scanSettings: ScanSettings;
@@ -144,6 +146,13 @@ export const useAppStore = create<AppState>((set, get) => ({
   setFilter: (filter, source) => {
     filterAddedEvents(get().filter, filter, source).forEach(track);
     set({ filter });
+  },
+  setIncludeFileDates: (includeFileDates) => {
+    // Turning it off is a return to the default, not a use of the feature.
+    if (includeFileDates) {
+      track({ name: 'feature_used', feature: 'file_dates' });
+    }
+    set({ filter: { ...get().filter, includeFileDates } });
   },
   themePreference: loadThemePreference(browserLocalStorage()),
   setThemePreference: (preference) => {
