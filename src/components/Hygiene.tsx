@@ -1,0 +1,64 @@
+import { useAppStore } from '../appStore';
+import { HYGIENE_LABELS, LONG_FROM_WORDS, STUB_BELOW_WORDS, type HygieneFlag } from '../filtering/hygiene';
+import { SHOWN_HYGIENE_NOTES, type HygieneGroup } from '../filtering/hygieneSummary';
+import { formatCount } from '../formatting/formatNumbers';
+import { useMatchedNotes } from '../useMatchedNotes';
+import { LinkPanel, MoreRows, NoteButton, pluralize } from './Links';
+
+const HYGIENE_HINTS: Record<HygieneFlag, string> = {
+  stub: `Notes with fewer than ${formatCount(STUB_BELOW_WORDS)} words, empty notes included.`,
+  long: `Notes with ${formatCount(LONG_FROM_WORDS)} words or more.`,
+  'duplicate-title': 'Notes that share a title with another note in the folder, whatever the case.',
+  'no-frontmatter': 'Notes that start with no frontmatter block.',
+  'invalid-frontmatter': 'Notes whose frontmatter could not be read, so its fields are missing from the other views.',
+};
+
+function HygieneList({ group }: { group: HygieneGroup }) {
+  const filter = useAppStore((state) => state.filter);
+  const setFilter = useAppStore((state) => state.setFilter);
+  const selectTab = useAppStore((state) => state.selectTab);
+  const label = HYGIENE_LABELS[group.flag];
+
+  function showInNotes() {
+    setFilter({ ...filter, hygiene: group.flag }, 'chart');
+    selectTab('Notes');
+  }
+
+  return (
+    <LinkPanel id={`hygiene-${group.flag}-title`} title={`${label} (${formatCount(group.noteCount)})`} hint={HYGIENE_HINTS[group.flag]}>
+      {group.noteCount === 0 ? (
+        <p>No matching note has this problem.</p>
+      ) : (
+        <>
+          <ul className="link-list">
+            {group.notes.map((note) => (
+              <li key={note.path} className="value-name"><NoteButton path={note.path} title={note.title} /></li>
+            ))}
+          </ul>
+          <MoreRows total={group.noteCount} shown={group.notes.length} limit={SHOWN_HYGIENE_NOTES} />
+          <button type="button" onClick={showInNotes}>
+            Show {pluralize(group.noteCount, 'note')} in the Notes list
+          </button>
+        </>
+      )}
+    </LinkPanel>
+  );
+}
+
+/** Notes that need attention: stubs, very long notes, duplicate titles and frontmatter problems (V8). */
+export function Hygiene() {
+  const filterEngine = useAppStore((state) => state.scan.filterEngine);
+  const matched = useMatchedNotes();
+  const { groups } = filterEngine.aggregate('hygieneSummary', matched);
+
+  if (matched.ids.size === 0) {
+    return <p>No notes match the filter.</p>;
+  }
+  return (
+    <>
+      {groups.map((group) => (
+        <HygieneList key={group.flag} group={group} />
+      ))}
+    </>
+  );
+}

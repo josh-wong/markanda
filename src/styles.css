@@ -991,3 +991,8 @@ dialog .consent-panel {
   list-style: none;
   font-size: 0.8125rem;
 }
+
+.link-table th.heading-level-row {
+  padding-left: 1rem;
+  opacity: 0.85;
+}

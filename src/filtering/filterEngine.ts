@@ -4,6 +4,8 @@ import { countWords } from '../parsing/words';
 import { canonicalFilterKey, compareStrings, normalizeFilter, type FilterState, type NormalizedCondition, type NormalizedFilter } from './filterState';
 import { summarizeFrontmatter } from './frontmatterKeyStats';
 import { complement, emptyIdSet, intersect, union, type IdSet } from './idSet';
+import { summarizeContent } from './contentSummary';
+import { summarizeHygiene } from './hygieneSummary';
 import { summarizeLinks } from './linkSummary';
 import { summarizeTagTree } from './tagTree';
 import { summarizeTime } from './timeSummary';
@@ -145,6 +147,10 @@ const AGGREGATES = {
   wordCounts: summarizeWords,
   /** Resolved and broken links, most linked notes, orphans and external domains. */
   linkSummary: summarizeLinks,
+  /** Tasks, code blocks by language, images, tables and headings. */
+  contentSummary: summarizeContent,
+  /** The notes behind each hygiene flag. */
+  hygieneSummary: summarizeHygiene,
 } satisfies Record<string, (index: NoteIndex, ids: IdSet) => unknown>;
 
 /** 'a/b/c' gives ['a', 'a/b', 'a/b/c']. The root, '', gives nothing. */
@@ -252,6 +258,9 @@ function matchNormalized(index: NoteIndex, filter: NormalizedFilter): IdSet {
   }
   if (filter.words) {
     facetIds.push(index.wordCountRangeIds(filter.words.min, filter.words.max));
+  }
+  if (filter.hygiene) {
+    facetIds.push(index.hygieneIds(filter.hygiene));
   }
   if (filter.text !== null) {
     facetIds.push(textIds(index, filter.text));

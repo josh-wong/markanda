@@ -1,4 +1,5 @@
 import { compareStrings } from '../filtering/filterState';
+import { idsWithHygieneFlag, type HygieneFlag } from '../filtering/hygiene';
 import { emptyIdSet, fullIdSet, idSetFromIds, idSetFromSortedIds, type IdSet } from '../filtering/idSet';
 import type { ParsedNote } from '../parsing/parsedNote';
 import { buildLinkGraph, type LinkGraph } from './linkGraph';
@@ -190,6 +191,11 @@ export class NoteIndex {
       new ValueOrder(this.records.map((record) => ({ value: record.words, id: record.id }))),
     ) as ValueOrder;
     return order.idsBetween(min, max, this.noteCount);
+  }
+
+  /** Notes with the hygiene flag. A duplicate title is judged against every note in the index. */
+  hygieneIds(flag: HygieneFlag): IdSet {
+    return this.buildOnce(`hygiene\0${flag}`, () => idSetFromSortedIds(idsWithHygieneFlag(this.records, flag), this.noteCount));
   }
 
   /** Notes containing the term, which must be lowercase as the parser stores it. Empty for a term no note holds. */

@@ -4,7 +4,7 @@ import { SHOWN_BROKEN_LINKS, SHOWN_LINK_ROWS } from '../filtering/linkSummary';
 import { formatCount } from '../formatting/formatNumbers';
 import { useMatchedNotes } from '../useMatchedNotes';
 
-function NoteButton({ path, title }: { path: string; title: string }) {
+export function NoteButton({ path, title }: { path: string; title: string }) {
   const setOpenNotePath = useAppStore((state) => state.setOpenNotePath);
   return (
     <button type="button" className="link-button" title={path} onClick={() => setOpenNotePath(path)}>
@@ -13,7 +13,7 @@ function NoteButton({ path, title }: { path: string; title: string }) {
   );
 }
 
-function pluralize(count: number, singular: string, plural = `${singular}s`): string {
+export function pluralize(count: number, singular: string, plural = `${singular}s`): string {
   return `${formatCount(count)} ${count === 1 ? singular : plural}`;
 }
 
@@ -22,7 +22,7 @@ export function MoreRows({ total, shown, limit = SHOWN_LINK_ROWS }: { total: num
   return total > shown ? <p className="hint">and {formatCount(total - shown)} more, first {limit} shown</p> : null;
 }
 
-function LinkPanel({ id, title, hint, children }: { id: string; title: string; hint: string; children: ReactNode }) {
+export function LinkPanel({ id, title, hint, children }: { id: string; title: string; hint: string; children: ReactNode }) {
   return (
     <section className="panel" aria-labelledby={id}>
       <h2 id={id}>{title}</h2>

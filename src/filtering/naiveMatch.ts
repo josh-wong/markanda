@@ -1,5 +1,6 @@
 import type { ParsedNote } from '../parsing/parsedNote';
 import { countWords } from '../parsing/words';
+import { LONG_FROM_WORDS, STUB_BELOW_WORDS, type HygieneFlag } from './hygiene';
 import type { FilterState, FrontmatterCondition } from './filterState';
 
 /**
@@ -8,16 +9,17 @@ import type { FilterState, FrontmatterCondition } from './filterState';
  * Returns the paths of the matching notes, in input order.
  */
 export function naiveMatchPaths(notes: readonly ParsedNote[], filter: FilterState): string[] {
-  return notes.filter((note) => matchesNote(note, filter)).map((note) => note.path);
+  return notes.filter((note) => matchesNote(note, filter, notes)).map((note) => note.path);
 }
 
-function matchesNote(note: ParsedNote, filter: FilterState): boolean {
+function matchesNote(note: ParsedNote, filter: FilterState, allNotes: readonly ParsedNote[]): boolean {
   return (
     matchesFolders(note, filter.folders) &&
     matchesTags(note, filter.tags) &&
     filter.fm.every((condition) => matchesCondition(note, condition)) &&
     matchesDate(note, filter) &&
     matchesWords(note, filter.words) &&
+    matchesHygiene(note, filter.hygiene, allNotes) &&
     matchesText(note, filter.text)
   );
 }
@@ -101,6 +103,27 @@ function dayStartMs(isoDay: string): number | null {
   const roundTrip = new Date(midnightUtc);
   const isRealDate = roundTrip.getUTCFullYear() === year && roundTrip.getUTCMonth() === month - 1 && roundTrip.getUTCDate() === day;
   return isRealDate ? midnightUtc : null;
+}
+
+function matchesHygiene(note: ParsedNote, flag: HygieneFlag | undefined, allNotes: readonly ParsedNote[]): boolean {
+  if (flag === undefined) {
+    return true;
+  }
+  if (flag === 'duplicate-title') {
+    const titleOf = (candidate: ParsedNote) => candidate.title.trim().toLowerCase();
+    return allNotes.filter((other) => titleOf(other) === titleOf(note)).length > 1;
+  }
+  if (note.oversized || note.readError !== undefined) {
+    return false;
+  }
+  const hasFrontmatterBlock = note.fm !== null || note.fmError !== undefined || note.fmUnsupported !== undefined;
+  const isFlagged = {
+    stub: note.words < STUB_BELOW_WORDS,
+    long: note.words >= LONG_FROM_WORDS,
+    'no-frontmatter': !hasFrontmatterBlock,
+    'invalid-frontmatter': note.fmError !== undefined,
+  };
+  return isFlagged[flag];
 }
 
 function matchesWords(note: ParsedNote, words: FilterState['words']): boolean {

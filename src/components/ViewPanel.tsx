@@ -1,5 +1,7 @@
 import type { TabName } from '../tabs';
+import { Content } from './Content';
 import { Frontmatter } from './Frontmatter';
+import { Hygiene } from './Hygiene';
 import { Links } from './Links';
 import { NotesList } from './NotesList';
 import { Overview } from './Overview';
@@ -22,6 +24,10 @@ export function ViewPanel({ tab }: { tab: TabName }) {
       return <Words />;
     case 'Links':
       return <Links />;
+    case 'Content':
+      return <Content />;
+    case 'Hygiene':
+      return <Hygiene />;
     case 'Notes':
       return <NotesList />;
     default:

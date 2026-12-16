@@ -120,6 +120,9 @@ export function randomFilter(random: Random): FilterState {
   if (random() < 0.3) {
     filter.words = { min: pickSkewed([undefined, 10, 100, NaN], random), max: pickSkewed([undefined, 50, 300], random) };
   }
+  if (random() < 0.2) {
+    filter.hygiene = pickSkewed(['stub', 'duplicate-title', 'no-frontmatter', 'invalid-frontmatter', 'long'], random);
+  }
   if (random() < 0.3) {
     filter.text = pickSkewed(['alpha', 'Alpha beta', 'note 1', 'plan', '   ', '!!!', 'unknown', '日本語'], random);
   }
