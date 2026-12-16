@@ -4,7 +4,9 @@ import { countWords } from '../parsing/words';
 import { canonicalFilterKey, compareStrings, normalizeFilter, type FilterState, type NormalizedCondition, type NormalizedFilter } from './filterState';
 import { summarizeFrontmatter } from './frontmatterKeyStats';
 import { complement, emptyIdSet, intersect, union, type IdSet } from './idSet';
+import { summarizeTagTree } from './tagTree';
 import { summarizeTime } from './timeSummary';
+import { summarizeWords } from './wordCounts';
 
 /** The notes a filter matched, tagged with what it takes to memoise views on them. */
 export interface MatchedNotes {
@@ -128,6 +130,10 @@ const AGGREGATES = {
   frontmatterSummary: summarizeFrontmatter,
   /** Created and modified dates by month and day, the oldest, newest and stalest notes, and the copy detector (F9). */
   timeSummary: summarizeTime,
+  /** Tags nested on `/`, each with the notes that have it or a tag below it. */
+  tagTree: summarizeTagTree,
+  /** Every word with its occurrences and notes, most used first. Stopwords are removed by the view. */
+  wordCounts: summarizeWords,
 } satisfies Record<string, (index: NoteIndex, ids: IdSet) => unknown>;
 
 /** 'a/b/c' gives ['a', 'a/b', 'a/b/c']. The root, '', gives nothing. */
