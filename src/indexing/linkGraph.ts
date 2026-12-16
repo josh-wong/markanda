@@ -1,5 +1,5 @@
 import { compareStrings } from '../filtering/filterState';
-import type { NoteLink } from '../parsing/links';
+import { withoutSubpath, type NoteLink } from '../parsing/links';
 
 /** What the graph needs of a note, so it can be built without the rest of the record. */
 export interface LinkSource {
@@ -40,6 +40,10 @@ function isNonNoteFileLink(target: string): boolean {
   return NON_NOTE_EXTENSION.test(target) && !NOTE_EXTENSION.test(target);
 }
 
+function withoutSubpathFor(target: string, kind: NoteLink['kind']): string {
+  return kind === 'md' ? target : withoutSubpath(target);
+}
+
 export function isAttachmentTarget(target: string): boolean {
   const extension = /\.([a-z0-9]+)$/i.exec(target)?.[1]?.toLowerCase();
   return extension !== undefined && ATTACHMENT_EXTENSIONS.has(extension);
@@ -64,15 +68,16 @@ export function buildLinkGraph(notes: readonly LinkSource[]): LinkGraph {
     const missing: UnresolvedLink[] = [];
     const folder = note.path.slice(0, Math.max(note.path.lastIndexOf('/'), 0));
     for (const { target, kind } of note.links) {
-      if (kind === 'url' || isAttachmentTarget(target) || (kind === 'md' && isNonNoteFileLink(target))) {
+      if (kind === 'url' || isAttachmentTarget(withoutSubpathFor(target, kind)) || (kind === 'md' && isNonNoteFileLink(target))) {
         continue;
       }
       const targetId =
-        kind === 'md' ? resolveMarkdownLink(target, folder, idsByPathSuffix, notes) : resolveWikilink(target, folder, idsByPathSuffix, notes);
+        kind === 'md' ? resolveMarkdownLink(target, folder, idsByPathSuffix, notes) : resolveWikilinkText(target, folder, idsByPathSuffix, notes);
       if (targetId === undefined) {
-        // A folder link with no index note points at a directory, not at a missing note.
-        if (!(kind === 'md' && target.endsWith('/'))) {
-          missing.push({ target, kind });
+        const shownTarget = kind === 'md' ? target : withoutSubpath(target);
+        const isListed = missing.some((link) => link.kind === kind && link.target === shownTarget);
+        if (!isListed && !isNotANoteName(shownTarget, kind)) {
+          missing.push({ target: shownTarget, kind });
         }
       } else if (targetId !== id) {
         targetIds.add(targetId);
@@ -104,6 +109,31 @@ function indexPathSuffixes(notes: readonly LinkSource[]): Map<string, number[]> 
     }
   });
   return idsBySuffix;
+}
+
+/**
+ * Whether an unresolved target was never meant to be a note, so listing it as broken would be noise:
+ * a folder link (`docs/`, `..`) with no index note, a file the scan does not read (`[[deploy.yaml]]`),
+ * or a number, which in prose is a footnote mark or an index (`[[1]]`, `array[[0]]`). A wikilink
+ * is judged only after it failed to resolve, because a note can be named `Node.js` or `2024`.
+ */
+function isNotANoteName(target: string, kind: UnresolvedLink['kind']): boolean {
+  if (kind === 'md') {
+    return /(^|\/)\.{1,2}\/?$/.test(target) || target.endsWith('/');
+  }
+  return /^\d+$/.test(target) || isNonNoteFileLink(target);
+}
+
+/** Tries the whole text first, since a note's name can contain `#` or `^`, then the name before them. */
+function resolveWikilinkText(
+  text: string,
+  fromFolder: string,
+  idsByPathSuffix: Map<string, number[]>,
+  notes: readonly LinkSource[],
+): number | undefined {
+  const withSubpath = resolveWikilink(text, fromFolder, idsByPathSuffix, notes);
+  const name = withoutSubpath(text);
+  return withSubpath ?? (name === text ? undefined : resolveWikilink(name, fromFolder, idsByPathSuffix, notes));
 }
 
 function resolveWikilink(

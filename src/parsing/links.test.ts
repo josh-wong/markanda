@@ -3,11 +3,11 @@ import { parseFixture, parseText } from '../../fixtures/fixtureNotes';
 import { extractWikilinks, linkFromDestination } from './links';
 
 describe('extractWikilinks', () => {
-  it('keeps the target of an aliased link and drops the heading and block parts', () => {
+  it('drops the alias but keeps the heading and block parts for resolution to judge', () => {
     expect(extractWikilinks('See [[Welcome|the start]], [[Garden#Tasks]] and [[Plan^abc123]].')).toEqual([
       { target: 'Welcome', kind: 'wiki' },
-      { target: 'Garden', kind: 'wiki' },
-      { target: 'Plan', kind: 'wiki' },
+      { target: 'Garden#Tasks', kind: 'wiki' },
+      { target: 'Plan^abc123', kind: 'wiki' },
     ]);
   });
 
@@ -15,8 +15,8 @@ describe('extractWikilinks', () => {
     expect(extractWikilinks('![[diagram.png]] and [[#Tasks]]')).toEqual([{ target: 'diagram.png', kind: 'embed' }]);
   });
 
-  it('skips a target made only of digits, such as a footnote mark', () => {
-    expect(extractWikilinks('see [[1]] and array[[0]], but [[2024-01-05]] is a note')).toEqual([{ target: '2024-01-05', kind: 'wiki' }]);
+  it('keeps a target made only of digits, since a note can be named 2024', () => {
+    expect(extractWikilinks('see [[2024]]')).toEqual([{ target: '2024', kind: 'wiki' }]);
   });
 
   it('returns nothing for text without wikilinks', () => {
@@ -73,7 +73,7 @@ describe('links in a parsed note', () => {
     expect(parseFixture('edge-cases', 'broken-links.md').links).toEqual([
       { target: 'Does not exist', kind: 'wiki' },
       { target: 'missing-image.png', kind: 'embed' },
-      { target: 'Welcome', kind: 'wiki' },
+      { target: 'Welcome#No such heading', kind: 'wiki' },
       { target: './gone.md', kind: 'md' },
       { target: 'https://example.org', kind: 'url' },
     ]);

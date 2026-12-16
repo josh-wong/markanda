@@ -3,8 +3,9 @@ export type LinkKind = 'wiki' | 'md' | 'embed' | 'url';
 
 export interface NoteLink {
   /**
-   * What the note wrote, minus any `#heading` or `^block` part and, for Markdown links, minus a
-   * query. A `url` keeps its full address. It is never empty.
+   * What the note wrote. A wikilink keeps any `#heading` or `^block` part, since a note's own name
+   * can hold those characters and only resolution can tell; it is never just that part. A Markdown
+   * link is minus its query and fragment. A `url` keeps its full address. It is never empty.
    */
   target: string;
   kind: LinkKind;
@@ -12,9 +13,12 @@ export interface NoteLink {
 
 const WIKILINK = /(!?)\[\[([^\]\n]*)\]\]/g;
 const URL_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
-// `[[1]]` and `array[[0]]` are footnote marks and indexing in prose, not names a note answers to.
-const FOOTNOTE_LIKE_TARGET = /^\d+$/;
 const WEB_SCHEME = /^https?:\/\//i;
+
+/** A wikilink target without its `#heading` or `^block` part, trimmed. */
+export function withoutSubpath(wikilinkTarget: string): string {
+  return (wikilinkTarget.split(/[#^]/)[0] ?? '').trim();
+}
 
 /**
  * Wikilinks and embeds in prose text, which has code and comments already removed. Returns []
@@ -24,8 +28,8 @@ const WEB_SCHEME = /^https?:\/\//i;
 export function extractWikilinks(proseText: string): NoteLink[] {
   const links: NoteLink[] = [];
   for (const [, embedMark, inner = ''] of proseText.matchAll(WIKILINK)) {
-    const target = (inner.split('|')[0] ?? '').split(/[#^]/)[0]?.trim() ?? '';
-    if (target !== '' && !FOOTNOTE_LIKE_TARGET.test(target)) {
+    const target = (inner.split('|')[0] ?? '').trim();
+    if (withoutSubpath(target) !== '') {
       links.push({ target, kind: embedMark === '!' ? 'embed' : 'wiki' });
     }
   }

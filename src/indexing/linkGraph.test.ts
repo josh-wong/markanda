@@ -55,7 +55,39 @@ describe('wikilinks', () => {
   });
 });
 
+describe('wikilink names that look like something else', () => {
+  it('link to a note named with digits or a file extension', () => {
+    const graph = buildLinkGraph([note('a.md', wiki('2024'), wiki('Node.js')), note('2024.md'), note('Node.js.md')]);
+
+    expect(graph.outgoing[0]).toEqual([1, 2]);
+  });
+
+  it('are not broken when a number or a non-note file matches no note', () => {
+    const graph = buildLinkGraph([note('a.md', wiki('1'), wiki('deploy.yaml'), embed('page.html'), wiki('Ghost'))]);
+
+    expect(graph.unresolved[0]).toEqual([wiki('Ghost')]);
+  });
+
+  it('find a note whose name contains # before trying the name ahead of it', () => {
+    const graph = buildLinkGraph([note('a.md', wiki('C# notes'), wiki('Garden#Tasks')), note('C# notes.md'), note('Garden.md')]);
+
+    expect(graph.outgoing[0]).toEqual([1, 2]);
+  });
+
+  it('list a missing note once, without its heading, however many headings are linked', () => {
+    const graph = buildLinkGraph([note('a.md', wiki('Ghost#One'), wiki('Ghost#Two'))]);
+
+    expect(graph.unresolved[0]).toEqual([wiki('Ghost')]);
+  });
+});
+
 describe('Markdown links', () => {
+  it('skip links to a parent or current folder', () => {
+    const graph = buildLinkGraph([note('docs/a.md', md('..'), md('.'), md('../'), md('../up/..'))]);
+
+    expect(graph.unresolved[0]).toEqual([]);
+  });
+
   it('skip links to source and config files, which are not notes', () => {
     const graph = buildLinkGraph([note('docs/guide.md', md('../src/app.ts'), md('deploy.yaml'), md('page.html'), md('missing.md'))]);
 
