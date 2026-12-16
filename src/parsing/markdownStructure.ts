@@ -21,10 +21,14 @@ export interface MarkdownStructure {
   /**
    * Destinations of Markdown links, link reference definitions and autolinks, as written
    * between the brackets. Images are left out. Fragments and schemes are still attached.
+   * A definition counts whether or not any text references it, because reference links
+   * carry no destination of their own.
    */
   linkDestinations: string[];
   /** Where each of `linkDestinations` starts in the body, in the same order. */
   linkDestinationStarts: number[];
+  /** Offsets of code block lines and code span text, where `%%` and other syntax is literal. */
+  codeRanges: { start: number; end: number }[];
 }
 
 export interface MarkdownOptions {
@@ -84,6 +88,7 @@ export function walkMarkdown(body: string, options: MarkdownOptions): MarkdownSt
     codeLangs: [],
     linkDestinations: [],
     linkDestinationStarts: [],
+    codeRanges: [],
   };
   const pieces: TextPiece[] = [];
   // Code is not prose, but a heading's title keeps it: `# \`config.yaml\`` is titled config.yaml.
@@ -146,6 +151,9 @@ export function walkMarkdown(body: string, options: MarkdownOptions): MarkdownSt
       taskListCheckValueUnchecked() {
         structure.tasksOpen++;
       },
+      codeFlowValue(token: Token) {
+        structure.codeRanges.push(rangeOf(token));
+      },
       codeFencedFenceInfo(this: SerializingContext, token: Token) {
         const language = this.sliceSerialize(token).trim().split(/\s+/)[0]?.toLowerCase();
         if (language) {
@@ -160,6 +168,7 @@ export function walkMarkdown(body: string, options: MarkdownOptions): MarkdownSt
         pieces.push({ ...rangeOf(token), text: this.sliceSerialize(token) });
       },
       codeTextData(this: SerializingContext, token: Token) {
+        structure.codeRanges.push(rangeOf(token));
         codeSpanPieces.push({ ...rangeOf(token), text: this.sliceSerialize(token) });
       },
       characterEscapeValue(this: SerializingContext, token: Token) {

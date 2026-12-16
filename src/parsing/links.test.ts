@@ -74,6 +74,11 @@ describe('links in a parsed note', () => {
     expect(note.links).toEqual([{ target: 'b.md', kind: 'md' }]);
   });
 
+  it('keeps links between a %% in code and a later comment in an Obsidian note', () => {
+    const markdown = "```js\nprintf('%%');\n```\n\n[spec](spec.md)\n\nUse `%%` here.\n\n%% todo %%";
+    expect(parseText(markdown, { dialect: 'obsidian' }).links).toEqual([{ target: 'spec.md', kind: 'md' }]);
+  });
+
   it('keeps a Markdown link inside %% text in a plain folder', () => {
     const note = parseText('%%[kept](a.md)%%', { dialect: 'plain' });
     expect(note.links).toEqual([{ target: 'a.md', kind: 'md' }]);

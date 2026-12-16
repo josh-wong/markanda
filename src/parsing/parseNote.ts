@@ -2,7 +2,7 @@ import { deriveCreated, deriveModified } from './dates';
 import type { Dialect } from './dialect';
 import { parseYamlFrontmatter, splitFrontmatter } from './frontmatter';
 import { dedupeLinks, extractWikilinks, linkFromDestination, type NoteLink } from './links';
-import { walkMarkdown } from './markdownStructure';
+import { walkMarkdown, type MarkdownStructure } from './markdownStructure';
 import {
   createUnparsedNote,
   fileNameOf,
@@ -89,8 +89,16 @@ function markdownLinksOf(destinations: string[]): NoteLink[] {
 }
 
 /** A link inside `%%...%%` is hidden from readers like the rest of the comment, so it is not a link. */
-function destinationsOutsideComments(structure: { linkDestinations: string[]; linkDestinationStarts: number[] }, body: string): string[] {
-  const commentRanges = [...body.matchAll(OBSIDIAN_COMMENT)].map((match) => [match.index, match.index + match[0].length] as const);
+function destinationsOutsideComments(
+  structure: Pick<MarkdownStructure, 'linkDestinations' | 'linkDestinationStarts' | 'codeRanges'>,
+  body: string,
+): string[] {
+  // Blanked with same-length spaces so offsets still line up, and a `%%` in code opens no comment.
+  let bodyWithoutCode = body;
+  for (const { start, end } of structure.codeRanges) {
+    bodyWithoutCode = bodyWithoutCode.slice(0, start) + ' '.repeat(end - start) + bodyWithoutCode.slice(end);
+  }
+  const commentRanges = [...bodyWithoutCode.matchAll(OBSIDIAN_COMMENT)].map((match) => [match.index, match.index + match[0].length] as const);
   return structure.linkDestinations.filter((_, position) => {
     const start = structure.linkDestinationStarts[position] ?? 0;
     return !commentRanges.some(([commentStart, commentEnd]) => start >= commentStart && start < commentEnd);
