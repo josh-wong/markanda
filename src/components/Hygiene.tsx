@@ -48,7 +48,8 @@ function HygieneList({ group }: { group: HygieneGroup }) {
 /** Notes that need attention: stubs, very long notes, duplicate titles and frontmatter problems (V8). */
 export function Hygiene() {
   const filterEngine = useAppStore((state) => state.scan.filterEngine);
-  const matched = useMatchedNotes();
+  // Counting under the active hygiene flag would zero every other group after "Show in Notes".
+  const matched = useMatchedNotes('hygiene');
   const { groups } = filterEngine.aggregate('hygieneSummary', matched);
 
   if (matched.ids.size === 0) {
