@@ -12,6 +12,7 @@ import { createInProcessBatchParser } from './parsing/workerPool';
 beforeEach(() => {
   useAppStore.setState({
     activeTab: 'Overview',
+    hideStopwords: true,
     scanSettings: DEFAULT_SCAN_SETTINGS,
     openedFolder: null,
     isOpeningFolder: false,
@@ -35,6 +36,14 @@ test('selectTab switches the active tab', () => {
   useAppStore.getState().selectTab('Frontmatter');
 
   expect(useAppStore.getState().activeTab).toBe('Frontmatter');
+});
+
+test('the stopword choice survives a switch to another tab and back', () => {
+  useAppStore.getState().setHideStopwords(false);
+  useAppStore.getState().selectTab('Tags');
+  useAppStore.getState().selectTab('Words');
+
+  expect(useAppStore.getState().hideStopwords).toBe(false);
 });
 
 test('openSource keeps only the files the ignore rules allow', async () => {

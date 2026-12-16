@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useAppStore } from '../appStore';
 import { formatCount } from '../formatting/formatNumbers';
 import { useMatchedNotes } from '../useMatchedNotes';
@@ -8,7 +7,8 @@ export function Words() {
   const filterEngine = useAppStore((state) => state.scan.filterEngine);
   const matched = useMatchedNotes();
   const wordSummary = filterEngine.aggregate('wordCounts', matched);
-  const [hideStopwords, setHideStopwords] = useState(true);
+  const hideStopwords = useAppStore((state) => state.hideStopwords);
+  const setHideStopwords = useAppStore((state) => state.setHideStopwords);
   const shownWords = hideStopwords ? wordSummary.topWordsWithoutStopwords : wordSummary.topWords;
   const largestCount = shownWords[0]?.occurrences ?? 1;
 
