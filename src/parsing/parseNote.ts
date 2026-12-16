@@ -84,6 +84,7 @@ export function parseNoteText(rawText: string, file: FileDetails, options: Parse
   };
 }
 
+/** Turns link destinations into links, leaving out those that are not links; empty input gives no links. */
 function markdownLinksOf(destinations: string[]): NoteLink[] {
   return destinations.flatMap((destination) => linkFromDestination(destination) ?? []);
 }

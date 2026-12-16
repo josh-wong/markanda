@@ -51,7 +51,7 @@ export interface LinkSummary {
 /**
  * Link statistics over the matching notes. Backlinks and orphans are judged against every note,
  * since a note's backlinks do not change with the filter; the links counted and listed are the
- * ones the matching notes make.
+ * ones the matching notes make. An empty index or an empty `ids` gives zero counts and empty lists.
  */
 export function summarizeLinks(index: NoteIndex, ids: IdSet): LinkSummary {
   const graph = index.linkGraph();
