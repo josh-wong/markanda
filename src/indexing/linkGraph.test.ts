@@ -48,6 +48,13 @@ describe('wikilinks', () => {
     ]);
   });
 
+  it('Markdown links resolve to a note whose name looks like a file, and a missing one is not called broken', () => {
+    const graph = buildLinkGraph([note('a.md', md('Node.js'), md('deploy.yaml')), note('Node.js.md')]);
+
+    expect(graph.outgoing[0]).toEqual([1]);
+    expect(graph.unresolved[0]).toEqual([]);
+  });
+
   it('skip attachments, which are not notes, instead of calling them broken', () => {
     const graph = buildLinkGraph([note('a.md', embed('diagram.PNG'), wiki('Notes v1.2'))]);
 

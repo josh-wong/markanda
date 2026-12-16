@@ -71,7 +71,7 @@ export function buildLinkGraph(notes: readonly LinkSource[]): LinkGraph {
     const missing: UnresolvedLink[] = [];
     const folder = note.path.slice(0, Math.max(note.path.lastIndexOf('/'), 0));
     for (const { target, kind } of note.links) {
-      if (kind === 'url' || isAttachmentTarget(withoutSubpathFor(target, kind)) || (kind === 'md' && isNonNoteFileLink(target))) {
+      if (kind === 'url' || isAttachmentTarget(withoutSubpathFor(target, kind))) {
         continue;
       }
       const targetId =
@@ -122,7 +122,7 @@ function indexPathSuffixes(notes: readonly LinkSource[]): Map<string, number[]> 
  */
 function isNotANoteName(target: string, kind: UnresolvedLink['kind']): boolean {
   if (kind === 'md') {
-    return /(^|\/)\.{1,2}\/?$/.test(target) || target.endsWith('/');
+    return /(^|\/)\.{1,2}\/?$/.test(target) || target.endsWith('/') || isNonNoteFileLink(target);
   }
   return /^\d+$/.test(target) || isNonNoteFileLink(target);
 }
@@ -190,6 +190,7 @@ function normalizePath(path: string): string | undefined {
   return segments.join('/');
 }
 
+/** Picks the best of the notes sharing a name. `candidateIds` must not be empty: nothing is returned for an empty list. */
 function closestNote(candidateIds: readonly number[], fromFolder: string, notes: readonly LinkSource[]): number {
   if (candidateIds.length === 1) {
     return candidateIds[0] as number;
