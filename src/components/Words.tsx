@@ -1,25 +1,22 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useAppStore } from '../appStore';
-import { topWords } from '../filtering/wordCounts';
 import { formatCount } from '../formatting/formatNumbers';
 import { useMatchedNotes } from '../useMatchedNotes';
-
-const SHOWN_WORD_LIMIT = 50;
 
 /** The most used words in the filtered notes, with English stopwords hidden unless the visitor asks to see them. */
 export function Words() {
   const filterEngine = useAppStore((state) => state.scan.filterEngine);
   const matched = useMatchedNotes();
-  const wordCounts = filterEngine.aggregate('wordCounts', matched);
+  const wordSummary = filterEngine.aggregate('wordCounts', matched);
   const [hideStopwords, setHideStopwords] = useState(true);
-  const shownWords = useMemo(() => topWords(wordCounts, SHOWN_WORD_LIMIT, hideStopwords), [wordCounts, hideStopwords]);
+  const shownWords = hideStopwords ? wordSummary.topWordsWithoutStopwords : wordSummary.topWords;
   const largestCount = shownWords[0]?.occurrences ?? 1;
 
   return (
     <section className="panel" aria-labelledby="top-words-title">
       <h2 id="top-words-title">Top words</h2>
       <p className="hint">
-        Across the {formatCount(matched.ids.size)} notes in the current filter, {formatCount(wordCounts.length)} different words, common English words included.
+        Across the {formatCount(matched.ids.size)} notes in the current filter, {formatCount(wordSummary.distinctWordCount)} different words, common English words included.
       </p>
       <label className="stopword-toggle">
         <input type="checkbox" checked={hideStopwords} onChange={(event) => setHideStopwords(event.target.checked)} />

@@ -132,7 +132,7 @@ const AGGREGATES = {
   timeSummary: summarizeTime,
   /** Tags nested on `/`, each with the notes that have it or a tag below it. */
   tagTree: summarizeTagTree,
-  /** Every word with its occurrences and notes, most used first. Stopwords are removed by the view. */
+  /** The most used words with their occurrences and notes, with and without English stopwords. */
   wordCounts: summarizeWords,
 } satisfies Record<string, (index: NoteIndex, ids: IdSet) => unknown>;
 
