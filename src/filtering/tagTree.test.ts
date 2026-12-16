@@ -47,6 +47,19 @@ describe('tagTree', () => {
     expect(tree.map((node) => node.name)).toEqual(['c', 'a', 'b']);
   });
 
+  test('skips empty segments so no node has a blank name', () => {
+    const tree = tagTreeOf([note('a.md', ['/inbox']), note('b.md', ['work//todo']), note('c.md', ['done/'])]);
+
+    expect(tree.map((node) => node.path)).toEqual(['done', 'inbox', 'work']);
+    expect(tree.find((node) => node.path === 'work')?.children.map((child) => child.path)).toEqual(['work/todo']);
+  });
+
+  test('names a parent from its own tag spelling, not from a tag nested below it', () => {
+    const tree = tagTreeOf([note('a.md', ['Project/Alpha']), note('b.md', ['project'])]);
+
+    expect(tree[0]?.name).toBe('project');
+  });
+
   test('returns no nodes when no note has a tag', () => {
     expect(tagTreeOf([note('a.md', [])])).toEqual([]);
   });

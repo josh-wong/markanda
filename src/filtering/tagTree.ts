@@ -3,7 +3,7 @@ import { compareStrings } from './filterState';
 import type { IdSet } from './idSet';
 
 export interface TagTreeNode {
-  /** The last segment, spelled as on the first note that has it. */
+  /** The last segment, spelled as the flat tag list spells this path, else as first seen. */
   name: string;
   /** The whole path in lowercase, such as `project/alpha`. */
   path: string;
@@ -23,6 +23,7 @@ interface BuildingNode {
 /**
  * Nests tags on `/`, so `project/alpha` sits under `project` even when no note carries
  * `project` alone. A note counts once per node, however many of its tags fall under it.
+ * Empty segments (`a//b`, `/a`, `a/`) are skipped so no node has a blank name.
  * Returns [] when no matching note has a tag.
  */
 export function summarizeTagTree(index: NoteIndex, ids: IdSet): TagTreeNode[] {
@@ -34,10 +35,13 @@ export function summarizeTagTree(index: NoteIndex, ids: IdSet): TagTreeNode[] {
       let siblings = rootsByPath;
       let path = '';
       for (const segment of spelling.split('/')) {
+        if (segment === '') {
+          continue;
+        }
         path = path === '' ? segment.toLowerCase() : `${path}/${segment.toLowerCase()}`;
         let node = siblings.get(path);
         if (!node) {
-          node = { name: segment, path, noteCount: 0, childrenByPath: new Map() };
+          node = { name: lastSegmentOf(index.tagSpelling(path)) ?? segment, path, noteCount: 0, childrenByPath: new Map() };
           siblings.set(path, node);
         }
         if (!countedOnThisNote.has(node)) {
@@ -49,6 +53,10 @@ export function summarizeTagTree(index: NoteIndex, ids: IdSet): TagTreeNode[] {
     }
   });
   return finishedNodes(rootsByPath);
+}
+
+function lastSegmentOf(tag: string | undefined): string | undefined {
+  return tag?.split('/').pop();
 }
 
 function finishedNodes(nodesByPath: Map<string, BuildingNode>): TagTreeNode[] {
