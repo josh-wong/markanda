@@ -46,6 +46,18 @@ test('the file-dates toggle adds file dates to the created chart and lists, mark
   );
 });
 
+test('Clear all in the filter bar leaves the file-dates toggle on', async ({ page }) => {
+  await openTimeTab(page);
+  const toggle = page.getByRole('checkbox', { name: 'Include file dates as created dates' });
+  await toggle.check();
+  await page.getByRole('searchbox', { name: 'Search words in notes' }).fill('garden');
+
+  await page.getByRole('button', { name: 'Clear all' }).click();
+
+  await expect(page.getByRole('searchbox', { name: 'Search words in notes' })).toHaveValue('');
+  await expect(toggle).toBeChecked();
+});
+
 test('a list entry opens the note in the detail drawer', async ({ page }) => {
   await openTimeTab(page);
 

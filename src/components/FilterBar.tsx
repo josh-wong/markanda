@@ -41,7 +41,8 @@ export function FilterBar() {
         <strong>{matchedCount.toLocaleString('en')}</strong> of {totalCount.toLocaleString('en')} notes match
       </span>
       {isFilterApplied(filter) && (
-        <button type="button" className="link-button" onClick={() => setFilter(EMPTY_FILTER, 'bar')}>
+        // The file-dates toggle lives on the Time tab and has no chip, so clearing the chips leaves it as it is.
+        <button type="button" className="link-button" onClick={() => setFilter({ ...EMPTY_FILTER, includeFileDates: filter.includeFileDates }, 'bar')}>
           Clear all
         </button>
       )}
