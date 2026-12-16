@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useState } from 'react';
 import { useAppStore } from '../appStore';
 import type { TagTreeNode } from '../filtering/tagTree';
 import { formatCount } from '../formatting/formatNumbers';
@@ -6,32 +6,43 @@ import { useMatchedNotes } from '../useMatchedNotes';
 
 const TOP_TAG_LIMIT = 20;
 
+function TagRow({ node, largestCount }: { node: TagTreeNode; largestCount: number }) {
+  return (
+    <span className="folder-row">
+      <span className="folder-name-cell" title={node.name}>{node.name}</span>
+      <span className="folder-bar" aria-hidden="true">
+        <span style={{ width: `${(node.noteCount / largestCount) * 100}%` }} />
+      </span>
+      <span className="folder-count">{formatCount(node.noteCount)}</span>
+    </span>
+  );
+}
+
+/** Mounts the children only while the branch is open, so a collapsed tree stays cheap to rebuild on every filter change. */
+function TagBranchWithChildren({ node, largestCount }: { node: TagTreeNode; largestCount: number }) {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <details open={isOpen} onToggle={(event) => setIsOpen(event.currentTarget.open)}>
+      <summary>
+        <TagRow node={node} largestCount={largestCount} />
+      </summary>
+      {isOpen && <TagBranch nodes={node.children} largestCount={largestCount} />}
+    </details>
+  );
+}
+
 function TagBranch({ nodes, largestCount }: { nodes: TagTreeNode[]; largestCount: number }) {
   return (
     <ul className="folder-tree">
-      {nodes.map((node) => {
-        const row = (
-          <span className="folder-row">
-            <span className="folder-name-cell" title={node.name}>{node.name}</span>
-            <span className="folder-bar" aria-hidden="true">
-              <span style={{ width: `${(node.noteCount / largestCount) * 100}%` }} />
-            </span>
-            <span className="folder-count">{formatCount(node.noteCount)}</span>
-          </span>
-        );
-        return (
-          <li key={node.path}>
-            {node.children.length === 0 ? (
-              row
-            ) : (
-              <details>
-                <summary>{row}</summary>
-                <TagBranch nodes={node.children} largestCount={largestCount} />
-              </details>
-            )}
-          </li>
-        );
-      })}
+      {nodes.map((node) => (
+        <li key={node.path}>
+          {node.children.length === 0 ? (
+            <TagRow node={node} largestCount={largestCount} />
+          ) : (
+            <TagBranchWithChildren node={node} largestCount={largestCount} />
+          )}
+        </li>
+      ))}
     </ul>
   );
 }
@@ -43,7 +54,8 @@ export function Tags() {
   const tagCounts = filterEngine.aggregate('tagCounts', matched);
   const tagTree = filterEngine.aggregate('tagTree', matched);
   const largestTopCount = tagCounts[0]?.noteCount ?? 1;
-  const largestTreeCount = useMemo(() => Math.max(1, ...tagTree.map((node) => node.noteCount)), [tagTree]);
+  // The tree's roots are sorted most used first, so the first root is the largest.
+  const largestTreeCount = tagTree[0]?.noteCount ?? 1;
 
   if (tagCounts.length === 0) {
     return <p>{matched.ids.size === 0 ? 'No notes match the filter.' : 'No matching note has a tag.'}</p>;
@@ -66,7 +78,11 @@ export function Tags() {
             </li>
           ))}
         </ul>
-        {tagCounts.length > TOP_TAG_LIMIT && <p className="hint">and {formatCount(tagCounts.length - TOP_TAG_LIMIT)} more tags in the tree below</p>}
+        {tagCounts.length > TOP_TAG_LIMIT && (
+          <p className="hint">
+            and {formatCount(tagCounts.length - TOP_TAG_LIMIT)} more {tagTree.length > 0 ? 'tags in the tree below' : 'tags'}
+          </p>
+        )}
       </section>
       {tagTree.length > 0 && (
         <section className="panel" aria-labelledby="tag-tree-title">
