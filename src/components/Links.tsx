@@ -50,7 +50,7 @@ export function Links() {
           {pluralize(summary.resolvedLinkCount, 'link')} between notes, {formatCount(summary.brokenLinkCount)} broken,{' '}
           {pluralize(summary.externalLinkCount, 'external link')} and {pluralize(summary.orphanCount, 'orphan note')} across{' '}
           {pluralize(matched.ids.size, 'note')}.
-          {scanStatus === 'scanning' && ' The scan is still running, so notes linked from files not read yet show as broken.'}
+          {scanStatus === 'scanning' && ' The scan is still running, so backlinks, orphans and broken links are incomplete until it finishes.'}
         </p>
         {!hasAnyLink && <p>No matching note has a link.</p>}
       </section>

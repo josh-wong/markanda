@@ -2,6 +2,7 @@ import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseFixture } from '../../fixtures/fixtureNotes';
+import { createUnparsedNote, folderOf } from '../parsing/parsedNote';
 import { NoteIndex } from '../indexing/noteIndex';
 import { Vocabulary } from '../indexing/vocabulary';
 import { createFilterEngine } from './filterEngine';
@@ -100,5 +101,19 @@ describe('the Logseq fixture', () => {
 
     expect(summary.brokenLinks).toEqual([]);
     expect(summary.resolvedLinkCount).toBe(3);
+  });
+});
+
+describe('notes that were not read', () => {
+  it('are left out of the orphans, because their links are unknown', () => {
+    const index = new NoteIndex(new Vocabulary());
+    const file = { path: 'big.md', size: 3_000_000, lastModified: 0 };
+    index.addBatch([{ ...createUnparsedNote(file, { oversized: true }), folder: folderOf(file.path) }]);
+    index.reassignIdsByPath();
+
+    const summary = summarizeLinks(index, fullIdSet(index.noteCount));
+
+    expect(summary.orphanCount).toBe(0);
+    expect(summary.orphans).toEqual([]);
   });
 });

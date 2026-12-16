@@ -5,6 +5,7 @@ import type { IdSet } from './idSet';
 
 /** How many rows each Links list keeps, so a big folder costs no more to remember than a small one. */
 export const SHOWN_LINK_ROWS = 20;
+/** Cap on listed broken links; the total stays in `brokenLinkCount`. */
 export const SHOWN_BROKEN_LINKS = 50;
 
 export interface LinkedNote {
@@ -69,6 +70,9 @@ export function summarizeLinks(index: NoteIndex, ids: IdSet): LinkSummary {
   const linkedNotes: LinkedNote[] = [];
   const domainStats = new Map<string, { linkCount: number; noteCount: number }>();
 
+  // An unread note has no links because it was never parsed, not because it has none.
+  const wasRead = (note: { oversized?: boolean; readError?: string }) => !note.oversized && note.readError === undefined;
+
   ids.forEach((id) => {
     const note = index.notes[id];
     if (!note) {
@@ -81,7 +85,7 @@ export function summarizeLinks(index: NoteIndex, ids: IdSet): LinkSummary {
     summary.brokenLinkCount += brokenOnNote.length;
     if (backlinkCount > 0) {
       linkedNotes.push({ path: note.path, title: note.title, backlinkCount });
-    } else if (outgoingCount === 0) {
+    } else if (outgoingCount === 0 && wasRead(note)) {
       summary.orphanCount++;
       if (summary.orphans.length < SHOWN_LINK_ROWS) {
         summary.orphans.push({ path: note.path, title: note.title, backlinkCount });
