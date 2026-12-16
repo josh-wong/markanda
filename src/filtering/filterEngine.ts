@@ -58,6 +58,11 @@ export interface FrontmatterValueCount {
   noteCount: number;
 }
 
+/** A tag such as `/` has no name to show, and the tag tree leaves it out too. */
+function isOnlySeparators(tag: string): boolean {
+  return tag.replaceAll('/', '') === '';
+}
+
 /**
  * One pure function per view, from matching notes to that view's chart data. Each view
  * issue adds its own entry here.
@@ -70,6 +75,9 @@ const AGGREGATES = {
       const seenOnThisNote = new Set<string>();
       for (const tag of index.notes[id]?.tags ?? []) {
         const lowerTag = tag.toLowerCase();
+        if (isOnlySeparators(lowerTag)) {
+          continue;
+        }
         if (!seenOnThisNote.has(lowerTag)) {
           seenOnThisNote.add(lowerTag);
           countsByLowerTag.set(lowerTag, (countsByLowerTag.get(lowerTag) ?? 0) + 1);

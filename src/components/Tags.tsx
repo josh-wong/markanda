@@ -26,12 +26,15 @@ function TagBranchWithChildren({ node, largestCount }: { node: TagTreeNode; larg
       <summary>
         <TagRow node={node} largestCount={largestCount} />
       </summary>
-      {isOpen && <TagBranch nodes={node.children} largestCount={largestCount} />}
+      {isOpen && <TagBranch nodes={node.children} />}
     </details>
   );
 }
 
-function TagBranch({ nodes, largestCount }: { nodes: TagTreeNode[]; largestCount: number }) {
+/** Bars are scaled to the largest sibling, so each level stays comparable with itself. */
+function TagBranch({ nodes }: { nodes: TagTreeNode[] }) {
+  // Siblings are sorted most used first, so the first one is the largest.
+  const largestCount = nodes[0]?.noteCount ?? 1;
   return (
     <ul className="folder-tree">
       {nodes.map((node) => (
@@ -54,8 +57,6 @@ export function Tags() {
   const tagCounts = filterEngine.aggregate('tagCounts', matched);
   const tagTree = filterEngine.aggregate('tagTree', matched);
   const largestTopCount = tagCounts[0]?.noteCount ?? 1;
-  // The tree's roots are sorted most used first, so the first root is the largest.
-  const largestTreeCount = tagTree[0]?.noteCount ?? 1;
 
   if (tagCounts.length === 0) {
     return <p>{matched.ids.size === 0 ? 'No notes match the filter.' : 'No matching note has a tag.'}</p>;
@@ -88,7 +89,7 @@ export function Tags() {
         <section className="panel" aria-labelledby="tag-tree-title">
           <h2 id="tag-tree-title">Tag tree</h2>
           <p className="hint">Tags such as project/alpha nest under project. A count includes the notes of every tag below it.</p>
-          <TagBranch nodes={tagTree} largestCount={largestTreeCount} />
+          <TagBranch nodes={tagTree} />
         </section>
       )}
     </>
