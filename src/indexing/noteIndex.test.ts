@@ -36,6 +36,19 @@ test('term counts become id and count pairs from the shared vocabulary', () => {
   expect([...(secondIndex.notes[0]?.terms ?? [])]).toEqual([1, 5]);
 });
 
+test("a note's new terms get ids in code-unit order and its pairs stay in id order, not reading order", () => {
+  const vocabulary = new Vocabulary();
+  vocabulary.intern('mango');
+  const index = new NoteIndex(vocabulary);
+
+  index.addBatch([note('a.md', { termCounts: new Map([['zebra', 1], ['mango', 3], ['apple', 2]]) })]);
+
+  expect([vocabulary.termsFrom(0), [...(index.notes[0]?.terms ?? [])]]).toEqual([
+    ['mango', 'apple', 'zebra'],
+    [0, 3, 1, 2, 2, 1],
+  ]);
+});
+
 test('the generation rises on every batch merge and id reassignment', () => {
   const index = new NoteIndex(new Vocabulary());
   const generations = [index.generation];

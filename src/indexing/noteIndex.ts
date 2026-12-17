@@ -13,7 +13,7 @@ import type { Vocabulary } from './vocabulary';
 export interface NoteRecord extends Omit<ParsedNote, 'termCounts'> {
   /** Position in every id set. Valid only for the generation it was read in, so never store it. */
   id: number;
-  /** Pairs of `[termId, count, termId, count, ...]`, with ids from the session vocabulary. */
+  /** Pairs of `[termId, count, termId, count, ...]`, with ids from the index's vocabulary. */
   terms: Uint32Array;
 }
 
@@ -66,7 +66,7 @@ export class NoteIndex {
     return this.resolvedLinks.graph;
   }
 
-  /** How many different terms the session vocabulary holds. Every term id in a record is below it. */
+  /** How many different terms the index's vocabulary holds. Every term id in a record is below it. */
   get vocabularySize(): number {
     return this.vocabulary.size;
   }
@@ -83,12 +83,15 @@ export class NoteIndex {
 
   /** Gives each note the next free id, in batch order, and interns its terms into the vocabulary. */
   addBatch(parsedNotes: readonly ParsedNote[]): void {
-    for (const parsedNote of parsedNotes) {
-      const record = this.toRecord(parsedNote, this.records.length);
-      this.records.push(record);
-      this.addToPostings(record);
-    }
-    this.markChanged();
+    this.appendRecords(parsedNotes.map((parsedNote, offset) => this.toRecord(parsedNote, this.records.length + offset)));
+  }
+
+  /**
+   * Gives each note the next free id, in batch order. The notes' term ids must come from this
+   * index's vocabulary, as the cache's do, so they are kept as they are.
+   */
+  addCachedBatch(cachedNotes: readonly Omit<NoteRecord, 'id'>[]): void {
+    this.appendRecords(cachedNotes.map((cachedNote, offset) => ({ ...cachedNote, id: this.records.length + offset })));
   }
 
   /**
@@ -214,15 +217,31 @@ export class NoteIndex {
     });
   }
 
+  /**
+   * Interns the note's terms in code-unit order and keeps the pairs in id order. The parser counts
+   * terms in reading order, which the vocabulary and the record would otherwise keep, and the
+   * cache stores both, so together they would spell out the note's text.
+   */
   private toRecord(parsedNote: ParsedNote, id: number): NoteRecord {
     const { termCounts, ...fields } = parsedNote;
-    const terms = new Uint32Array(termCounts.size * 2);
-    let position = 0;
-    for (const [term, count] of termCounts) {
-      terms[position++] = this.vocabulary.intern(term);
-      terms[position++] = count;
-    }
+    const idCountPairs = [...termCounts]
+      .sort(([firstTerm], [secondTerm]) => (firstTerm < secondTerm ? -1 : 1))
+      .map(([term, count]) => [this.vocabulary.intern(term), count] as const)
+      .sort(([firstId], [secondId]) => firstId - secondId);
+    const terms = new Uint32Array(idCountPairs.length * 2);
+    idCountPairs.forEach(([termId, count], pairIndex) => {
+      terms[pairIndex * 2] = termId;
+      terms[pairIndex * 2 + 1] = count;
+    });
     return { ...fields, id, terms };
+  }
+
+  private appendRecords(records: NoteRecord[]): void {
+    for (const record of records) {
+      this.records.push(record);
+      this.addToPostings(record);
+    }
+    this.markChanged();
   }
 
   private addToPostings(record: NoteRecord): void {

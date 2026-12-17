@@ -16,6 +16,13 @@ import { countWords } from './words';
 
 export const MAX_PARSED_FILE_BYTES = 2 * 1024 * 1024;
 
+/**
+ * Part of the cache's parse settings key. Raise it whenever a parser change alters the records it
+ * returns for the same file, so every cached record is parsed again. A change to the shape of the
+ * record needs a cache schema bump instead.
+ */
+export const PARSER_VERSION = 1;
+
 export interface ParseOptions {
   dialect: Dialect;
   /** Frontmatter keys that hold tags, compared without regard to letter case. */

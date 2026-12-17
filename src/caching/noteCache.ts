@@ -1,0 +1,248 @@
+import type { FileSource, SourceFile } from '../ingestion/fileSource';
+import type { NoteRecord } from '../indexing/noteIndex';
+import { Vocabulary } from '../indexing/vocabulary';
+import { PARSER_VERSION, type ParseOptions } from '../parsing/parseNote';
+import type { CacheBackend, CachedFolder, CachedNote } from './cacheBackend';
+
+/** A cached folder that shares the scanned folder's name counts as the same folder when at least this share of its paths are listed. */
+const MIN_SHARED_PATH_FRACTION = 0.5;
+
+/**
+ * How long the cache waits for one backend call. IndexedDB can fail to answer at all, such as
+ * when another tab blocks the open, and a scan must never wait on the cache to start parsing.
+ */
+const BACKEND_TIME_LIMIT_MS = 3000;
+
+/** What a scan needs to read from the cache before parsing, and to write after. */
+export interface ScanPlan {
+  /** The vocabulary the scan's index must intern into: the folder's stored terms, which the reused notes' term ids name. */
+  vocabulary: Vocabulary;
+  /** Unchanged notes, in listing order, ready for `NoteIndex.addCachedBatch`. */
+  reusedNotes: CachedNote[];
+  /** New and changed files, plus every file when the cache cannot be used. */
+  filesToParse: SourceFile[];
+  /** Pass to `saveScan`. Null when this scan must not write, such as when IndexedDB is unavailable. */
+  target: CacheTarget | null;
+}
+
+export interface CacheTarget {
+  folder: CachedFolder;
+  /** Every path stored for the folder before the scan, so the save can delete the ones no longer listed. */
+  cachedPaths: Set<string>;
+  reusedPaths: Set<string>;
+  /** The plan's vocabulary. The terms it gains during the scan are stored after the folder's stored ones. */
+  vocabulary: Vocabulary;
+  /** How many terms the folder's stored vocabulary held when the plan read it. */
+  storedVocabularySize: number;
+  /** The folder's write count when the plan read it, so the save writes nothing if another tab saved since. */
+  storedWriteCount: number;
+  /** The cache's clear count when the plan was made. Saving after a clear would store the folder again. */
+  clearCount: number;
+}
+
+/** Everything that changes how a file parses. A record parsed under another key is never reused. */
+export function parseSettingsKey(options: ParseOptions): string {
+  return JSON.stringify([PARSER_VERSION, options.dialect, options.tagKeys, options.createdDateKey, options.modifiedDateKey]);
+}
+
+/** A folder last opened with the directory picker, whose handle can reopen it. */
+export interface ReopenableFolder {
+  rootName: string;
+  directoryHandle: FileSystemDirectoryHandle;
+}
+
+/**
+ * The note cache: decides which listed files can skip parsing, and stores each scan's notes with
+ * the folder's vocabulary. Every folder has a vocabulary of its own, and each plan reads it with
+ * the folder's notes, so another tab's writes never change what a term id means mid-scan.
+ *
+ * Calls to the backend run one at a time, so a save lands before the next scan plans. A call that
+ * runs past the time limit keeps running, but the queue stops waiting for it. Apart from `clear`,
+ * no method rejects: when the backend fails or does not answer in time, the scan parses every file.
+ */
+export class NoteCache {
+  private clearCount = 0;
+  private backendQueue: Promise<unknown> = Promise.resolve();
+
+  constructor(
+    private readonly backend: CacheBackend,
+    private readonly timeLimitMs = BACKEND_TIME_LIMIT_MS,
+  ) {}
+
+  /**
+   * Finds the folder's cached records and splits the listing into notes to reuse and files to
+   * parse. A note is reused when its path, size and file modified time all match and it was
+   * parsed under the same settings key.
+   */
+  planScan(source: FileSource, files: SourceFile[], settingsKey: string): Promise<ScanPlan> {
+    const uncachedPlan: ScanPlan = { vocabulary: new Vocabulary(), reusedNotes: [], filesToParse: files, target: null };
+    return this.runInQueue(async () => {
+      const { clearCount } = this;
+      const listedPaths = new Set(files.map((file) => file.path));
+      const { folder, cachedPaths } = await this.findFolder(source, listedPaths);
+      // A new folder starts with an empty vocabulary. Changed settings reuse no note but keep the terms, which later ids follow.
+      const snapshot = folder ? await this.backend.readFolder(folder.identity) : { notes: [], terms: [], writeCount: 0 };
+      const vocabulary = vocabularyOf(snapshot.terms);
+      const settingsMatch = folder?.parseSettingsKey === settingsKey;
+      const cachedNotesByPath = new Map(settingsMatch ? snapshot.notes.map((note) => [note.path, note]) : []);
+
+      const reusedNotes: CachedNote[] = [];
+      const filesToParse: SourceFile[] = [];
+      for (const file of files) {
+        const cachedNote = cachedNotesByPath.get(file.path);
+        if (cachedNote?.size === file.size && cachedNote.fileModified === file.lastModified) {
+          reusedNotes.push(cachedNote);
+        } else {
+          filesToParse.push(file);
+        }
+      }
+      const target: CacheTarget = {
+        folder: {
+          identity: folder?.identity ?? newFolderIdentity(),
+          rootName: source.rootName,
+          directoryHandle: source.directoryHandle ?? folder?.directoryHandle,
+          parseSettingsKey: settingsKey,
+          lastOpenedMs: Date.now(),
+        },
+        cachedPaths,
+        reusedPaths: new Set(reusedNotes.map((note) => note.path)),
+        vocabulary,
+        storedVocabularySize: snapshot.terms.length,
+        storedWriteCount: snapshot.writeCount,
+        clearCount,
+      };
+      return { vocabulary, reusedNotes, filesToParse, target };
+    }, uncachedPlan);
+  }
+
+  /**
+   * Stores the finished scan: every note that was parsed, minus those that could not be read so
+   * they are tried again, and deletes the folder's notes that are no longer listed. Writes nothing
+   * when the cache was cleared since the plan, or when another tab saved the folder since.
+   */
+  saveScan(target: CacheTarget, records: readonly NoteRecord[]): Promise<void> {
+    return this.runInQueue(async () => {
+      if (target.clearCount !== this.clearCount) {
+        return;
+      }
+      const storableRecords = records.filter((record) => record.readError === undefined);
+      const storablePaths = new Set(storableRecords.map((record) => record.path));
+      await this.backend.writeFolder({
+        folder: target.folder,
+        notesToPut: storableRecords.filter((record) => !target.reusedPaths.has(record.path)).map(withoutId),
+        pathsToDelete: [...target.cachedPaths].filter((path) => !storablePaths.has(path)),
+        expectedWriteCount: target.storedWriteCount,
+        expectedVocabularySize: target.storedVocabularySize,
+        newTerms: target.vocabulary.termsFrom(target.storedVocabularySize),
+      });
+    }, undefined);
+  }
+
+  /**
+   * Deletes everything stored. Rejects when the backend fails to delete or does not answer within
+   * the time limit. A scan planned before the clear never saves.
+   */
+  clear(): Promise<void> {
+    const cleared = this.backendQueue.then(() => {
+      this.clearCount++;
+      return withinTimeLimit(this.backend.clear(), this.timeLimitMs);
+    });
+    this.backendQueue = cleared.catch(() => {});
+    return cleared;
+  }
+
+  /** The folder most recently opened with the directory picker. Null when there is none, or the cache cannot be read. */
+  lastPickerFolder(): Promise<ReopenableFolder | null> {
+    return this.runInQueue(async () => {
+      const pickerFolders = (await this.backend.listFolders()).filter((folder) => folder.directoryHandle);
+      const latest = pickerFolders.sort((first, second) => second.lastOpenedMs - first.lastOpenedMs)[0];
+      return latest?.directoryHandle ? { rootName: latest.rootName, directoryHandle: latest.directoryHandle } : null;
+    }, null);
+  }
+
+  /** Runs after every earlier backend call. Resolves to `fallback` when this one fails or runs past the time limit. */
+  private runInQueue<Value>(operation: () => Promise<Value>, fallback: Value): Promise<Value> {
+    const run = this.backendQueue
+      .then(() => withinTimeLimit(operation(), this.timeLimitMs))
+      .catch(() => fallback);
+    this.backendQueue = run;
+    return run;
+  }
+
+  /**
+   * The cached folder this source shows, or null for a folder seen for the first time. A stored
+   * directory handle identifies a folder exactly. Without one, a folder of the same name counts
+   * only when at least half of its cached paths are listed; otherwise the scanned folder gets a
+   * new identity and the other folder's records are kept.
+   */
+  private async findFolder(
+    source: FileSource,
+    listedPaths: Set<string>,
+  ): Promise<{ folder: CachedFolder | null; cachedPaths: Set<string> }> {
+    const folders = await this.backend.listFolders();
+    const handle = source.directoryHandle;
+    const comparesHandles = typeof handle?.isSameEntry === 'function';
+    if (handle && comparesHandles) {
+      for (const folder of folders) {
+        if (folder.directoryHandle && (await isSameFolder(folder.directoryHandle, handle))) {
+          return { folder, cachedPaths: new Set(await this.backend.readPaths(folder.identity)) };
+        }
+      }
+    }
+    // A stored handle that matched nothing above belongs to a different folder of the same name.
+    const sameNameFolders = folders.filter(
+      (folder) => folder.rootName === source.rootName && !(comparesHandles && folder.directoryHandle),
+    );
+    let bestMatch: { folder: CachedFolder | null; cachedPaths: Set<string> } = { folder: null, cachedPaths: new Set() };
+    let bestSharedCount = -1;
+    for (const folder of sameNameFolders) {
+      const cachedPaths = await this.backend.readPaths(folder.identity);
+      const sharedCount = cachedPaths.filter((path) => listedPaths.has(path)).length;
+      const sharesEnough = sharedCount >= cachedPaths.length * MIN_SHARED_PATH_FRACTION;
+      if (sharesEnough && sharedCount > bestSharedCount) {
+        bestMatch = { folder, cachedPaths: new Set(cachedPaths) };
+        bestSharedCount = sharedCount;
+      }
+    }
+    return bestMatch;
+  }
+}
+
+/** Settles as `promise` does, or rejects when `timeLimitMs` passes first. */
+function withinTimeLimit<Value>(promise: Promise<Value>, timeLimitMs: number): Promise<Value> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timedOut = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error('The cache did not answer in time')), timeLimitMs);
+  });
+  return Promise.race([promise, timedOut]).finally(() => clearTimeout(timer));
+}
+
+/** A handle to a folder that was since deleted or moved can throw instead of answering. */
+async function isSameFolder(storedHandle: FileSystemDirectoryHandle, handle: FileSystemDirectoryHandle): Promise<boolean> {
+  try {
+    return await storedHandle.isSameEntry(handle);
+  } catch {
+    return false;
+  }
+}
+
+/** Throws when a stored term repeats, because two ids would then name the same term. */
+function vocabularyOf(terms: readonly string[]): Vocabulary {
+  const vocabulary = new Vocabulary();
+  terms.forEach((term) => vocabulary.intern(term));
+  if (vocabulary.size !== terms.length) {
+    throw new Error('The stored vocabulary repeats a term');
+  }
+  return vocabulary;
+}
+
+function withoutId(record: NoteRecord): CachedNote {
+  const cachedNote: Partial<NoteRecord> = { ...record };
+  delete cachedNote.id;
+  return cachedNote as CachedNote;
+}
+
+/** Random rather than derived from the folder name, which two different folders can share. */
+function newFolderIdentity(): string {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}

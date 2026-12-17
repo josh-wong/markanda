@@ -11,6 +11,14 @@ import { ViewPanel } from './components/ViewPanel';
 import { preventBrowserFileDrop } from './preventBrowserFileDrop';
 import { TAB_NAMES } from './tabs';
 
+function reusedSentence(reusedCount: number): string {
+  if (reusedCount === 0) {
+    return '';
+  }
+  const unchanged = reusedCount === 1 ? '1 was unchanged' : `${reusedCount.toLocaleString('en')} were unchanged`;
+  return ` ${unchanged} since the last scan, so ${reusedCount === 1 ? 'it came' : 'they came'} from the cache.`;
+}
+
 function ScanProgress({ scan }: { scan: ScanState }) {
   if (scan.status === 'failed') {
     return <p role="alert">{scan.error}</p>;
@@ -28,7 +36,7 @@ function ScanProgress({ scan }: { scan: ScanState }) {
             Parsed {scan.filesParsed.toLocaleString('en')} of {noteCount} notes…
           </>
         ) : (
-          `Parsed ${noteCount} notes.`
+          `Parsed ${noteCount} notes.${reusedSentence(scan.reusedCount)}`
         )}
       </p>
       {scan.unreadableCount > 0 && (

@@ -1,7 +1,8 @@
-import { useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { track } from '../analytics';
 import { useAppStore } from '../appStore';
-import { sourceFromDrop } from '../ingestion/openFolder';
+import type { ReopenableFolder } from '../caching/noteCache';
+import { isDirectoryPickerAvailable, reopenWithHandle, sourceFromDrop } from '../ingestion/openFolder';
 import { SOURCE_URL } from '../siteLinks';
 import { BraveHint } from './BraveHint';
 import { useFolderChooser } from './useFolderChooser';
@@ -21,9 +22,31 @@ export function FirstRunScreen({ consentPanel }: FirstRunScreenProps) {
   const reportOpenFolderError = useAppStore((state) => state.reportOpenFolderError);
   const { chooseFolder, chooseWithFolderInput, folderInput, hasDirectoryPicker } = useFolderChooser();
   const isOpeningFolder = useAppStore((state) => state.isOpeningFolder);
+  const reopenableFolder = useAppStore((state) => state.reopenableFolder);
+  const loadReopenableFolder = useAppStore((state) => state.loadReopenableFolder);
   const [isDragOver, setIsDragOver] = useState(false);
   // dragenter and dragleave also fire for every child the pointer crosses, so count them.
   const dragDepthRef = useRef(0);
+
+  useEffect(() => {
+    // A kept handle is useless where the picker, and with it the permission prompt, is missing.
+    if (isDirectoryPickerAvailable()) {
+      void loadReopenableFolder();
+    }
+  }, [loadReopenableFolder]);
+
+  async function reopen({ rootName, directoryHandle }: ReopenableFolder) {
+    try {
+      const source = await reopenWithHandle(directoryHandle);
+      if (!source) {
+        reportOpenFolderError(`Markanda needs permission to read ${rootName}. Allow it, or choose the folder again.`);
+        return;
+      }
+      await openSource(source);
+    } catch (error) {
+      reportOpenFolderError(error instanceof Error ? error.message : `Could not reopen ${rootName}.`);
+    }
+  }
 
   function openFromDrop(event: DragEvent<HTMLElement>) {
     event.preventDefault();
@@ -77,6 +100,11 @@ export function FirstRunScreen({ consentPanel }: FirstRunScreenProps) {
         <button type="button" className="primary-button" onClick={() => void chooseFolder()}>
           Choose folder
         </button>
+        {reopenableFolder && (
+          <button type="button" onClick={() => void reopen(reopenableFolder)}>
+            Reopen {reopenableFolder.rootName}
+          </button>
+        )}
         {hasDirectoryPicker && (
           <button type="button" className="link-button" onClick={chooseWithFolderInput}>
             Use the folder input instead
@@ -93,6 +121,10 @@ export function FirstRunScreen({ consentPanel }: FirstRunScreenProps) {
         <h2 id="privacy-title">What stays on your device</h2>
         <ul>
           <li>Files are read in your browser and never leave it. Your notes are never changed.</li>
+          <li>
+            Summaries of parsed notes, never their text, are kept in this browser so folders reopen faster. Clear them
+            in Settings.
+          </li>
           <li>
             The source is public on GitHub, so you can check it or build your own copy to run offline.{' '}
             <a href={SOURCE_URL}>View source</a>

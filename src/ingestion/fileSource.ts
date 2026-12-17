@@ -24,6 +24,8 @@ export interface ListOptions {
 export interface FileSource {
   rootName: string;
   kind: FileSourceKind;
+  /** Only the directory picker gives one. The cache uses it to recognise the folder and reopen it on a later visit. */
+  directoryHandle?: FileSystemDirectoryHandle;
   /** Yields every file under the root, minus the folders `shouldSkipFolder` rejects. */
   list(options?: ListOptions): AsyncIterable<SourceFile>;
   /**
