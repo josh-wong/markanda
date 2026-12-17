@@ -135,6 +135,6 @@ describe('the hygiene filter facet', () => {
     const filter = { ...EMPTY_FILTER, hygiene: 'duplicate-title' as const };
     const countOf = (flag: HygieneFlag, matched: ReturnType<typeof engine.match>) =>
       engine.aggregate('hygieneSummary', matched).groups.find((group) => group.flag === flag)!.noteCount;
-    expect([countOf('stub', engine.match(filter)), countOf('stub', engine.match(withoutFacet(filter, 'hygiene')))]).toEqual([0, 3]);
+    expect([countOf('no-frontmatter', engine.match(filter)), countOf('no-frontmatter', engine.match(withoutFacet(filter, 'hygiene')))]).toEqual([2, 3]);
   });
 });
