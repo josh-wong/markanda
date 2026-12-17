@@ -69,6 +69,24 @@ describe('duplicate titles', () => {
     expect(pathsWithFlag(index, 'duplicate-title')).toEqual(['a.md', 'b.md']);
   });
 
+  it('flag two notes whose real H1 equals their file name', () => {
+    const index = indexOf([parseText('# Meeting', {}, 'a/Meeting.md'), parseText('# Meeting', {}, 'b/Meeting.md')]);
+    expect(pathsWithFlag(index, 'duplicate-title')).toEqual(['a/Meeting.md', 'b/Meeting.md']);
+  });
+
+  it('flag two notes whose frontmatter title equals their file name', () => {
+    const index = indexOf([
+      parseText('---\ntitle: Meeting\n---\nBody.', {}, 'a/Meeting.md'),
+      parseText('---\ntitle: Meeting\n---\nBody.', {}, 'b/Meeting.md'),
+    ]);
+    expect(pathsWithFlag(index, 'duplicate-title')).toEqual(['a/Meeting.md', 'b/Meeting.md']);
+  });
+
+  it('do not match a real title against a file name title with the same text', () => {
+    const index = indexOf([parseText('# Meeting', {}, 'a/Meeting.md'), parseText('Body.', {}, 'b/Meeting.md')]);
+    expect(pathsWithFlag(index, 'duplicate-title')).toEqual([]);
+  });
+
   it('skip notes titled only by their file name, such as several index.md files', () => {
     const index = indexOf([parseText('Intro.', {}, 'a/index.md'), parseText('Intro.', {}, 'b/index.md')]);
     expect(pathsWithFlag(index, 'duplicate-title')).toEqual([]);

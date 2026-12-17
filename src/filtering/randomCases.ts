@@ -1,4 +1,4 @@
-import { createUnparsedNote, folderOf, type CreatedSource, type ParsedNote } from '../parsing/parsedNote';
+import { createUnparsedNote, folderOf, type CreatedSource, type ParsedNote, type TitleSource } from '../parsing/parsedNote';
 import type { FilterState, FrontmatterCondition } from './filterState';
 
 /**
@@ -35,6 +35,7 @@ const TERMS = ['the', 'alpha', 'beta', 'gamma', '日本語', 'delta', 'rare'];
 const STATUSES: unknown[] = ['draft', 'done', 'Draft', null, true, 1, '1', NaN, ''];
 const DAYS = ['2025-01-01', '2025-06-15', '2025-12-31', '2026-01-01', '2026-03-10', '2026-07-04'];
 const CREATED_SOURCES: CreatedSource[] = ['frontmatter', 'mtime', 'filename'];
+const TITLE_SOURCES: TitleSource[] = ['h1', 'frontmatter', 'filename'];
 const FIRST_MS = Date.UTC(2025, 0, 1);
 const SPAN_MS = 2 * 365 * 86_400_000;
 
@@ -64,6 +65,7 @@ function randomNote(noteNumber: number, random: Random): ParsedNote {
     ...createUnparsedNote({ path, size: 0, lastModified: 0 }, {}),
     folder: folderOf(path),
     title: random() < 0.5 ? `Note ${noteNumber}` : `${pickSkewed(TERMS, random)} plan`,
+    titleSource: pickSkewed(TITLE_SOURCES, random),
     created: FIRST_MS + Math.floor(random() * SPAN_MS),
     createdSource: pickSkewed(CREATED_SOURCES, random),
     modified: FIRST_MS + Math.floor(random() * SPAN_MS),

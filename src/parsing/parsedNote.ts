@@ -1,5 +1,8 @@
 import type { NoteLink } from './links';
 
+/** Where a note's title came from. Only a frontmatter or H1 title is a real title. */
+export type TitleSource = 'frontmatter' | 'h1' | 'filename';
+
 export type CreatedSource = 'frontmatter' | 'filename' | 'mtime';
 
 /** Frontmatter formats the parser recognises but does not read yet. */
@@ -15,6 +18,7 @@ export interface ParsedNote {
   /** Parent path, '' for a file in the root. */
   folder: string;
   title: string;
+  titleSource: TitleSource;
   size: number;
   created: number;
   createdSource: CreatedSource;
@@ -61,6 +65,7 @@ export function createUnparsedNote(
     path: file.path,
     folder: folderOf(file.path),
     title: titleFromFileName(file.path),
+    titleSource: 'filename',
     size: file.size,
     created: file.lastModified,
     createdSource: 'mtime',

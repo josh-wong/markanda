@@ -194,6 +194,15 @@ describe('body structure', () => {
     expect(parseText(text, { dialect: 'obsidian' }).termCounts.has('hiddenmath')).toBe(false);
   });
 
+  test.each([
+    ['a frontmatter title wins over an H1', '---\ntitle: From fm\n---\n# From H1', 'From fm', 'frontmatter'],
+    ['an H1 is used when there is no frontmatter title', '# From H1', 'From H1', 'h1'],
+    ['an H1 equal to the file name still counts as an H1', '# Note', 'Note', 'h1'],
+    ['the file name is used when there is no title or H1', 'Just text.', 'Note', 'filename'],
+  ])('%s', (_scenario, text, title, titleSource) => {
+    expect(parseText(text, {}, 'Note.md')).toMatchObject({ title, titleSource });
+  });
+
   test('an empty file gives a record of zeros and the file name as its title', () => {
     const note = parseText('', {}, 'folder/Empty note.md');
 

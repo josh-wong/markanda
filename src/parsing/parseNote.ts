@@ -37,6 +37,21 @@ export function parseUnreadableFile(file: FileDetails, reason: string): ParsedNo
   return createUnparsedNote(file, { readError: reason });
 }
 
+/** Frontmatter title first, then the first H1, then the file name. */
+function deriveTitle(
+  frontmatterTitle: unknown,
+  firstHeadingOneText: string | null,
+  path: string,
+): Pick<ParsedNote, 'title' | 'titleSource'> {
+  if (typeof frontmatterTitle === 'string' && frontmatterTitle.trim() !== '') {
+    return { title: frontmatterTitle.trim(), titleSource: 'frontmatter' };
+  }
+  if (firstHeadingOneText) {
+    return { title: firstHeadingOneText, titleSource: 'h1' };
+  }
+  return { title: titleFromFileName(path), titleSource: 'filename' };
+}
+
 /**
  * Parses decoded file text into one record. Never throws on odd content: a YAML error
  * lands in `fmError` and the body is still counted. Empty text gives a record of zeros.
@@ -51,15 +66,13 @@ export function parseNoteText(rawText: string, file: FileDetails, options: Parse
   const { words, chars, termCounts } = countWords(wikilinksToDisplayText(proseText));
 
   const fileName = fileNameOf(file.path);
-  const frontmatterTitle = yaml.fm?.title;
+  const title = deriveTitle(yaml.fm?.title, structure.firstHeadingOneText, file.path);
   const created = deriveCreated(yaml.fm, fileName, file.lastModified, options);
 
   return {
     path: file.path,
     folder: folderOf(file.path),
-    title:
-      (typeof frontmatterTitle === 'string' && frontmatterTitle.trim() !== '' ? frontmatterTitle.trim() : null) ??
-      (structure.firstHeadingOneText || titleFromFileName(file.path)),
+    ...title,
     size: file.size,
     ...created,
     modified: deriveModified(yaml.fm, file.lastModified, options),
