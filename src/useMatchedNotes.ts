@@ -6,8 +6,9 @@ import { withoutFacet, type Facet } from './filtering/filterState';
 /**
  * The notes the global filter matches. Views call this, so they all read one memoised match.
  * `ignoredFacet` leaves one facet out, for a view that lists the choices that facet offers.
+ * It is a string facet only: an object would be a new memo dependency on every render.
  */
-export function useMatchedNotes(ignoredFacet?: Facet): MatchedNotes {
+export function useMatchedNotes(ignoredFacet?: Exclude<Facet, { fmKey: string }>): MatchedNotes {
   const filterEngine = useAppStore((state) => state.scan.filterEngine);
   const indexGeneration = useAppStore((state) => state.scan.indexGeneration);
   const filter = useAppStore((state) => state.filter);

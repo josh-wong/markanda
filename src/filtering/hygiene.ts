@@ -22,6 +22,7 @@ function wasRead(note: NoteRecord): boolean {
   return !note.oversized && note.readError === undefined;
 }
 
+/** Two titles are duplicates when this matches. Blank titles all normalise to '' and so count as duplicates. */
 export function normalizedTitle(title: string): string {
   return title.trim().toLowerCase();
 }

@@ -53,7 +53,7 @@ export function describeFilterChips(filter: FilterState): FilterChip[] {
     chips.push({ id: 'words', facet: 'words', label: describeWords(filter.words), removeFrom: removeWords });
   }
   if (filter.hygiene) {
-    chips.push({ id: 'hygiene', facet: 'hygiene', label: HYGIENE_LABELS[filter.hygiene], removeFrom: removeHygiene });
+    chips.push({ id: `hygiene:${filter.hygiene}`, facet: 'hygiene', label: HYGIENE_LABELS[filter.hygiene], removeFrom: removeHygiene });
   }
   return chips;
 }
