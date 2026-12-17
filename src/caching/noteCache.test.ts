@@ -203,7 +203,7 @@ test('clear deletes every stored value', async () => {
 
   await cache.clear();
 
-  expect([await backend.listFolders(), await backend.vocabularySize(), backend.storedValues()]).toEqual([[], 0, [[]]]);
+  expect(backend.storedValues()).toEqual([]);
 });
 
 test('a scan planned before a clear saves nothing after it', async () => {
@@ -216,28 +216,50 @@ test('a scan planned before a clear saves nothing after it', async () => {
   await cache.clear();
   await cache.saveScan(plan.target!, index.notes);
 
-  expect([await backend.listFolders(), await backend.vocabularySize()]).toEqual([[], 0]);
+  expect(backend.storedValues()).toEqual([]);
 });
 
-test('a tab whose new term ids clash with ones another tab stored stops reusing and saving', async () => {
+test('a save planned before another tab saved the same folder writes nothing, and the next scan reads the right words', async () => {
   const backend = createMemoryCacheBackend();
   const otherTab = new NoteCache(backend);
   const thisTab = new NoteCache(backend);
-  await scanWithCache(otherTab, folderNamed('Garden'), filesOf(GARDEN));
-  // This tab interns terms of its own, then the other tab stores different terms under the same ids.
-  const plan = await thisTab.planScan(folderNamed('Recipes'), filesOf({ 'Soup.md': 'Onion soup.' }), SETTINGS_KEY);
+  await scanWithCache(otherTab, folderNamed('Garden'), filesOf(withoutPaths(GARDEN, 'Projects/Shed.md')));
+  const plan = await thisTab.planScan(folderNamed('Garden'), filesOf({ ...GARDEN, 'Projects/Shed.md': 'Paint the fence.' }), SETTINGS_KEY);
   const index = new NoteIndex(plan.vocabulary);
+  index.addCachedBatch(plan.reusedNotes);
   index.addBatch(await parseBatch(await toBatchFiles(plan.filesToParse), OPTIONS));
-  await scanWithCache(otherTab, folderNamed('Shed'), filesOf({ 'Tools.md': 'Hammer and saw.' }));
+  // The other tab stores different terms under the ids this tab just gave "paint" and "fence".
+  await scanWithCache(otherTab, folderNamed('Garden'), filesOf(GARDEN));
   await thisTab.saveScan(plan.target!, index.notes);
 
-  const replan = await thisTab.planScan(folderNamed('Garden'), filesOf(GARDEN), SETTINGS_KEY);
+  const rescan = await scanWithCache(thisTab, folderNamed('Garden'), filesOf(GARDEN));
 
-  expect([replan.reusedNotes, replan.target, (await backend.listFolders()).map((folder) => folder.rootName).sort()]).toEqual([
-    [],
-    null,
-    ['Garden', 'Shed'],
-  ]);
+  const shed = rescan.index.noteAtPath('Projects/Shed.md')!;
+  expect([rescan.parsedPaths, wordsOf(rescan.index, shed)]).toEqual([[], ['a×1', 'build×1', 'for×1', 'shed×1', 'the×1', 'tools×1']]);
+});
+
+test('a folder that another tab cleared and stored again is read with its own terms', async () => {
+  const backend = createMemoryCacheBackend();
+  const otherTab = new NoteCache(backend);
+  const thisTab = new NoteCache(backend);
+  await scanWithCache(thisTab, folderNamed('Garden'), filesOf(GARDEN));
+  await otherTab.clear();
+  const shed = { 'Tools.md': 'Hammer and saw.' };
+  await scanWithCache(otherTab, folderNamed('Shed'), filesOf(shed));
+
+  const scan = await scanWithCache(thisTab, folderNamed('Shed'), filesOf(shed));
+
+  expect([scan.reusedPaths, wordsOf(scan.index, scan.index.notes[0]!)]).toEqual([['Tools.md'], ['and×1', 'hammer×1', 'saw×1']]);
+});
+
+test("a folder's vocabulary holds only its own notes' terms, not another folder's", async () => {
+  const backend = createMemoryCacheBackend();
+  await scanWithCache(new NoteCache(backend), folderNamed('Garden'), filesOf(GARDEN));
+  await scanWithCache(new NoteCache(backend), folderNamed('Shed'), filesOf({ 'Tools.md': 'Hammer and saw.' }));
+
+  const plan = await new NoteCache(backend).planScan(folderNamed('Shed'), filesOf({ 'Tools.md': 'Hammer and saw.' }), SETTINGS_KEY);
+
+  expect(plan.vocabulary.termsFrom(0)).toEqual(['and', 'hammer', 'saw']);
 });
 
 /** The stored terms and each stored note's term id and count pairs, in the order they are stored. */

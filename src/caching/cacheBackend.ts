@@ -18,30 +18,37 @@ export interface CachedFolder {
   lastOpenedMs: number;
 }
 
+/**
+ * A folder's notes and vocabulary from a single read, so every term id in the notes names a term
+ * in `terms`. Each folder has a vocabulary of its own, which holds only terms its notes used.
+ */
+export interface FolderSnapshot {
+  notes: CachedNote[];
+  /** The folder's terms in id order. */
+  terms: string[];
+}
+
 export interface FolderWrite {
   folder: CachedFolder;
   notesToPut: CachedNote[];
   pathsToDelete: string[];
-  /** The number of terms the stored vocabulary must hold before the write, so `newTerms` get the right ids. */
+  /** The number of terms the folder's stored vocabulary must hold before the write, so `newTerms` get the right ids. */
   expectedVocabularySize: number;
   /** Terms with ids from `expectedVocabularySize` up, in id order. */
   newTerms: string[];
 }
 
-/** Where the cache keeps its three stores: folder entries and settings, notes, and the vocabulary. */
+/** Where the cache keeps its three stores: folder entries and settings, notes, and the vocabularies. */
 export interface CacheBackend {
   listFolders(): Promise<CachedFolder[]>;
   /** The paths of every note stored for the folder. Empty for an unknown identity. */
   readPaths(identity: string): Promise<string[]>;
-  /** Every note stored for the folder. Empty for an unknown identity. */
-  readNotes(identity: string): Promise<CachedNote[]>;
-  /** How many terms the stored vocabulary holds. Every term id in a stored note is below it. */
-  vocabularySize(): Promise<number>;
-  /** The stored terms with ids from `firstId` up, in id order. Expects `firstId` to be a size an earlier write left. */
-  readTerms(firstId: number): Promise<string[]>;
+  /** Every note and term stored for the folder, read together. Both empty for an unknown identity. */
+  readFolder(identity: string): Promise<FolderSnapshot>;
   /**
-   * Applies the whole write at once. Returns false and writes nothing when the stored vocabulary
-   * no longer holds `expectedVocabularySize` terms, because another tab wrote or cleared it.
+   * Applies the whole write at once. Returns false and writes nothing when the folder's stored
+   * vocabulary no longer holds `expectedVocabularySize` terms, because another tab wrote or
+   * cleared it.
    */
   writeFolder(write: FolderWrite): Promise<boolean>;
   /** Deletes every folder entry, note and term. */
@@ -55,19 +62,21 @@ export interface CacheBackend {
 export function createMemoryCacheBackend(): CacheBackend & { storedValues(): unknown[] } {
   const folders = new Map<string, CachedFolder>();
   const notesByFolder = new Map<string, Map<string, CachedNote>>();
-  let terms: string[] = [];
+  const termsByFolder = new Map<string, string[]>();
 
   return {
     listFolders: async () => [...folders.values()].map((folder) => ({ ...folder })),
     readPaths: async (identity) => [...(notesByFolder.get(identity)?.keys() ?? [])],
-    readNotes: async (identity) => [...(notesByFolder.get(identity)?.values() ?? [])].map((note) => structuredClone(note)),
-    vocabularySize: async () => terms.length,
-    readTerms: async (firstId) => terms.slice(firstId),
+    readFolder: async (identity) => ({
+      notes: [...(notesByFolder.get(identity)?.values() ?? [])].map((note) => structuredClone(note)),
+      terms: [...(termsByFolder.get(identity) ?? [])],
+    }),
     async writeFolder({ folder, notesToPut, pathsToDelete, expectedVocabularySize, newTerms }) {
+      const terms = termsByFolder.get(folder.identity) ?? [];
       if (terms.length !== expectedVocabularySize) {
         return false;
       }
-      terms = [...terms, ...newTerms];
+      termsByFolder.set(folder.identity, [...terms, ...newTerms]);
       folders.set(folder.identity, { ...folder });
       const notes = notesByFolder.get(folder.identity) ?? new Map<string, CachedNote>();
       notesByFolder.set(folder.identity, notes);
@@ -78,13 +87,13 @@ export function createMemoryCacheBackend(): CacheBackend & { storedValues(): unk
     async clear() {
       folders.clear();
       notesByFolder.clear();
-      terms = [];
+      termsByFolder.clear();
     },
     /** Everything stored, handles left out because they are not clonable outside a browser. */
     storedValues: () => [
       ...[...folders.values()].map((folder) => ({ ...folder, directoryHandle: undefined })),
       ...[...notesByFolder.values()].flatMap((notes) => [...notes.values()]),
-      terms,
+      ...termsByFolder.values(),
     ],
   };
 }

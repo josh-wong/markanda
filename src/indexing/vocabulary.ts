@@ -1,8 +1,8 @@
 /**
- * Maps each term to a dense numeric id. The note cache owns one, which every scan interns into,
- * so ids stay valid across scans and for cached records; it only grows, until Clear cache
- * replaces it. Workers never see it: the main thread interns the plain-string counts each
- * batch returns.
+ * Maps each term to a dense numeric id. Each scan interns into one, which the note cache builds
+ * from the folder's stored terms, so ids stay valid for the folder's cached records; it only
+ * grows. Workers never see it: the main thread interns the plain-string counts each batch
+ * returns.
  */
 export class Vocabulary {
   private readonly idsByTerm = new Map<string, number>();

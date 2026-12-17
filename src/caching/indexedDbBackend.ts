@@ -6,23 +6,23 @@ const DATABASE_NAME = 'markanda-cache';
  * Raise it when the shape of a stored record changes. Opening at a new version discards every
  * store, folder entries and vocabulary included, so no record outlives the code that wrote it.
  */
-const SCHEMA_VERSION = 1;
-const VOCABULARY_SIZE_KEY = 'vocabularySize';
+const SCHEMA_VERSION = 2;
 const FOLDER_KEY_PREFIX = 'folder:';
+const VOCABULARY_SIZE_KEY_PREFIX = 'vocabularySize:';
 
 interface CacheSchema extends DBSchema {
-  /** Folder entries under `folder:` plus their identity, and the stored vocabulary's size. */
+  /** Folder entries under `folder:` and each folder's vocabulary size under `vocabularySize:`, both plus the folder identity. */
   meta: { key: string; value: CachedFolder | number };
   /** Keyed by folder identity plus path, so one key range holds exactly one folder's notes. */
   notes: { key: [string, string]; value: CachedNote };
-  /** Terms in id order, in chunks keyed by the id of their first term: one chunk per write. */
-  vocab: { key: number; value: string[] };
+  /** Each folder's terms in id order, in chunks keyed by folder identity plus the id of their first term: one chunk per write. */
+  vocab: { key: [string, number]; value: string[] };
 }
 
 type CacheDatabase = IDBPDatabase<CacheSchema>;
 
-/** Every key of one folder: an array key sorts after its own prefix, and any string sorts before any array. */
-function folderNoteKeys(identity: string): IDBKeyRange {
+/** Every key of one folder: an array key sorts after its own prefix, and any string or number sorts before any array. */
+function folderKeys(identity: string): IDBKeyRange {
   return IDBKeyRange.bound([identity], [identity, []]);
 }
 
@@ -61,34 +61,36 @@ export function createIndexedDbBackend(): CacheBackend {
       return (await (await database()).getAll('meta', folderKeys)) as CachedFolder[];
     },
     async readPaths(identity) {
-      const keys = await (await database()).getAllKeys('notes', folderNoteKeys(identity));
+      const keys = await (await database()).getAllKeys('notes', folderKeys(identity));
       return keys.map(([, path]) => path);
     },
-    async readNotes(identity) {
-      return (await database()).getAll('notes', folderNoteKeys(identity));
-    },
-    async vocabularySize() {
-      return ((await (await database()).get('meta', VOCABULARY_SIZE_KEY)) as number | undefined) ?? 0;
-    },
-    async readTerms(firstId) {
-      const transaction = (await database()).transaction('vocab');
-      const [chunkStarts, chunks] = await Promise.all([
-        transaction.store.getAllKeys(IDBKeyRange.lowerBound(firstId)),
-        transaction.store.getAll(IDBKeyRange.lowerBound(firstId)),
+    /** Rejects when the folder's chunks leave a gap or disagree with its stored size, so the scan parses every file. */
+    async readFolder(identity) {
+      const transaction = (await database()).transaction(['meta', 'notes', 'vocab']);
+      const vocab = transaction.objectStore('vocab');
+      const [storedVocabularySize, notes, chunkKeys, chunks] = await Promise.all([
+        transaction.objectStore('meta').get(`${VOCABULARY_SIZE_KEY_PREFIX}${identity}`) as Promise<number | undefined>,
+        transaction.objectStore('notes').getAll(folderKeys(identity)),
+        vocab.getAllKeys(folderKeys(identity)),
+        vocab.getAll(folderKeys(identity)),
       ]);
       const terms: string[] = [];
       chunks.forEach((chunk, index) => {
-        if (chunkStarts[index] !== firstId + terms.length) {
+        if (chunkKeys[index]?.[1] !== terms.length) {
           throw new Error('The stored vocabulary has a gap');
         }
         terms.push(...chunk);
       });
-      return terms;
+      if (terms.length !== (storedVocabularySize ?? 0)) {
+        throw new Error('The stored vocabulary does not match its size');
+      }
+      return { notes, terms };
     },
     async writeFolder({ folder, notesToPut, pathsToDelete, expectedVocabularySize, newTerms }) {
       const transaction = (await database()).transaction(['meta', 'notes', 'vocab'], 'readwrite');
       const meta = transaction.objectStore('meta');
-      const storedVocabularySize = ((await meta.get(VOCABULARY_SIZE_KEY)) as number | undefined) ?? 0;
+      const vocabularySizeKey = `${VOCABULARY_SIZE_KEY_PREFIX}${folder.identity}`;
+      const storedVocabularySize = ((await meta.get(vocabularySizeKey)) as number | undefined) ?? 0;
       if (storedVocabularySize !== expectedVocabularySize) {
         await transaction.done;
         return false;
@@ -101,8 +103,8 @@ export function createIndexedDbBackend(): CacheBackend {
         ...notesToPut.map((note) => notes.put(note, [folder.identity, note.path])),
       ];
       if (newTerms.length > 0) {
-        requests.push(transaction.objectStore('vocab').put(newTerms, expectedVocabularySize));
-        requests.push(meta.put(expectedVocabularySize + newTerms.length, VOCABULARY_SIZE_KEY));
+        requests.push(transaction.objectStore('vocab').put(newTerms, [folder.identity, expectedVocabularySize]));
+        requests.push(meta.put(expectedVocabularySize + newTerms.length, vocabularySizeKey));
       }
       await Promise.all([...requests, transaction.done]);
       return true;

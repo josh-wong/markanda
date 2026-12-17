@@ -13,7 +13,7 @@ import type { Vocabulary } from './vocabulary';
 export interface NoteRecord extends Omit<ParsedNote, 'termCounts'> {
   /** Position in every id set. Valid only for the generation it was read in, so never store it. */
   id: number;
-  /** Pairs of `[termId, count, termId, count, ...]`, with ids from the session vocabulary. */
+  /** Pairs of `[termId, count, termId, count, ...]`, with ids from the index's vocabulary. */
   terms: Uint32Array;
 }
 
@@ -66,7 +66,7 @@ export class NoteIndex {
     return this.resolvedLinks.graph;
   }
 
-  /** How many different terms the session vocabulary holds. Every term id in a record is below it. */
+  /** How many different terms the index's vocabulary holds. Every term id in a record is below it. */
   get vocabularySize(): number {
     return this.vocabulary.size;
   }

@@ -9,7 +9,7 @@ const MIN_SHARED_PATH_FRACTION = 0.5;
 
 /** What a scan needs to read from the cache before parsing, and to write after. */
 export interface ScanPlan {
-  /** The vocabulary the scan's index must intern into: the reused notes' term ids come from it. */
+  /** The vocabulary the scan's index must intern into: the folder's stored terms, which the reused notes' term ids name. */
   vocabulary: Vocabulary;
   /** Unchanged notes, in listing order, ready for `NoteIndex.addCachedBatch`. */
   reusedNotes: CachedNote[];
@@ -24,7 +24,11 @@ export interface CacheTarget {
   /** Every path stored for the folder before the scan, so the save can delete the ones no longer listed. */
   cachedPaths: Set<string>;
   reusedPaths: Set<string>;
-  /** The cache's clear count when the plan was made. A save after a clear would write ids from the old vocabulary. */
+  /** The plan's vocabulary. The terms it gains during the scan are stored after the folder's stored ones. */
+  vocabulary: Vocabulary;
+  /** How many terms the folder's stored vocabulary held when the plan read it. */
+  storedVocabularySize: number;
+  /** The cache's clear count when the plan was made. Saving after a clear would store the folder again. */
   clearCount: number;
 }
 
@@ -40,17 +44,14 @@ export interface ReopenableFolder {
 }
 
 /**
- * The note cache: decides which listed files can skip parsing, and keeps the stored notes and
- * vocabulary in step with the session's. It owns the vocabulary every scan interns into, because
- * a cached note's term ids are only meaningful against it.
+ * The note cache: decides which listed files can skip parsing, and stores each scan's notes with
+ * the folder's vocabulary. Every folder has a vocabulary of its own, and each plan reads it with
+ * the folder's notes, so another tab's writes never change what a term id means mid-scan.
  *
  * Calls to the backend run one at a time, so a save always lands before the next scan plans.
  * Apart from `clear`, no method rejects: when the backend fails, the scan just parses every file.
  */
 export class NoteCache {
-  private currentVocabulary = new Vocabulary();
-  /** How many of the vocabulary's terms the backend holds with the same ids. */
-  private persistedVocabularySize = 0;
   private clearCount = 0;
   private backendQueue: Promise<unknown> = Promise.resolve();
 
@@ -62,18 +63,16 @@ export class NoteCache {
    * parsed under the same settings key.
    */
   planScan(source: FileSource, files: SourceFile[], settingsKey: string): Promise<ScanPlan> {
-    // Any vocabulary serves a scan that reuses nothing, as long as the scan keeps to it.
-    const uncachedPlan: ScanPlan = { vocabulary: this.currentVocabulary, reusedNotes: [], filesToParse: files, target: null };
+    const uncachedPlan: ScanPlan = { vocabulary: new Vocabulary(), reusedNotes: [], filesToParse: files, target: null };
     return this.runInQueue(async () => {
-      const { clearCount, currentVocabulary: vocabulary } = this;
-      if (!(await this.syncVocabulary())) {
-        return { ...uncachedPlan, vocabulary };
-      }
+      const { clearCount } = this;
       const listedPaths = new Set(files.map((file) => file.path));
       const { folder, cachedPaths } = await this.findFolder(source, listedPaths);
-      const settingsMatch = folder !== null && folder.parseSettingsKey === settingsKey;
-      const cachedNotes = settingsMatch ? await this.backend.readNotes(folder.identity) : [];
-      const cachedNotesByPath = new Map(cachedNotes.map((note) => [note.path, note]));
+      // A new folder starts with an empty vocabulary. Changed settings reuse no note but keep the terms, which later ids follow.
+      const snapshot = folder ? await this.backend.readFolder(folder.identity) : { notes: [], terms: [] };
+      const vocabulary = vocabularyOf(snapshot.terms);
+      const settingsMatch = folder?.parseSettingsKey === settingsKey;
+      const cachedNotesByPath = new Map(settingsMatch ? snapshot.notes.map((note) => [note.path, note]) : []);
 
       const reusedNotes: CachedNote[] = [];
       const filesToParse: SourceFile[] = [];
@@ -95,6 +94,8 @@ export class NoteCache {
         },
         cachedPaths,
         reusedPaths: new Set(reusedNotes.map((note) => note.path)),
+        vocabulary,
+        storedVocabularySize: snapshot.terms.length,
         clearCount,
       };
       return { vocabulary, reusedNotes, filesToParse, target };
@@ -104,7 +105,7 @@ export class NoteCache {
   /**
    * Stores the finished scan: every note that was parsed, minus those that could not be read so
    * they are tried again, and deletes the folder's notes that are no longer listed. Writes nothing
-   * when the cache was cleared since the plan, or when another tab changed the vocabulary.
+   * when the cache was cleared since the plan, or when another tab changed the folder's vocabulary.
    */
   saveScan(target: CacheTarget, records: readonly NoteRecord[]): Promise<void> {
     return this.runInQueue(async () => {
@@ -113,30 +114,20 @@ export class NoteCache {
       }
       const storableRecords = records.filter((record) => record.readError === undefined);
       const storablePaths = new Set(storableRecords.map((record) => record.path));
-      const newTerms = this.currentVocabulary.termsFrom(this.persistedVocabularySize);
-      const isWritten = await this.backend.writeFolder({
+      await this.backend.writeFolder({
         folder: target.folder,
         notesToPut: storableRecords.filter((record) => !target.reusedPaths.has(record.path)).map(withoutId),
         pathsToDelete: [...target.cachedPaths].filter((path) => !storablePaths.has(path)),
-        expectedVocabularySize: this.persistedVocabularySize,
-        newTerms,
+        expectedVocabularySize: target.storedVocabularySize,
+        newTerms: target.vocabulary.termsFrom(target.storedVocabularySize),
       });
-      if (isWritten) {
-        this.persistedVocabularySize += newTerms.length;
-      }
     }, undefined);
   }
 
-  /**
-   * Deletes everything stored and starts a new vocabulary, so nothing interned before the clear is
-   * written again. Rejects when the backend fails to delete. A scan planned before the clear keeps
-   * its own vocabulary and never saves.
-   */
+  /** Deletes everything stored. Rejects when the backend fails to delete. A scan planned before the clear never saves. */
   clear(): Promise<void> {
     const cleared = this.backendQueue.then(() => {
       this.clearCount++;
-      this.currentVocabulary = new Vocabulary();
-      this.persistedVocabularySize = 0;
       return this.backend.clear();
     });
     this.backendQueue = cleared.catch(() => {});
@@ -157,33 +148,6 @@ export class NoteCache {
     const run = this.backendQueue.then(operation).catch(() => fallback);
     this.backendQueue = run;
     return run;
-  }
-
-  /**
-   * Makes the session vocabulary and the stored one agree on every stored id, loading terms
-   * another tab stored since. Returns false when they cannot agree: this tab interned terms the
-   * store does not hold while the store gained others, so the same id would mean two terms.
-   */
-  private async syncVocabulary(): Promise<boolean> {
-    const storedSize = await this.backend.vocabularySize();
-    if (storedSize === this.persistedVocabularySize) {
-      return true;
-    }
-    // Cleared in another tab: whatever this tab interned is stored afresh on the next save.
-    if (storedSize === 0) {
-      this.persistedVocabularySize = 0;
-      return true;
-    }
-    if (storedSize < this.persistedVocabularySize || this.currentVocabulary.size !== this.persistedVocabularySize) {
-      return false;
-    }
-    const storedTerms = await this.backend.readTerms(this.persistedVocabularySize);
-    storedTerms.forEach((term) => this.currentVocabulary.intern(term));
-    if (this.currentVocabulary.size !== storedSize) {
-      return false;
-    }
-    this.persistedVocabularySize = storedSize;
-    return true;
   }
 
   /**
@@ -232,6 +196,16 @@ async function isSameFolder(storedHandle: FileSystemDirectoryHandle, handle: Fil
   } catch {
     return false;
   }
+}
+
+/** Throws when a stored term repeats, because two ids would then name the same term. */
+function vocabularyOf(terms: readonly string[]): Vocabulary {
+  const vocabulary = new Vocabulary();
+  terms.forEach((term) => vocabulary.intern(term));
+  if (vocabulary.size !== terms.length) {
+    throw new Error('The stored vocabulary repeats a term');
+  }
+  return vocabulary;
 }
 
 function withoutId(record: NoteRecord): CachedNote {
