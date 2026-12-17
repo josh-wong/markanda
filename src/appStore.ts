@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { createIndexedDbBackend } from './caching/indexedDbBackend';
+import { NoteCache, parseSettingsKey, type ReopenableFolder } from './caching/noteCache';
 import { noteCountBucket, scanTimeBucket, track, type EventLabel } from './analytics';
 import type { FileSource, FileSourceKind, SourceFile } from './ingestion/fileSource';
 import { listUnignoredFiles } from './ingestion/ignoreRules';
@@ -46,6 +48,8 @@ export interface ScanState {
    * misses a new batch, and the generation alone collides across scans, which each count from 0.
    */
   indexGeneration: number;
+  /** Notes taken unchanged from the cache instead of parsed. They count towards `filesParsed`. */
+  reusedCount: number;
   /** Notes that came back as error records instead of parsed content. */
   unreadableCount: number;
   /** Notes over the size limit, which are listed by name and size but never read. */
@@ -53,12 +57,9 @@ export interface ScanState {
   error: string | null;
 }
 
-// Term ids stay valid across scans, so every scan in a session interns into one vocabulary.
-const sessionVocabulary = new Vocabulary();
-
-/** A scan state with a new, empty index. */
-export function createIdleScan(): ScanState {
-  const noteIndex = new NoteIndex(sessionVocabulary);
+/** A scan state with a new, empty index that interns into the vocabulary. */
+export function createIdleScan(vocabulary = new Vocabulary()): ScanState {
+  const noteIndex = new NoteIndex(vocabulary);
   return {
     status: 'idle',
     filesTotal: 0,
@@ -66,6 +67,7 @@ export function createIdleScan(): ScanState {
     noteIndex,
     filterEngine: createFilterEngine(noteIndex),
     indexGeneration: noteIndex.generation,
+    reusedCount: 0,
     unreadableCount: 0,
     oversizedCount: 0,
     error: null,
@@ -108,6 +110,13 @@ interface AppState {
   scan: ScanState;
   /** Swapped in by tests, which have no module workers. */
   createBatchParser: () => BatchParser;
+  /** Swapped in by tests, which have no IndexedDB. */
+  noteCache: NoteCache;
+  /** Deletes every cached record, the kept folder handle included. Rejects when the browser fails to delete them. */
+  clearCache: () => Promise<void>;
+  /** The folder last opened with the directory picker, which the first-run screen offers to reopen. */
+  reopenableFolder: ReopenableFolder | null;
+  loadReopenableFolder: () => Promise<void>;
   /** Listing and scanning the folder on screen again, by kind and name, reports no new folder open. */
   openSource: (source: FileSource) => Promise<void>;
   reportOpenFolderError: (message: string) => void;
@@ -185,6 +194,15 @@ export const useAppStore = create<AppState>((set, get) => ({
   dismissOpenFolderError: () => set({ openFolderError: null }),
   scan: createIdleScan(),
   createBatchParser: createBrowserBatchParser,
+  noteCache: new NoteCache(createIndexedDbBackend()),
+  clearCache: async () => {
+    await get().noteCache.clear();
+    set({ reopenableFolder: null });
+  },
+  reopenableFolder: null,
+  loadReopenableFolder: async () => {
+    set({ reopenableFolder: await get().noteCache.lastPickerFolder() });
+  },
   openSource: async (source) => {
     const openRequestId = ++latestOpenRequestId;
     sourceBeingListed = source;
@@ -239,25 +257,46 @@ const DIALECT_LABELS: Record<Dialect, EventLabel<'folder_opened', 'dialect'>> = 
   plain: 'plain',
 };
 
-/** Parses every listed file and publishes each batch as it arrives. Never rejects: a failure lands in `scan.error`. */
+/**
+ * Takes unchanged notes from the cache, parses the rest and publishes each batch as it arrives,
+ * then stores the result in the cache. Never rejects: a failure lands in `scan.error`.
+ */
 async function scanFolder({ source, files, dialect }: OpenedFolder): Promise<void> {
   const startedAtMs = performance.now();
   runningScan?.abort();
   const thisScan = new AbortController();
   runningScan = thisScan;
-  const { scanSettings, createBatchParser } = useAppStore.getState();
-  const emptyScan = createIdleScan();
-  const { noteIndex } = emptyScan;
-  useAppStore.setState({ scan: { ...emptyScan, status: 'scanning', filesTotal: files.length } });
+  const { scanSettings, createBatchParser, noteCache } = useAppStore.getState();
+  useAppStore.setState({ scan: { ...createIdleScan(), status: 'scanning', filesTotal: files.length } });
+  const options = {
+    dialect,
+    tagKeys: DEFAULT_TAG_KEYS,
+    createdDateKey: scanSettings.createdDateKey,
+    modifiedDateKey: scanSettings.modifiedDateKey,
+  };
   try {
-    await parseFiles({
-      files,
-      options: {
-        dialect,
-        tagKeys: DEFAULT_TAG_KEYS,
-        createdDateKey: scanSettings.createdDateKey,
-        modifiedDateKey: scanSettings.modifiedDateKey,
+    const plan = await noteCache.planScan(source, files, parseSettingsKey(options));
+    if (thisScan.signal.aborted) {
+      return;
+    }
+    const reusedScan = createIdleScan(plan.vocabulary);
+    const { noteIndex } = reusedScan;
+    noteIndex.addCachedBatch(plan.reusedNotes);
+    const reusedCount = plan.reusedNotes.length;
+    useAppStore.setState({
+      scan: {
+        ...reusedScan,
+        status: 'scanning',
+        filesTotal: files.length,
+        filesParsed: reusedCount,
+        indexGeneration: noteIndex.generation,
+        reusedCount,
+        oversizedCount: plan.reusedNotes.filter((note) => note.oversized).length,
       },
+    });
+    await parseFiles({
+      files: plan.filesToParse,
+      options,
       createParser: createBatchParser,
       workerCount: chooseWorkerCount(navigator.hardwareConcurrency),
       signal: thisScan.signal,
@@ -268,7 +307,8 @@ async function scanFolder({ source, files, dialect }: OpenedFolder): Promise<voi
         useAppStore.setState({
           scan: {
             ...scan,
-            ...progress,
+            filesParsed: reusedCount + progress.filesParsed,
+            filesTotal: files.length,
             status: 'scanning',
             indexGeneration: noteIndex.generation,
             unreadableCount: unreadableCount + batchNotes.filter((note) => note.readError !== undefined).length,
@@ -282,6 +322,9 @@ async function scanFolder({ source, files, dialect }: OpenedFolder): Promise<voi
       noteIndex.reassignIdsByPath();
       const { scan } = useAppStore.getState();
       useAppStore.setState({ scan: { ...scan, status: 'done', indexGeneration: noteIndex.generation } });
+      if (plan.target) {
+        void noteCache.saveScan(plan.target, noteIndex.notes);
+      }
       if (unreportedSources.delete(source)) {
         track({
           name: 'folder_opened',

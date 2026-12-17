@@ -4,6 +4,7 @@ export function createPickerSource(rootHandle: FileSystemDirectoryHandle): FileS
   return {
     rootName: rootHandle.name,
     kind: 'picker',
+    directoryHandle: rootHandle,
     list: (options) => walkDirectory(rootHandle, '', options),
     async probe() {
       const names: string[] = [];

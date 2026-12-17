@@ -1,7 +1,8 @@
 /**
- * Maps each term to a dense numeric id. One vocabulary serves the whole session, so ids
- * stay valid across scans; it only grows. Workers never see it: the main thread interns
- * the plain-string counts each batch returns.
+ * Maps each term to a dense numeric id. The note cache owns one, which every scan interns into,
+ * so ids stay valid across scans and for cached records; it only grows, until Clear cache
+ * replaces it. Workers never see it: the main thread interns the plain-string counts each
+ * batch returns.
  */
 export class Vocabulary {
   private readonly idsByTerm = new Map<string, number>();
@@ -30,5 +31,10 @@ export class Vocabulary {
   /** Undefined for an id this vocabulary never assigned. */
   termOf(id: number): string | undefined {
     return this.terms[id];
+  }
+
+  /** The terms with ids from `firstId` up, in id order. Empty when `firstId` is at or past the end. */
+  termsFrom(firstId: number): string[] {
+    return this.terms.slice(firstId);
   }
 }

@@ -6,12 +6,24 @@ import type { ScanSettings } from '../ingestion/scanSettings';
 export function ScanSettingsDialog() {
   const scanSettings = useAppStore((state) => state.scanSettings);
   const updateScanSettings = useAppStore((state) => state.updateScanSettings);
+  const clearCache = useAppStore((state) => state.clearCache);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState(scanSettings);
+  const [cacheStatus, setCacheStatus] = useState<string | null>(null);
 
   function openDialog() {
     setDraft(scanSettings);
+    setCacheStatus(null);
     dialogRef.current?.showModal();
+  }
+
+  async function clearCacheAndReport() {
+    try {
+      await clearCache();
+      setCacheStatus('Cache cleared.');
+    } catch {
+      setCacheStatus('The cache could not be cleared. Try again, or clear this site\'s data in your browser settings.');
+    }
   }
 
   function saveAndClose(event: FormEvent) {
@@ -74,6 +86,18 @@ export function ScanSettingsDialog() {
               onChange={(event) => updateDraft({ modifiedDateKey: event.target.value })}
             />
           </label>
+
+          <h3>Cache</h3>
+          <p className="hint">
+            Summaries of parsed notes are kept in this browser so an unchanged folder reopens faster. They never include
+            note text and never leave your device.
+          </p>
+          <p>
+            <button type="button" onClick={() => void clearCacheAndReport()}>
+              Clear cache
+            </button>{' '}
+            <span role="status">{cacheStatus}</span>
+          </p>
 
           <div className="dialog-actions">
             <button type="button" onClick={() => dialogRef.current?.close()}>

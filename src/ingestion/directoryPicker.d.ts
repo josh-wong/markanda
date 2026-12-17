@@ -3,3 +3,9 @@
 interface Window {
   showDirectoryPicker?: (options: { mode: 'read' }) => Promise<FileSystemDirectoryHandle>;
 }
+
+// Nor the permission calls that a handle kept from an earlier visit needs. Only Chromium has them.
+interface FileSystemHandle {
+  queryPermission?: (descriptor: { mode: 'read' }) => Promise<PermissionState>;
+  requestPermission?: (descriptor: { mode: 'read' }) => Promise<PermissionState>;
+}

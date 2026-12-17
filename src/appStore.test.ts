@@ -1,5 +1,7 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { createIdleScan, useAppStore } from './appStore';
+import { createMemoryCacheBackend } from './caching/cacheBackend';
+import { NoteCache } from './caching/noteCache';
 import { asFolderInputFiles, asPickerHandle, SAMPLE_TREE } from './ingestion/fakeFolders';
 import { createFolderInputSource } from './ingestion/folderInputSource';
 import { createPickerSource } from './ingestion/pickerSource';
@@ -383,4 +385,32 @@ test('choosing the same folder again through a folder input keeps the filter', a
   await useAppStore.getState().openSource(createFolderInputSource(asFolderInputFiles('Vault', SAMPLE_TREE)));
 
   expect(useAppStore.getState().filter.folders).toEqual(['Daily']);
+});
+
+test('reopening an unchanged folder takes every note from the cache', async () => {
+  useAppStore.setState({ noteCache: new NoteCache(createMemoryCacheBackend()) });
+  const openVault = () => useAppStore.getState().openSource(createFolderInputSource(asFolderInputFiles('Vault', SAMPLE_TREE)));
+  await openVault();
+  await waitForScan();
+  const firstTitles = useAppStore.getState().scan.noteIndex.notes.map((note) => note.title);
+
+  await openVault();
+  await waitForScan();
+
+  const { status, reusedCount, filesParsed, noteIndex } = useAppStore.getState().scan;
+  expect({ status, reusedCount, filesParsed, titles: noteIndex.notes.map((note) => note.title) }).toEqual({
+    status: 'done',
+    reusedCount: 3,
+    filesParsed: 3,
+    titles: firstTitles,
+  });
+});
+
+test('clearing the cache forgets the folder offered for reopening', async () => {
+  const directoryHandle = asPickerHandle('Vault', SAMPLE_TREE);
+  useAppStore.setState({ noteCache: new NoteCache(createMemoryCacheBackend()), reopenableFolder: { rootName: 'Vault', directoryHandle } });
+
+  await useAppStore.getState().clearCache();
+
+  expect(useAppStore.getState().reopenableFolder).toBeNull();
 });

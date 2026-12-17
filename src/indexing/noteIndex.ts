@@ -83,12 +83,15 @@ export class NoteIndex {
 
   /** Gives each note the next free id, in batch order, and interns its terms into the vocabulary. */
   addBatch(parsedNotes: readonly ParsedNote[]): void {
-    for (const parsedNote of parsedNotes) {
-      const record = this.toRecord(parsedNote, this.records.length);
-      this.records.push(record);
-      this.addToPostings(record);
-    }
-    this.markChanged();
+    this.appendRecords(parsedNotes.map((parsedNote, offset) => this.toRecord(parsedNote, this.records.length + offset)));
+  }
+
+  /**
+   * Gives each note the next free id, in batch order. The notes' term ids must come from this
+   * index's vocabulary, as the cache's do, so they are kept as they are.
+   */
+  addCachedBatch(cachedNotes: readonly Omit<NoteRecord, 'id'>[]): void {
+    this.appendRecords(cachedNotes.map((cachedNote, offset) => ({ ...cachedNote, id: this.records.length + offset })));
   }
 
   /**
@@ -223,6 +226,14 @@ export class NoteIndex {
       terms[position++] = count;
     }
     return { ...fields, id, terms };
+  }
+
+  private appendRecords(records: NoteRecord[]): void {
+    for (const record of records) {
+      this.records.push(record);
+      this.addToPostings(record);
+    }
+    this.markChanged();
   }
 
   private addToPostings(record: NoteRecord): void {

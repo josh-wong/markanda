@@ -1,0 +1,262 @@
+import { expect, test } from 'vitest';
+import { toSourceFile, type FileSource, type SourceFile } from '../ingestion/fileSource';
+import { buildFile, type FolderTree } from '../ingestion/fakeFolders';
+import { NoteIndex, type NoteRecord } from '../indexing/noteIndex';
+import { parseBatch, type BatchFile } from '../parsing/parseBatch';
+import type { ParseOptions } from '../parsing/parseNote';
+import { createMemoryCacheBackend, type CacheBackend } from './cacheBackend';
+import { NoteCache, parseSettingsKey } from './noteCache';
+
+const OPTIONS: ParseOptions = { dialect: 'plain', tagKeys: ['tags', 'tag'], createdDateKey: '', modifiedDateKey: '' };
+const SETTINGS_KEY = parseSettingsKey(OPTIONS);
+
+const GARDEN: FolderTree = {
+  'Welcome.md': '# Welcome\n\nThe garden needs water. #plants',
+  'Daily/2026-01-05.md': 'Planted tomatoes and basil today.',
+  'Daily/2026-01-06.md': 'Watered the tomatoes again.',
+  'Projects/Shed.md': '---\nstatus: draft\n---\nBuild a shed for the tools.',
+};
+
+function withoutPaths(tree: FolderTree, ...paths: string[]): FolderTree {
+  return Object.fromEntries(Object.entries(tree).filter(([path]) => !paths.includes(path)));
+}
+
+function filesOf(tree: FolderTree): SourceFile[] {
+  return Object.entries(tree).map(([path, content]) => toSourceFile(path, buildFile(path, content)));
+}
+
+function folderNamed(rootName: string, directoryHandle?: FileSystemDirectoryHandle): FileSource {
+  return {
+    rootName,
+    kind: directoryHandle ? 'picker' : 'input',
+    directoryHandle,
+    async *list() {},
+    probe: async () => [],
+  };
+}
+
+/** A handle that only `isSameEntry` can tell apart, the one check the cache makes. */
+function fakeHandle(name: string): FileSystemDirectoryHandle {
+  const handle = { kind: 'directory', name, isSameEntry: async (other: unknown) => other === handle };
+  return handle as unknown as FileSystemDirectoryHandle;
+}
+
+async function toBatchFiles(files: SourceFile[]): Promise<BatchFile[]> {
+  return Promise.all(
+    files.map(async ({ path, size, lastModified, file }) => {
+      try {
+        return { path, size, lastModified, file: await file() };
+      } catch {
+        return { path, size, lastModified, file: null, readError: 'unreadable' };
+      }
+    }),
+  );
+}
+
+/** Runs a scan the way the store does: reuse, parse the rest, then save. */
+async function scanWithCache(cache: NoteCache, source: FileSource, files: SourceFile[], settingsKey = SETTINGS_KEY) {
+  const plan = await cache.planScan(source, files, settingsKey);
+  const index = new NoteIndex(plan.vocabulary);
+  index.addCachedBatch(plan.reusedNotes);
+  index.addBatch(await parseBatch(await toBatchFiles(plan.filesToParse), OPTIONS));
+  index.reassignIdsByPath();
+  if (plan.target) {
+    await cache.saveScan(plan.target, index.notes);
+  }
+  return {
+    reusedPaths: plan.reusedNotes.map((note) => note.path),
+    parsedPaths: plan.filesToParse.map((file) => file.path),
+    index,
+  };
+}
+
+function wordsOf(index: NoteIndex, record: NoteRecord): string[] {
+  const words: string[] = [];
+  for (let position = 0; position < record.terms.length; position += 2) {
+    words.push(`${index.termOf(record.terms[position] as number)}×${record.terms[position + 1]}`);
+  }
+  return words.sort();
+}
+
+test('a second scan of an unchanged folder reuses every note and parses none', async () => {
+  const cache = new NoteCache(createMemoryCacheBackend());
+  const files = filesOf(GARDEN);
+  await scanWithCache(cache, folderNamed('Garden'), files);
+
+  const secondScan = await scanWithCache(cache, folderNamed('Garden'), files);
+
+  expect([secondScan.reusedPaths.length, secondScan.parsedPaths]).toEqual([4, []]);
+});
+
+test('a new visit reuses notes whose term ids still name the same words', async () => {
+  const backend = createMemoryCacheBackend();
+  const files = filesOf(GARDEN);
+  const firstVisit = await scanWithCache(new NoteCache(backend), folderNamed('Garden'), files);
+
+  // A new NoteCache over the same stores is what a reload gets.
+  const secondVisit = await scanWithCache(new NoteCache(backend), folderNamed('Garden'), files);
+
+  expect(secondVisit.parsedPaths).toEqual([]);
+  const wordsByVisit = [firstVisit, secondVisit].map(({ index }) => index.notes.map((note) => wordsOf(index, note)));
+  expect(wordsByVisit[1]).toEqual(wordsByVisit[0]);
+});
+
+test('a file whose size changed is parsed again and the others are reused', async () => {
+  const cache = new NoteCache(createMemoryCacheBackend());
+  await scanWithCache(cache, folderNamed('Garden'), filesOf(GARDEN));
+
+  const edited = { ...GARDEN, 'Welcome.md': '# Welcome\n\nThe garden needs more water.' };
+  const scan = await scanWithCache(cache, folderNamed('Garden'), filesOf(edited));
+
+  expect([scan.parsedPaths, scan.reusedPaths.length]).toEqual([['Welcome.md'], 3]);
+});
+
+test('a file whose modified time changed is parsed again', async () => {
+  const cache = new NoteCache(createMemoryCacheBackend());
+  await scanWithCache(cache, folderNamed('Garden'), filesOf(GARDEN));
+
+  const touched = filesOf(GARDEN).map((file) => (file.path === 'Projects/Shed.md' ? { ...file, lastModified: 1 } : file));
+  const scan = await scanWithCache(cache, folderNamed('Garden'), touched);
+
+  expect(scan.parsedPaths).toEqual(['Projects/Shed.md']);
+});
+
+test('changed parse settings parse every file again', async () => {
+  const cache = new NoteCache(createMemoryCacheBackend());
+  await scanWithCache(cache, folderNamed('Garden'), filesOf(GARDEN));
+
+  const otherKey = parseSettingsKey({ ...OPTIONS, createdDateKey: 'planted' });
+  const scan = await scanWithCache(cache, folderNamed('Garden'), filesOf(GARDEN), otherKey);
+
+  expect([scan.parsedPaths.length, scan.reusedPaths]).toEqual([4, []]);
+});
+
+test('a file no longer listed is deleted from the cache', async () => {
+  const backend = createMemoryCacheBackend();
+  const cache = new NoteCache(backend);
+  await scanWithCache(cache, folderNamed('Garden'), filesOf(GARDEN));
+  const { identity } = (await backend.listFolders())[0] as { identity: string };
+
+  await scanWithCache(cache, folderNamed('Garden'), filesOf(withoutPaths(GARDEN, 'Daily/2026-01-06.md')));
+
+  expect((await backend.readPaths(identity)).sort()).toEqual(['Daily/2026-01-05.md', 'Projects/Shed.md', 'Welcome.md']);
+});
+
+test('a note that could not be read is not stored, so the next scan reads it again', async () => {
+  const cache = new NoteCache(createMemoryCacheBackend());
+  const files = filesOf(GARDEN).map((file) =>
+    file.path === 'Welcome.md' ? { ...file, file: () => Promise.reject(new Error('locked')) } : file,
+  );
+  await scanWithCache(cache, folderNamed('Garden'), files);
+
+  const scan = await scanWithCache(cache, folderNamed('Garden'), filesOf(GARDEN));
+
+  expect(scan.parsedPaths).toEqual(['Welcome.md']);
+});
+
+test('a folder of the same name sharing under half the cached paths is a new folder, and the old records stay', async () => {
+  const backend = createMemoryCacheBackend();
+  const cache = new NoteCache(backend);
+  await scanWithCache(cache, folderNamed('Notes'), filesOf(GARDEN));
+
+  const otherFolder = { 'Welcome.md': GARDEN['Welcome.md'] as string, 'Recipes/Soup.md': 'Onion soup.' };
+  const scan = await scanWithCache(cache, folderNamed('Notes'), filesOf(otherFolder));
+
+  const folders = await backend.listFolders();
+  const storedPathCounts = await Promise.all(folders.map(async (folder) => (await backend.readPaths(folder.identity)).length));
+  expect([scan.reusedPaths, storedPathCounts.sort()]).toEqual([[], [2, 4]]);
+});
+
+test('a folder of the same name sharing at least half the cached paths reuses the matching notes', async () => {
+  const cache = new NoteCache(createMemoryCacheBackend());
+  await scanWithCache(cache, folderNamed('Notes'), filesOf(GARDEN));
+
+  const half = withoutPaths(GARDEN, 'Daily/2026-01-05.md', 'Daily/2026-01-06.md');
+  const scan = await scanWithCache(cache, folderNamed('Notes'), filesOf(half));
+
+  expect(scan.reusedPaths.sort()).toEqual(['Projects/Shed.md', 'Welcome.md']);
+});
+
+test('a picker folder whose handle differs from the stored one is a new folder, even with the same name and files', async () => {
+  const cache = new NoteCache(createMemoryCacheBackend());
+  await scanWithCache(cache, folderNamed('Notes', fakeHandle('Notes')), filesOf(GARDEN));
+
+  const scan = await scanWithCache(cache, folderNamed('Notes', fakeHandle('Notes')), filesOf(GARDEN));
+
+  expect(scan.reusedPaths).toEqual([]);
+});
+
+test('a picker folder with the same handle reuses its notes', async () => {
+  const cache = new NoteCache(createMemoryCacheBackend());
+  const handle = fakeHandle('Notes');
+  await scanWithCache(cache, folderNamed('Notes', handle), filesOf(GARDEN));
+
+  const scan = await scanWithCache(cache, folderNamed('Notes', handle), filesOf(GARDEN));
+
+  expect(scan.reusedPaths).toHaveLength(4);
+});
+
+test('clear deletes every stored value', async () => {
+  const backend = createMemoryCacheBackend();
+  const cache = new NoteCache(backend);
+  await scanWithCache(cache, folderNamed('Garden', fakeHandle('Garden')), filesOf(GARDEN));
+
+  await cache.clear();
+
+  expect([await backend.listFolders(), await backend.vocabularySize(), backend.storedValues()]).toEqual([[], 0, [[]]]);
+});
+
+test('a scan planned before a clear saves nothing after it', async () => {
+  const backend = createMemoryCacheBackend();
+  const cache = new NoteCache(backend);
+  const plan = await cache.planScan(folderNamed('Garden'), filesOf(GARDEN), SETTINGS_KEY);
+  const index = new NoteIndex(plan.vocabulary);
+  index.addBatch(await parseBatch(await toBatchFiles(plan.filesToParse), OPTIONS));
+
+  await cache.clear();
+  await cache.saveScan(plan.target!, index.notes);
+
+  expect([await backend.listFolders(), await backend.vocabularySize()]).toEqual([[], 0]);
+});
+
+test('a tab whose new term ids clash with ones another tab stored stops reusing and saving', async () => {
+  const backend = createMemoryCacheBackend();
+  const otherTab = new NoteCache(backend);
+  const thisTab = new NoteCache(backend);
+  await scanWithCache(otherTab, folderNamed('Garden'), filesOf(GARDEN));
+  // This tab interns terms of its own, then the other tab stores different terms under the same ids.
+  const plan = await thisTab.planScan(folderNamed('Recipes'), filesOf({ 'Soup.md': 'Onion soup.' }), SETTINGS_KEY);
+  const index = new NoteIndex(plan.vocabulary);
+  index.addBatch(await parseBatch(await toBatchFiles(plan.filesToParse), OPTIONS));
+  await scanWithCache(otherTab, folderNamed('Shed'), filesOf({ 'Tools.md': 'Hammer and saw.' }));
+  await thisTab.saveScan(plan.target!, index.notes);
+
+  const replan = await thisTab.planScan(folderNamed('Garden'), filesOf(GARDEN), SETTINGS_KEY);
+
+  expect([replan.reusedNotes, replan.target, (await backend.listFolders()).map((folder) => folder.rootName).sort()]).toEqual([
+    [],
+    null,
+    ['Garden', 'Shed'],
+  ]);
+});
+
+test('a backend that fails gives a plan that parses every file and saves nothing', async () => {
+  const failing = new Proxy({} as CacheBackend, { get: () => () => Promise.reject(new Error('blocked')) });
+  const cache = new NoteCache(failing);
+
+  const plan = await cache.planScan(folderNamed('Garden'), filesOf(GARDEN), SETTINGS_KEY);
+
+  expect([plan.filesToParse.length, plan.target]).toEqual([4, null]);
+});
+
+test('lastPickerFolder returns the picker folder opened most recently, and null when none was', async () => {
+  const backend = createMemoryCacheBackend();
+  const cache = new NoteCache(backend);
+  const emptyAnswer = await cache.lastPickerFolder();
+  await scanWithCache(cache, folderNamed('Old', fakeHandle('Old')), filesOf(GARDEN));
+  await new Promise((resolve) => setTimeout(resolve, 2));
+  await scanWithCache(cache, folderNamed('New', fakeHandle('New')), filesOf(GARDEN));
+  await scanWithCache(cache, folderNamed('Dropped'), filesOf(GARDEN));
+
+  expect([emptyAnswer, (await cache.lastPickerFolder())?.rootName]).toEqual([null, 'New']);
+});
