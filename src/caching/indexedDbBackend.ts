@@ -16,7 +16,7 @@ interface CacheSchema extends DBSchema {
   meta: { key: string; value: CachedFolder | number };
   /** Keyed by folder identity plus path, so one key range holds exactly one folder's notes. */
   notes: { key: [string, string]; value: CachedNote };
-  /** Each folder's terms in id order, in chunks keyed by folder identity plus the id of their first term: one chunk per write. */
+  /** Each folder's terms in id order, in chunks keyed by folder identity plus the id of their first term: one chunk per write that adds terms, and a single one after a rebuild. */
   vocab: { key: [string, number]; value: string[] };
 }
 
@@ -109,6 +109,32 @@ export function createIndexedDbBackend(): CacheBackend {
       if (newTerms.length > 0) {
         requests.push(transaction.objectStore('vocab').put(newTerms, [folder.identity, expectedVocabularySize]));
         requests.push(meta.put(expectedVocabularySize + newTerms.length, `${VOCABULARY_SIZE_KEY_PREFIX}${folder.identity}`));
+      }
+      await Promise.all([...requests, transaction.done]);
+      return true;
+    },
+    async replaceFolder({ folder, notes, terms, expectedWriteCount }) {
+      const transaction = (await database()).transaction(['meta', 'notes', 'vocab'], 'readwrite');
+      const meta = transaction.objectStore('meta');
+      const writeCountKey = `${WRITE_COUNT_KEY_PREFIX}${folder.identity}`;
+      const storedWriteCount = ((await meta.get(writeCountKey)) as number | undefined) ?? 0;
+      if (storedWriteCount !== expectedWriteCount) {
+        await transaction.done;
+        return false;
+      }
+      const notesStore = transaction.objectStore('notes');
+      const vocab = transaction.objectStore('vocab');
+      // The deletes are queued before the puts, and a transaction runs its requests in order.
+      const requests: Promise<unknown>[] = [
+        meta.put(expectedWriteCount + 1, writeCountKey),
+        meta.put(folder, `${FOLDER_KEY_PREFIX}${folder.identity}`),
+        meta.put(terms.length, `${VOCABULARY_SIZE_KEY_PREFIX}${folder.identity}`),
+        notesStore.delete(folderKeys(folder.identity)),
+        vocab.delete(folderKeys(folder.identity)),
+        ...notes.map((note) => notesStore.put(note, [folder.identity, note.path])),
+      ];
+      if (terms.length > 0) {
+        requests.push(vocab.put(terms, [folder.identity, 0]));
       }
       await Promise.all([...requests, transaction.done]);
       return true;

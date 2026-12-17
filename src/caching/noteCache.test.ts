@@ -302,6 +302,95 @@ test('the stored vocabulary and term ids are the same whatever order the words a
   expect(storedOrders[1]).toEqual(storedOrders[0]);
 });
 
+/** One word per note, listed out of code-unit order so a rebuilt vocabulary's order shows. */
+const BEDS: FolderTree = {
+  'Beans.md': 'beans',
+  'Peas.md': 'peas',
+  'Leeks.md': 'leeks',
+  'Kale.md': 'kale',
+};
+
+async function storedTerms(backend: CacheBackend): Promise<string[]> {
+  const [folder] = await backend.listFolders();
+  return (await backend.readFolder(folder!.identity)).terms;
+}
+
+test('a save that leaves over a quarter of the stored terms unused keeps only the used ones, in code-unit order', async () => {
+  const backend = createMemoryCacheBackend();
+  const cache = new NoteCache(backend);
+  await scanWithCache(cache, folderNamed('Beds'), filesOf(BEDS));
+
+  await scanWithCache(cache, folderNamed('Beds'), filesOf(withoutPaths(BEDS, 'Beans.md', 'Peas.md')));
+
+  expect(await storedTerms(backend)).toEqual(['kale', 'leeks']);
+});
+
+test('a save that leaves exactly a quarter of the stored terms unused keeps the stored vocabulary', async () => {
+  const backend = createMemoryCacheBackend();
+  const cache = new NoteCache(backend);
+  await scanWithCache(cache, folderNamed('Beds'), filesOf(BEDS));
+
+  await scanWithCache(cache, folderNamed('Beds'), filesOf(withoutPaths(BEDS, 'Beans.md')));
+
+  expect(await storedTerms(backend)).toEqual(['beans', 'peas', 'leeks', 'kale']);
+});
+
+test('an edit that drops words counts them as unused, and the rebuild drops them', async () => {
+  const backend = createMemoryCacheBackend();
+  const cache = new NoteCache(backend);
+  await scanWithCache(cache, folderNamed('Beds'), filesOf(BEDS));
+
+  await scanWithCache(cache, folderNamed('Beds'), filesOf({ ...BEDS, 'Beans.md': 'kale', 'Peas.md': 'leeks' }));
+
+  expect(await storedTerms(backend)).toEqual(['kale', 'leeks']);
+});
+
+test('after a rebuild, the next visit reuses every note and reads the same words as before', async () => {
+  const backend = createMemoryCacheBackend();
+  const remaining = withoutPaths(GARDEN, 'Projects/Shed.md', 'Daily/2026-01-05.md');
+  const beforeRebuild = await scanWithCache(new NoteCache(backend), folderNamed('Garden'), filesOf(GARDEN));
+  await scanWithCache(new NoteCache(backend), folderNamed('Garden'), filesOf(remaining));
+  const storedCount = (await storedTerms(backend)).length;
+
+  const afterRebuild = await scanWithCache(new NoteCache(backend), folderNamed('Garden'), filesOf(remaining));
+
+  const wordsBefore = Object.keys(remaining).map((path) => wordsOf(beforeRebuild.index, beforeRebuild.index.noteAtPath(path)!));
+  const wordsAfter = Object.keys(remaining).map((path) => wordsOf(afterRebuild.index, afterRebuild.index.noteAtPath(path)!));
+  expect([storedCount < beforeRebuild.index.vocabularySize, afterRebuild.parsedPaths, wordsAfter]).toEqual([true, [], wordsBefore]);
+});
+
+test("after a rebuild, every stored note's term ids are in the vocabulary and in ascending order", async () => {
+  const backend = createMemoryCacheBackend();
+  const cache = new NoteCache(backend);
+  await scanWithCache(cache, folderNamed('Garden'), filesOf(GARDEN));
+
+  await scanWithCache(cache, folderNamed('Garden'), filesOf(withoutPaths(GARDEN, 'Projects/Shed.md', 'Daily/2026-01-05.md')));
+
+  const [folder] = await backend.listFolders();
+  const { notes, terms } = await backend.readFolder(folder!.identity);
+  const termIdLists = notes.map((note) => [...note.terms].filter((_value, position) => position % 2 === 0));
+  const isValidAndAscending = (termIds: number[]) =>
+    termIds.every((termId, index) => termId < terms.length && (index === 0 || termId > (termIds[index - 1] as number)));
+  expect([termIdLists.length, termIdLists.every(isValidAndAscending)]).toEqual([2, true]);
+});
+
+test('a rebuild planned before another tab saved the same folder writes nothing, and the next scan reads the right words', async () => {
+  const backend = createMemoryCacheBackend();
+  const otherTab = new NoteCache(backend);
+  const thisTab = new NoteCache(backend);
+  await scanWithCache(thisTab, folderNamed('Beds'), filesOf(BEDS));
+  const plan = await thisTab.planScan(folderNamed('Beds'), filesOf(withoutPaths(BEDS, 'Beans.md', 'Peas.md')), SETTINGS_KEY);
+  const index = new NoteIndex(plan.vocabulary);
+  index.addCachedBatch(plan.reusedNotes);
+  await scanWithCache(otherTab, folderNamed('Beds'), filesOf({ ...BEDS, 'Chard.md': 'chard' }));
+  await thisTab.saveScan(plan.target!, index.notes);
+
+  const rescan = await scanWithCache(thisTab, folderNamed('Beds'), filesOf(BEDS));
+
+  const words = Object.keys(BEDS).map((path) => wordsOf(rescan.index, rescan.index.noteAtPath(path)!));
+  expect([rescan.parsedPaths, words]).toEqual([[], [['beans×1'], ['peas×1'], ['leeks×1'], ['kale×1']]]);
+});
+
 test('a backend that fails gives a plan that parses every file and saves nothing', async () => {
   const failing = new Proxy({} as CacheBackend, { get: () => () => Promise.reject(new Error('blocked')) });
   const cache = new NoteCache(failing);

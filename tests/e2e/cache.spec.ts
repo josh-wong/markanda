@@ -1,5 +1,7 @@
+import { cp, rm } from 'node:fs/promises';
+import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { openFixtureThroughFolderInput } from './openFolder';
+import { FIXTURES_DIR, openFixtureThroughFolderInput } from './openFolder';
 
 /**
  * Every value in the cache database, as lowercase JSON with term counts spelled out. Never
@@ -63,6 +65,22 @@ test('the cache in the browser holds no sentence of a note', async ({ page }) =>
     true,
     true,
   ]);
+});
+
+test('reopening a folder after notes with most of its words were deleted drops those words from the cache', async ({ page }, testInfo) => {
+  const folderPath = testInfo.outputPath('obsidian');
+  await cp(path.join(FIXTURES_DIR, 'obsidian'), folderPath, { recursive: true });
+  await page.goto('/');
+  await page.getByLabel('Folder input').setInputFiles(folderPath);
+  // "standup" is a word only the daily note uses.
+  await expect.poll(async () => (await readCache(page)).json).toContain('"standup"');
+
+  // Two of four, because a folder input folder that keeps under half its cached paths is cached as a new folder.
+  await Promise.all(['Projects/Garden.md', 'Daily/2026-01-05.md'].map((notePath) => rm(path.join(folderPath, notePath))));
+  await page.getByLabel('Folder input').setInputFiles(folderPath);
+
+  await expect.poll(async () => (await readCache(page)).json).not.toContain('"standup"');
+  expect((await readCache(page)).json).toContain('"pick"');
 });
 
 test('Clear cache deletes every stored record', async ({ page }) => {
