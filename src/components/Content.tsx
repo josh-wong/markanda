@@ -101,7 +101,7 @@ export function Content() {
       <LinkPanel
         id="structure-title"
         title="Images, tables and headings"
-        hint="Counted in the matching notes. Code blocks with no language are not counted above."
+        hint="Counted in the matching notes."
       >
         <table className="link-table">
           <caption className="visually-hidden">Images, tables and headings</caption>
