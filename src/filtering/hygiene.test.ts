@@ -4,7 +4,7 @@ import { NoteIndex } from '../indexing/noteIndex';
 import { Vocabulary } from '../indexing/vocabulary';
 import { createUnparsedNote, type ParsedNote } from '../parsing/parsedNote';
 import { createFilterEngine } from './filterEngine';
-import { EMPTY_FILTER } from './filterState';
+import { EMPTY_FILTER, withoutFacet } from './filterState';
 import { LONG_FROM_WORDS, STUB_BELOW_WORDS, idsWithHygieneFlag, type HygieneFlag } from './hygiene';
 import { fullIdSet } from './idSet';
 import { summarizeHygiene } from './hygieneSummary';
@@ -127,5 +127,14 @@ describe('the hygiene filter facet', () => {
     const engine = createFilterEngine(index);
     const matched = engine.match({ ...EMPTY_FILTER, hygiene: 'duplicate-title' });
     expect([...matched.ids.toArray()].map((id) => index.notes[id]!.path)).toEqual(['a.md', 'b.md']);
+  });
+
+  it('keeps every group counted when the hygiene facet is left out of the match', () => {
+    const index = indexOf([parseText('# Plan', {}, 'a.md'), parseText('# Plan', {}, 'b.md'), parseText(`# Solo\n\n${wordsOf(40)}`, {}, 'c.md')]);
+    const engine = createFilterEngine(index);
+    const filter = { ...EMPTY_FILTER, hygiene: 'duplicate-title' as const };
+    const countOf = (flag: HygieneFlag, matched: ReturnType<typeof engine.match>) =>
+      engine.aggregate('hygieneSummary', matched).groups.find((group) => group.flag === flag)!.noteCount;
+    expect([countOf('stub', engine.match(filter)), countOf('stub', engine.match(withoutFacet(filter, 'hygiene')))]).toEqual([0, 3]);
   });
 });

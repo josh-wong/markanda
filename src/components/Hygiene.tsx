@@ -8,7 +8,7 @@ import { LinkPanel, MoreRows, NoteButton, pluralize } from './Links';
 const HYGIENE_HINTS: Record<HygieneFlag, string> = {
   stub: `Notes with fewer than ${formatCount(STUB_BELOW_WORDS)} words of prose (code blocks don't count), empty notes included.`,
   long: `Notes with ${formatCount(LONG_FROM_WORDS)} words or more.`,
-  'duplicate-title': 'Notes that share a title with another note in the opened folder, whatever the case. Notes titled only by their file name are skipped.',
+  'duplicate-title': 'Notes that share a title with another note in the opened folder, whatever the case. Notes titled only by their file name are skipped, and so is a note whose own title matches its file name.',
   'no-frontmatter': 'Notes that start with no frontmatter block.',
   'invalid-frontmatter': 'Notes whose frontmatter could not be read, so its fields are missing from the other views.',
 };
@@ -51,12 +51,16 @@ export function Hygiene() {
   // Counting under the active hygiene flag would zero every other group after "Show in Notes".
   const matched = useMatchedNotes('hygiene');
   const { groups } = filterEngine.aggregate('hygieneSummary', matched);
+  const hygieneFilterActive = useAppStore((state) => state.filter.hygiene !== undefined);
 
   if (matched.ids.size === 0) {
     return <p>No notes match the filter.</p>;
   }
   return (
     <>
+      {hygieneFilterActive && (
+        <p className="hint">The hygiene filter in the filter bar applies to the Notes list, not here, so every group is counted.</p>
+      )}
       {groups.map((group) => (
         <HygieneList key={group.flag} group={group} />
       ))}
