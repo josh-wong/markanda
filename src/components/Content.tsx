@@ -125,12 +125,12 @@ export function Content() {
             </tr>
             <tr>
               <th scope="row">Headings</th>
-              <td className="numeric-cell">{formatCount(headingCount)}</td>
+              <td className="numeric-cell" colSpan={2}>{formatCount(headingCount)}</td>
             </tr>
             {summary.headingCounts.map((count, levelIndex) => (
               <tr key={levelIndex}>
                 <th scope="row" className="heading-level-row">Heading level {levelIndex + 1}</th>
-                <td className="numeric-cell">{formatCount(count)}</td>
+                <td className="numeric-cell" colSpan={2}>{formatCount(count)}</td>
               </tr>
             ))}
           </tbody>
