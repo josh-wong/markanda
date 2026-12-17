@@ -28,6 +28,8 @@ export interface CacheTarget {
   vocabulary: Vocabulary;
   /** How many terms the folder's stored vocabulary held when the plan read it. */
   storedVocabularySize: number;
+  /** The folder's write count when the plan read it, so the save writes nothing if another tab saved since. */
+  storedWriteCount: number;
   /** The cache's clear count when the plan was made. Saving after a clear would store the folder again. */
   clearCount: number;
 }
@@ -69,7 +71,7 @@ export class NoteCache {
       const listedPaths = new Set(files.map((file) => file.path));
       const { folder, cachedPaths } = await this.findFolder(source, listedPaths);
       // A new folder starts with an empty vocabulary. Changed settings reuse no note but keep the terms, which later ids follow.
-      const snapshot = folder ? await this.backend.readFolder(folder.identity) : { notes: [], terms: [] };
+      const snapshot = folder ? await this.backend.readFolder(folder.identity) : { notes: [], terms: [], writeCount: 0 };
       const vocabulary = vocabularyOf(snapshot.terms);
       const settingsMatch = folder?.parseSettingsKey === settingsKey;
       const cachedNotesByPath = new Map(settingsMatch ? snapshot.notes.map((note) => [note.path, note]) : []);
@@ -96,6 +98,7 @@ export class NoteCache {
         reusedPaths: new Set(reusedNotes.map((note) => note.path)),
         vocabulary,
         storedVocabularySize: snapshot.terms.length,
+        storedWriteCount: snapshot.writeCount,
         clearCount,
       };
       return { vocabulary, reusedNotes, filesToParse, target };
@@ -105,7 +108,7 @@ export class NoteCache {
   /**
    * Stores the finished scan: every note that was parsed, minus those that could not be read so
    * they are tried again, and deletes the folder's notes that are no longer listed. Writes nothing
-   * when the cache was cleared since the plan, or when another tab changed the folder's vocabulary.
+   * when the cache was cleared since the plan, or when another tab saved the folder since.
    */
   saveScan(target: CacheTarget, records: readonly NoteRecord[]): Promise<void> {
     return this.runInQueue(async () => {
@@ -118,6 +121,7 @@ export class NoteCache {
         folder: target.folder,
         notesToPut: storableRecords.filter((record) => !target.reusedPaths.has(record.path)).map(withoutId),
         pathsToDelete: [...target.cachedPaths].filter((path) => !storablePaths.has(path)),
+        expectedWriteCount: target.storedWriteCount,
         expectedVocabularySize: target.storedVocabularySize,
         newTerms: target.vocabulary.termsFrom(target.storedVocabularySize),
       });

@@ -26,13 +26,17 @@ export interface FolderSnapshot {
   notes: CachedNote[];
   /** The folder's terms in id order. */
   terms: string[];
+  /** How many saves the folder has had. Zero for an unknown identity. */
+  writeCount: number;
 }
 
 export interface FolderWrite {
   folder: CachedFolder;
   notesToPut: CachedNote[];
   pathsToDelete: string[];
-  /** The number of terms the folder's stored vocabulary must hold before the write, so `newTerms` get the right ids. */
+  /** The folder's write count when its snapshot was read. Any save since then changes it. */
+  expectedWriteCount: number;
+  /** The number of terms the folder's stored vocabulary held when its snapshot was read, the id of the first of `newTerms`. */
   expectedVocabularySize: number;
   /** Terms with ids from `expectedVocabularySize` up, in id order. */
   newTerms: string[];
@@ -46,9 +50,10 @@ export interface CacheBackend {
   /** Every note and term stored for the folder, read together. Both empty for an unknown identity. */
   readFolder(identity: string): Promise<FolderSnapshot>;
   /**
-   * Applies the whole write at once. Returns false and writes nothing when the folder's stored
-   * vocabulary no longer holds `expectedVocabularySize` terms, because another tab wrote or
-   * cleared it.
+   * Applies the whole write at once and counts it. Returns false and writes nothing when the
+   * folder's write count is no longer `expectedWriteCount`, because another tab saved or cleared
+   * the folder. A vocabulary size would miss a save that adds no terms, such as one under other
+   * date keys, and the folder entry would then name settings its notes were not parsed under.
    */
   writeFolder(write: FolderWrite): Promise<boolean>;
   /** Deletes every folder entry, note and term. */
@@ -63,6 +68,7 @@ export function createMemoryCacheBackend(): CacheBackend & { storedValues(): unk
   const folders = new Map<string, CachedFolder>();
   const notesByFolder = new Map<string, Map<string, CachedNote>>();
   const termsByFolder = new Map<string, string[]>();
+  const writeCounts = new Map<string, number>();
 
   return {
     listFolders: async () => [...folders.values()].map((folder) => ({ ...folder })),
@@ -70,13 +76,14 @@ export function createMemoryCacheBackend(): CacheBackend & { storedValues(): unk
     readFolder: async (identity) => ({
       notes: [...(notesByFolder.get(identity)?.values() ?? [])].map((note) => structuredClone(note)),
       terms: [...(termsByFolder.get(identity) ?? [])],
+      writeCount: writeCounts.get(identity) ?? 0,
     }),
-    async writeFolder({ folder, notesToPut, pathsToDelete, expectedVocabularySize, newTerms }) {
-      const terms = termsByFolder.get(folder.identity) ?? [];
-      if (terms.length !== expectedVocabularySize) {
+    async writeFolder({ folder, notesToPut, pathsToDelete, expectedWriteCount, newTerms }) {
+      if ((writeCounts.get(folder.identity) ?? 0) !== expectedWriteCount) {
         return false;
       }
-      termsByFolder.set(folder.identity, [...terms, ...newTerms]);
+      writeCounts.set(folder.identity, expectedWriteCount + 1);
+      termsByFolder.set(folder.identity, [...(termsByFolder.get(folder.identity) ?? []), ...newTerms]);
       folders.set(folder.identity, { ...folder });
       const notes = notesByFolder.get(folder.identity) ?? new Map<string, CachedNote>();
       notesByFolder.set(folder.identity, notes);
@@ -88,6 +95,7 @@ export function createMemoryCacheBackend(): CacheBackend & { storedValues(): unk
       folders.clear();
       notesByFolder.clear();
       termsByFolder.clear();
+      writeCounts.clear();
     },
     /** Everything stored, handles left out because they are not clonable outside a browser. */
     storedValues: () => [

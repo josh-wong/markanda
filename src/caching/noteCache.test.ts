@@ -238,6 +238,23 @@ test('a save planned before another tab saved the same folder writes nothing, an
   expect([rescan.parsedPaths, wordsOf(rescan.index, shed)]).toEqual([[], ['a×1', 'build×1', 'for×1', 'shed×1', 'the×1', 'tools×1']]);
 });
 
+test('a save planned before another tab stored the folder under other settings, with no new terms, writes nothing', async () => {
+  const backend = createMemoryCacheBackend();
+  const otherTab = new NoteCache(backend);
+  const thisTab = new NoteCache(backend);
+  await scanWithCache(thisTab, folderNamed('Garden'), filesOf(GARDEN));
+  const plan = await thisTab.planScan(folderNamed('Garden'), filesOf(GARDEN), SETTINGS_KEY);
+  const otherKey = parseSettingsKey({ ...OPTIONS, createdDateKey: 'planted' });
+  await scanWithCache(otherTab, folderNamed('Garden'), filesOf(GARDEN), otherKey);
+  const index = new NoteIndex(plan.vocabulary);
+  index.addCachedBatch(plan.reusedNotes);
+  await thisTab.saveScan(plan.target!, index.notes);
+
+  const rescan = await scanWithCache(thisTab, folderNamed('Garden'), filesOf(GARDEN));
+
+  expect(rescan.parsedPaths).toHaveLength(4);
+});
+
 test('a folder that another tab cleared and stored again is read with its own terms', async () => {
   const backend = createMemoryCacheBackend();
   const otherTab = new NoteCache(backend);

@@ -9,9 +9,10 @@ const DATABASE_NAME = 'markanda-cache';
 const SCHEMA_VERSION = 2;
 const FOLDER_KEY_PREFIX = 'folder:';
 const VOCABULARY_SIZE_KEY_PREFIX = 'vocabularySize:';
+const WRITE_COUNT_KEY_PREFIX = 'writeCount:';
 
 interface CacheSchema extends DBSchema {
-  /** Folder entries under `folder:` and each folder's vocabulary size under `vocabularySize:`, both plus the folder identity. */
+  /** Folder entries under `folder:`, and each folder's vocabulary size and write count under `vocabularySize:` and `writeCount:`, all plus the folder identity. */
   meta: { key: string; value: CachedFolder | number };
   /** Keyed by folder identity plus path, so one key range holds exactly one folder's notes. */
   notes: { key: [string, string]; value: CachedNote };
@@ -67,9 +68,11 @@ export function createIndexedDbBackend(): CacheBackend {
     /** Rejects when the folder's chunks leave a gap or disagree with its stored size, so the scan parses every file. */
     async readFolder(identity) {
       const transaction = (await database()).transaction(['meta', 'notes', 'vocab']);
+      const meta = transaction.objectStore('meta');
       const vocab = transaction.objectStore('vocab');
-      const [storedVocabularySize, notes, chunkKeys, chunks] = await Promise.all([
-        transaction.objectStore('meta').get(`${VOCABULARY_SIZE_KEY_PREFIX}${identity}`) as Promise<number | undefined>,
+      const [storedVocabularySize, writeCount, notes, chunkKeys, chunks] = await Promise.all([
+        meta.get(`${VOCABULARY_SIZE_KEY_PREFIX}${identity}`) as Promise<number | undefined>,
+        meta.get(`${WRITE_COUNT_KEY_PREFIX}${identity}`) as Promise<number | undefined>,
         transaction.objectStore('notes').getAll(folderKeys(identity)),
         vocab.getAllKeys(folderKeys(identity)),
         vocab.getAll(folderKeys(identity)),
@@ -84,27 +87,28 @@ export function createIndexedDbBackend(): CacheBackend {
       if (terms.length !== (storedVocabularySize ?? 0)) {
         throw new Error('The stored vocabulary does not match its size');
       }
-      return { notes, terms };
+      return { notes, terms, writeCount: writeCount ?? 0 };
     },
-    async writeFolder({ folder, notesToPut, pathsToDelete, expectedVocabularySize, newTerms }) {
+    async writeFolder({ folder, notesToPut, pathsToDelete, expectedWriteCount, expectedVocabularySize, newTerms }) {
       const transaction = (await database()).transaction(['meta', 'notes', 'vocab'], 'readwrite');
       const meta = transaction.objectStore('meta');
-      const vocabularySizeKey = `${VOCABULARY_SIZE_KEY_PREFIX}${folder.identity}`;
-      const storedVocabularySize = ((await meta.get(vocabularySizeKey)) as number | undefined) ?? 0;
-      if (storedVocabularySize !== expectedVocabularySize) {
+      const writeCountKey = `${WRITE_COUNT_KEY_PREFIX}${folder.identity}`;
+      const storedWriteCount = ((await meta.get(writeCountKey)) as number | undefined) ?? 0;
+      if (storedWriteCount !== expectedWriteCount) {
         await transaction.done;
         return false;
       }
       const notes = transaction.objectStore('notes');
       // Queued without awaiting each one: the transaction runs them in order and `done` reports the first failure.
       const requests: Promise<unknown>[] = [
+        meta.put(expectedWriteCount + 1, writeCountKey),
         meta.put(folder, `${FOLDER_KEY_PREFIX}${folder.identity}`),
         ...pathsToDelete.map((path) => notes.delete([folder.identity, path])),
         ...notesToPut.map((note) => notes.put(note, [folder.identity, note.path])),
       ];
       if (newTerms.length > 0) {
         requests.push(transaction.objectStore('vocab').put(newTerms, [folder.identity, expectedVocabularySize]));
-        requests.push(meta.put(expectedVocabularySize + newTerms.length, vocabularySizeKey));
+        requests.push(meta.put(expectedVocabularySize + newTerms.length, `${VOCABULARY_SIZE_KEY_PREFIX}${folder.identity}`));
       }
       await Promise.all([...requests, transaction.done]);
       return true;
