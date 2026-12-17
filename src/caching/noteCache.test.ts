@@ -311,6 +311,26 @@ test('a backend that fails gives a plan that parses every file and saves nothing
   expect([plan.filesToParse.length, plan.target]).toEqual([4, null]);
 });
 
+test('a backend that never answers gives, after the time limit, a plan that parses every file, and later calls still run', async () => {
+  const silent = new Proxy({} as CacheBackend, { get: () => () => new Promise(() => {}) });
+  const cache = new NoteCache(silent, 20);
+
+  const plan = await cache.planScan(folderNamed('Garden'), filesOf(GARDEN), SETTINGS_KEY);
+  const lastFolder = await cache.lastPickerFolder();
+
+  expect([plan.filesToParse.length, plan.target, lastFolder]).toEqual([4, null, null]);
+});
+
+test('clear rejects when the backend never answers, and the next plan still runs', async () => {
+  const silent = new Proxy({} as CacheBackend, { get: () => () => new Promise(() => {}) });
+  const cache = new NoteCache(silent, 20);
+
+  await expect(cache.clear()).rejects.toThrow('did not answer in time');
+  const plan = await cache.planScan(folderNamed('Garden'), filesOf(GARDEN), SETTINGS_KEY);
+
+  expect(plan.filesToParse).toHaveLength(4);
+});
+
 test('lastPickerFolder returns the picker folder opened most recently, and null when none was', async () => {
   const backend = createMemoryCacheBackend();
   const cache = new NoteCache(backend);

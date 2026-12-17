@@ -7,6 +7,12 @@ import type { CacheBackend, CachedFolder, CachedNote } from './cacheBackend';
 /** A cached folder that shares the scanned folder's name counts as the same folder when at least this share of its paths are listed. */
 const MIN_SHARED_PATH_FRACTION = 0.5;
 
+/**
+ * How long the cache waits for one backend call. IndexedDB can fail to answer at all, such as
+ * when another tab blocks the open, and a scan must never wait on the cache to start parsing.
+ */
+const BACKEND_TIME_LIMIT_MS = 3000;
+
 /** What a scan needs to read from the cache before parsing, and to write after. */
 export interface ScanPlan {
   /** The vocabulary the scan's index must intern into: the folder's stored terms, which the reused notes' term ids name. */
@@ -50,14 +56,18 @@ export interface ReopenableFolder {
  * the folder's vocabulary. Every folder has a vocabulary of its own, and each plan reads it with
  * the folder's notes, so another tab's writes never change what a term id means mid-scan.
  *
- * Calls to the backend run one at a time, so a save always lands before the next scan plans.
- * Apart from `clear`, no method rejects: when the backend fails, the scan just parses every file.
+ * Calls to the backend run one at a time, so a save lands before the next scan plans. A call that
+ * runs past the time limit keeps running, but the queue stops waiting for it. Apart from `clear`,
+ * no method rejects: when the backend fails or does not answer in time, the scan parses every file.
  */
 export class NoteCache {
   private clearCount = 0;
   private backendQueue: Promise<unknown> = Promise.resolve();
 
-  constructor(private readonly backend: CacheBackend) {}
+  constructor(
+    private readonly backend: CacheBackend,
+    private readonly timeLimitMs = BACKEND_TIME_LIMIT_MS,
+  ) {}
 
   /**
    * Finds the folder's cached records and splits the listing into notes to reuse and files to
@@ -128,11 +138,14 @@ export class NoteCache {
     }, undefined);
   }
 
-  /** Deletes everything stored. Rejects when the backend fails to delete. A scan planned before the clear never saves. */
+  /**
+   * Deletes everything stored. Rejects when the backend fails to delete or does not answer within
+   * the time limit. A scan planned before the clear never saves.
+   */
   clear(): Promise<void> {
     const cleared = this.backendQueue.then(() => {
       this.clearCount++;
-      return this.backend.clear();
+      return withinTimeLimit(this.backend.clear(), this.timeLimitMs);
     });
     this.backendQueue = cleared.catch(() => {});
     return cleared;
@@ -147,9 +160,11 @@ export class NoteCache {
     }, null);
   }
 
-  /** Runs after every earlier backend call. Resolves to `fallback` when this one fails. */
+  /** Runs after every earlier backend call. Resolves to `fallback` when this one fails or runs past the time limit. */
   private runInQueue<Value>(operation: () => Promise<Value>, fallback: Value): Promise<Value> {
-    const run = this.backendQueue.then(operation).catch(() => fallback);
+    const run = this.backendQueue
+      .then(() => withinTimeLimit(operation(), this.timeLimitMs))
+      .catch(() => fallback);
     this.backendQueue = run;
     return run;
   }
@@ -191,6 +206,15 @@ export class NoteCache {
     }
     return bestMatch;
   }
+}
+
+/** Settles as `promise` does, or rejects when `timeLimitMs` passes first. */
+function withinTimeLimit<Value>(promise: Promise<Value>, timeLimitMs: number): Promise<Value> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timedOut = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error('The cache did not answer in time')), timeLimitMs);
+  });
+  return Promise.race([promise, timedOut]).finally(() => clearTimeout(timer));
 }
 
 /** A handle to a folder that was since deleted or moved can throw instead of answering. */
