@@ -217,14 +217,22 @@ export class NoteIndex {
     });
   }
 
+  /**
+   * Interns the note's terms in code-unit order and keeps the pairs in id order. The parser counts
+   * terms in reading order, which the vocabulary and the record would otherwise keep, and the
+   * cache stores both, so together they would spell out the note's text.
+   */
   private toRecord(parsedNote: ParsedNote, id: number): NoteRecord {
     const { termCounts, ...fields } = parsedNote;
-    const terms = new Uint32Array(termCounts.size * 2);
-    let position = 0;
-    for (const [term, count] of termCounts) {
-      terms[position++] = this.vocabulary.intern(term);
-      terms[position++] = count;
-    }
+    const idCountPairs = [...termCounts]
+      .sort(([firstTerm], [secondTerm]) => (firstTerm < secondTerm ? -1 : 1))
+      .map(([term, count]) => [this.vocabulary.intern(term), count] as const)
+      .sort(([firstId], [secondId]) => firstId - secondId);
+    const terms = new Uint32Array(idCountPairs.length * 2);
+    idCountPairs.forEach(([termId, count], pairIndex) => {
+      terms[pairIndex * 2] = termId;
+      terms[pairIndex * 2 + 1] = count;
+    });
     return { ...fields, id, terms };
   }
 

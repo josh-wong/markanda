@@ -240,6 +240,29 @@ test('a tab whose new term ids clash with ones another tab stored stops reusing 
   ]);
 });
 
+/** The stored terms and each stored note's term id and count pairs, in the order they are stored. */
+function storedTermOrder(backend: ReturnType<typeof createMemoryCacheBackend>): unknown[] {
+  return backend.storedValues().flatMap((value) => {
+    if (Array.isArray(value)) {
+      return [value];
+    }
+    const { terms } = value as { terms?: unknown };
+    return terms instanceof Uint32Array ? [[...terms]] : [];
+  });
+}
+
+test('the stored vocabulary and term ids are the same whatever order the words are in, so they keep no prose', async () => {
+  const storedOrders = await Promise.all(
+    ['Seeds came before the rain.', 'rain the before came Seeds.'].map(async (text) => {
+      const backend = createMemoryCacheBackend();
+      await scanWithCache(new NoteCache(backend), folderNamed('Garden'), filesOf({ 'Soil.md': 'Water the soil.', 'Seeds.md': text }));
+      return storedTermOrder(backend);
+    }),
+  );
+
+  expect(storedOrders[1]).toEqual(storedOrders[0]);
+});
+
 test('a backend that fails gives a plan that parses every file and saves nothing', async () => {
   const failing = new Proxy({} as CacheBackend, { get: () => () => Promise.reject(new Error('blocked')) });
   const cache = new NoteCache(failing);
