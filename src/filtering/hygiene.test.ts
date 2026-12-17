@@ -68,6 +68,11 @@ describe('duplicate titles', () => {
     const index = indexOf([parseText('# Plan', {}, 'a.md'), parseText('#  plan ', {}, 'b.md'), parseText('# Other', {}, 'c.md')]);
     expect(pathsWithFlag(index, 'duplicate-title')).toEqual(['a.md', 'b.md']);
   });
+
+  it('skip notes titled only by their file name, such as several index.md files', () => {
+    const index = indexOf([parseText('Intro.', {}, 'a/index.md'), parseText('Intro.', {}, 'b/index.md')]);
+    expect(pathsWithFlag(index, 'duplicate-title')).toEqual([]);
+  });
 });
 
 describe('unread notes', () => {
@@ -86,8 +91,8 @@ describe('unread notes', () => {
 
 describe('summarizeHygiene', () => {
   const index = indexOf([
-    parseText('# Plan\n\nA short stub.', {}, 'a/Plan.md'),
-    parseText('# Plan\n\nA short stub too.', {}, 'b/Plan.md'),
+    parseText('# Weekly plan\n\nA short stub.', {}, 'a/Plan.md'),
+    parseText('# Weekly plan\n\nA short stub too.', {}, 'b/Plan.md'),
     parseText(`---\ntitle: Full\n---\n\n${wordsOf(STUB_BELOW_WORDS)}`, {}, 'full.md'),
   ]);
 

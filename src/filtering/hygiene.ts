@@ -1,4 +1,5 @@
 import type { NoteRecord } from '../indexing/noteIndex';
+import { titleFromFileName } from '../parsing/parsedNote';
 
 /** A note with fewer words than this is a stub; a note with none is empty. */
 export const STUB_BELOW_WORDS = 30;
@@ -52,12 +53,23 @@ function hasFlag(note: NoteRecord, flag: Exclude<HygieneFlag, 'duplicate-title'>
   }
 }
 
-/** Titles compare without regard to letter case or surrounding space. */
+/**
+ * A note with no frontmatter title and no H1 takes its file name as its title, so every
+ * `index.md` would look like a duplicate. A title equal to the file name is too weak a
+ * signal to compare, so those notes are left out of duplicate checks.
+ */
+export function hasFileNameTitle(note: { title: string; path: string }): boolean {
+  return note.title === titleFromFileName(note.path);
+}
+
+/** Titles compare without regard to letter case or surrounding space. Notes titled by file name never match. */
 function idsWithDuplicateTitle(notes: readonly NoteRecord[]): number[] {
   const noteCountByTitle = new Map<string, number>();
-  for (const note of notes) {
+  for (const note of notes.filter((candidate) => !hasFileNameTitle(candidate))) {
     const title = normalizedTitle(note.title);
     noteCountByTitle.set(title, (noteCountByTitle.get(title) ?? 0) + 1);
   }
-  return notes.filter((note) => (noteCountByTitle.get(normalizedTitle(note.title)) ?? 0) > 1).map((note) => note.id);
+  return notes
+    .filter((note) => !hasFileNameTitle(note) && (noteCountByTitle.get(normalizedTitle(note.title)) ?? 0) > 1)
+    .map((note) => note.id);
 }

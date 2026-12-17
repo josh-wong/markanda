@@ -1,6 +1,6 @@
 import type { ParsedNote } from '../parsing/parsedNote';
 import { countWords } from '../parsing/words';
-import { LONG_FROM_WORDS, STUB_BELOW_WORDS, normalizedTitle, type HygieneFlag } from './hygiene';
+import { LONG_FROM_WORDS, STUB_BELOW_WORDS, hasFileNameTitle, normalizedTitle, type HygieneFlag } from './hygiene';
 import type { FilterState, FrontmatterCondition } from './filterState';
 
 /**
@@ -111,7 +111,7 @@ function matchesHygiene(note: ParsedNote, flag: HygieneFlag | undefined, allNote
   }
   if (flag === 'duplicate-title') {
     const titleOf = (candidate: ParsedNote) => normalizedTitle(candidate.title);
-    return allNotes.filter((other) => titleOf(other) === titleOf(note)).length > 1;
+    return !hasFileNameTitle(note) && allNotes.filter((other) => !hasFileNameTitle(other) && titleOf(other) === titleOf(note)).length > 1;
   }
   if (note.oversized || note.readError !== undefined) {
     return false;
