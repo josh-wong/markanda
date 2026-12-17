@@ -8,7 +8,7 @@ import { LinkPanel, MoreRows, NoteButton, pluralize } from './Links';
 const HYGIENE_HINTS: Record<HygieneFlag, string> = {
   stub: `Notes with fewer than ${formatCount(STUB_BELOW_WORDS)} words of prose (code blocks don't count), empty notes included.`,
   long: `Notes with ${formatCount(LONG_FROM_WORDS)} words or more.`,
-  'duplicate-title': 'Notes that share a title with another note in the opened folder, whatever the case. Notes titled only by their file name are skipped, and so is a note whose own title matches its file name.',
+  'duplicate-title': 'Notes that share a title with another note in the opened folder, whatever the case. Notes titled only by their file name are skipped.',
   'no-frontmatter': 'Notes that start with no frontmatter block.',
   'invalid-frontmatter': 'Notes whose frontmatter could not be read, so its fields are missing from the other views.',
 };
