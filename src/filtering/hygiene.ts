@@ -69,5 +69,5 @@ function idsWithDuplicateTitle(notes: readonly NoteRecord[]): number[] {
  * `index.md` would look like a duplicate. Only titles from frontmatter or an H1 are compared.
  */
 export function hasRealTitle(note: { titleSource: TitleSource }): boolean {
-  return note.titleSource !== 'filename';
+  return note.titleSource === 'frontmatter' || note.titleSource === 'h1';
 }
