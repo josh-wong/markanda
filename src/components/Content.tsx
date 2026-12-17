@@ -92,7 +92,11 @@ export function Content() {
         )}
         {taskCount > 0 && <p className="hint">Across {pluralize(summary.noteWithTaskCount, 'note')}.</p>}
       </LinkPanel>
-      <CodeLanguagesChart codeLanguages={summary.codeLanguages} codeBlockCount={summary.codeBlockCount} />
+      {summary.codeLanguages.length > 0 ? (
+        <CodeLanguagesChart codeLanguages={summary.codeLanguages} codeBlockCount={summary.codeBlockCount} />
+      ) : (
+        <p className="hint">{describeCodeLanguages(summary.codeLanguages, summary.codeBlockCount)}</p>
+      )}
       <MoreRows total={summary.languageCount} shown={summary.codeLanguages.length} limit={SHOWN_CODE_LANGUAGES} />
       <LinkPanel
         id="structure-title"
