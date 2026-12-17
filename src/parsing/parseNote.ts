@@ -66,8 +66,7 @@ export function parseNoteText(rawText: string, file: FileDetails, options: Parse
   const { words, chars, termCounts } = countWords(wikilinksToDisplayText(proseText));
 
   const fileName = fileNameOf(file.path);
-  const frontmatterTitle = yaml.fm?.title;
-  const title = deriveTitle(frontmatterTitle, structure.firstHeadingOneText, file.path);
+  const title = deriveTitle(yaml.fm?.title, structure.firstHeadingOneText, file.path);
   const created = deriveCreated(yaml.fm, fileName, file.lastModified, options);
 
   return {
