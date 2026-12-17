@@ -94,3 +94,12 @@ describe('isFilterApplied', () => {
     expect(isFilterApplied({ ...EMPTY_FILTER, text: 'hello' })).toBe(true);
   });
 });
+
+describe('the hygiene chip', () => {
+  test('names the flag and removes only the flag', () => {
+    const filter = { ...EMPTY_FILTER, folders: ['Daily'], hygiene: 'stub' as const };
+    const chip = describeFilterChips(filter).find(({ facet }) => facet === 'hygiene');
+    expect(chip?.label).toBe('Empty or stub notes');
+    expect(chip?.removeFrom(filter)).toEqual({ ...EMPTY_FILTER, folders: ['Daily'] });
+  });
+});

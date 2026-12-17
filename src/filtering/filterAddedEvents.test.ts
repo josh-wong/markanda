@@ -13,6 +13,7 @@ describe('filterAddedEvents', () => {
     ['date', withDateRange(EMPTY_FILTER, 'modified', '2026-01-01', '')],
     ['length', withWordRange(EMPTY_FILTER, '100', '')],
     ['text', { ...EMPTY_FILTER, text: 'garden' }],
+    ['hygiene', { ...EMPTY_FILTER, hygiene: 'stub' as const }],
   ])('adding a %s filter reports one event of that type', (type, after) => {
     expect(filterAddedEvents(EMPTY_FILTER, after, 'bar')).toEqual([{ name: 'filter_added', type, source: 'bar', active: '1' }]);
   });

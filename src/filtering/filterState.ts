@@ -1,4 +1,5 @@
 import { scalarKey, type FrontmatterScalar } from '../indexing/frontmatterValues';
+import type { HygieneFlag } from './hygiene';
 
 /** Inclusive bounds. The type of `min`, or of `max` when `min` is absent, decides whether values compare as numbers or strings. */
 export type FrontmatterRange = { min?: number; max?: number } | { min?: string; max?: string };
@@ -26,6 +27,8 @@ export interface FilterState {
   date?: { field: 'created' | 'modified'; from?: string; to?: string };
   /** Inclusive word-count bounds. A NaN bound is ignored. */
   words?: { min?: number; max?: number };
+  /** Matches notes with the hygiene flag, which the Hygiene view sets to open its notes in the Notes list. */
+  hygiene?: HygieneFlag;
   /** Matches notes holding every word of the text, or whose title contains the text, without regard to letter case. */
   text?: string;
   /** When off, a created-date range never matches a note whose created date fell back to the file date (F9). */
@@ -40,7 +43,7 @@ export const EMPTY_FILTER: FilterState = {
 };
 
 /** A facet whose own entry a filter menu leaves out of its counts. `fmKey` names one frontmatter key. */
-export type Facet = 'folders' | 'tags' | 'date' | 'words' | 'text' | { fmKey: string };
+export type Facet = 'folders' | 'tags' | 'date' | 'words' | 'hygiene' | 'text' | { fmKey: string };
 
 /** The filter with one facet removed, for counts that show what each choice in that facet would add. */
 export function withoutFacet(filter: FilterState, facet: Facet): FilterState {
@@ -54,6 +57,7 @@ export function withoutFacet(filter: FilterState, facet: Facet): FilterState {
       return { ...filter, tags: { ...filter.tags, values: [] } };
     case 'date':
     case 'words':
+    case 'hygiene':
     case 'text': {
       const rest = { ...filter };
       delete rest[facet];
@@ -73,6 +77,7 @@ export interface NormalizedFilter {
   fm: NormalizedCondition[];
   date: { field: 'created' | 'modified'; firstMs: number; lastMs: number; isReliableOnly: boolean } | null;
   words: { min: number; max: number } | null;
+  hygiene: HygieneFlag | null;
   text: string | null;
 }
 
@@ -92,6 +97,7 @@ export function normalizeFilter(filter: FilterState): NormalizedFilter {
     fm: normalizeConditions(filter.fm),
     date: normalizeDate(filter),
     words: normalizeWords(filter.words),
+    hygiene: filter.hygiene ?? null,
     text: text === '' ? null : text,
   };
 }

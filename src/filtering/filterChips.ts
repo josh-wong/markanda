@@ -1,11 +1,12 @@
 import type { FrontmatterScalar } from '../indexing/frontmatterValues';
+import { HYGIENE_LABELS } from './hygiene';
 import type { FilterState, FrontmatterCondition } from './filterState';
 
 export interface FilterChip {
   /** Stable while the chip stays in the filter, so React can key on it. */
   id: string;
   /** Which part of the filter the chip comes from. */
-  facet: 'folder' | 'tag' | 'frontmatter' | 'date' | 'words';
+  facet: 'folder' | 'tag' | 'frontmatter' | 'date' | 'words' | 'hygiene';
   label: string;
   /** The filter with only this chip's choice taken out. */
   removeFrom(filter: FilterState): FilterState;
@@ -51,6 +52,9 @@ export function describeFilterChips(filter: FilterState): FilterChip[] {
   if (filter.words) {
     chips.push({ id: 'words', facet: 'words', label: describeWords(filter.words), removeFrom: removeWords });
   }
+  if (filter.hygiene) {
+    chips.push({ id: `hygiene:${filter.hygiene}`, facet: 'hygiene', label: HYGIENE_LABELS[filter.hygiene], removeFrom: removeHygiene });
+  }
   return chips;
 }
 
@@ -62,6 +66,12 @@ export function isFilterApplied(filter: FilterState): boolean {
 function removeDate(filter: FilterState): FilterState {
   const rest = { ...filter };
   delete rest.date;
+  return rest;
+}
+
+function removeHygiene(filter: FilterState): FilterState {
+  const rest = { ...filter };
+  delete rest.hygiene;
   return rest;
 }
 
