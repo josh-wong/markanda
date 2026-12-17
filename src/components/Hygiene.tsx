@@ -53,17 +53,16 @@ export function Hygiene() {
   const { groups } = filterEngine.aggregate('hygieneSummary', matched);
   const hygieneFilterActive = useAppStore((state) => state.filter.hygiene !== undefined);
 
-  if (matched.ids.size === 0) {
-    return <p>No notes match the filter.</p>;
-  }
   return (
     <>
       {hygieneFilterActive && (
         <p className="hint">The hygiene filter in the filter bar applies to the Notes list, not here, so every group is counted.</p>
       )}
-      {groups.map((group) => (
-        <HygieneList key={group.flag} group={group} />
-      ))}
+      {matched.ids.size === 0 ? (
+        <p>No notes match the filter.</p>
+      ) : (
+        groups.map((group) => <HygieneList key={group.flag} group={group} />)
+      )}
     </>
   );
 }
