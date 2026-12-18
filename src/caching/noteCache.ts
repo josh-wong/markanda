@@ -21,6 +21,9 @@ const BACKEND_TIME_LIMIT_MS = 3000;
  */
 const MAX_UNUSED_TERM_FRACTION = 0.25;
 
+/** A folder not opened for longer than this is deleted when another is opened, notes and vocabulary included. */
+const MAX_UNOPENED_MS = 30 * 24 * 60 * 60 * 1000;
+
 /** What a scan needs to read from the cache before parsing, and to write after. */
 export interface ScanPlan {
   /** The vocabulary the scan's index must intern into: the folder's stored terms, which the reused notes' term ids name. */
@@ -46,6 +49,8 @@ export interface CacheTarget {
   storedWriteCount: number;
   /** The cache's clear count when the plan was made. Saving after a clear would store the folder again. */
   clearCount: number;
+  /** Other folders the save deletes, as the plan listed them. Never the folder the plan matched. */
+  foldersToDelete: CachedFolder[];
 }
 
 /** Everything that changes how a file parses. A record parsed under another key is never reused. */
@@ -87,7 +92,8 @@ export class NoteCache {
     return this.runInQueue(async () => {
       const { clearCount } = this;
       const listedPaths = new Set(files.map((file) => file.path));
-      const { folder, cachedPaths } = await this.findFolder(source, listedPaths);
+      const storedFolders = await this.backend.listFolders();
+      const { folder, cachedPaths } = await this.findFolder(source, listedPaths, storedFolders);
       // A new folder starts with an empty vocabulary. Changed settings reuse no note but keep the terms, which later ids follow.
       const snapshot = folder ? await this.backend.readFolder(folder.identity) : { notes: [], terms: [], writeCount: 0 };
       const vocabulary = vocabularyOf(snapshot.terms);
@@ -104,13 +110,14 @@ export class NoteCache {
           filesToParse.push(file);
         }
       }
+      const openedMs = Date.now();
       const target: CacheTarget = {
         folder: {
           identity: folder?.identity ?? newFolderIdentity(),
           rootName: source.rootName,
           directoryHandle: source.directoryHandle ?? folder?.directoryHandle,
           parseSettingsKey: settingsKey,
-          lastOpenedMs: Date.now(),
+          lastOpenedMs: openedMs,
         },
         cachedPaths,
         reusedPaths: new Set(reusedNotes.map((note) => note.path)),
@@ -118,6 +125,7 @@ export class NoteCache {
         storedVocabularySize: snapshot.terms.length,
         storedWriteCount: snapshot.writeCount,
         clearCount,
+        foldersToDelete: foldersToDelete(storedFolders, folder, source, openedMs),
       };
       return { vocabulary, reusedNotes, filesToParse, target };
     }, uncachedPlan);
@@ -129,9 +137,11 @@ export class NoteCache {
    * of the folder's terms are in no stored note, it stores the folder again with only the terms
    * its notes use. Writes nothing when the cache was cleared since the plan, or when another tab
    * saved the folder since. The records keep their ids either way: the next plan reads new ones.
+   * Then deletes the plan's `foldersToDelete`, as a call of its own, so a slow delete never costs
+   * the save its time limit.
    */
   saveScan(target: CacheTarget, records: readonly NoteRecord[]): Promise<void> {
-    return this.runInQueue(async () => {
+    const saved = this.runInQueue(async () => {
       if (target.clearCount !== this.clearCount) {
         return;
       }
@@ -156,6 +166,13 @@ export class NoteCache {
         newTerms: target.vocabulary.termsFrom(target.storedVocabularySize),
       });
     }, undefined);
+    const deleted = this.runInQueue(async () => {
+      if (target.clearCount !== this.clearCount || target.foldersToDelete.length === 0) {
+        return;
+      }
+      await this.backend.deleteFolders(target.foldersToDelete);
+    }, undefined);
+    return Promise.all([saved, deleted]).then(() => {});
   }
 
   /**
@@ -171,10 +188,16 @@ export class NoteCache {
     return cleared;
   }
 
-  /** The folder most recently opened with the directory picker. Null when there is none, or the cache cannot be read. */
+  /**
+   * The folder most recently opened with the directory picker. Null when there is none, when the
+   * latest is old enough that the next save deletes it, or when the cache cannot be read.
+   */
   lastPickerFolder(): Promise<ReopenableFolder | null> {
     return this.runInQueue(async () => {
-      const pickerFolders = (await this.backend.listFolders()).filter((folder) => folder.directoryHandle);
+      const nowMs = Date.now();
+      const pickerFolders = (await this.backend.listFolders()).filter(
+        (folder) => folder.directoryHandle && !isUnopenedTooLong(folder, nowMs),
+      );
       const latest = pickerFolders.sort((first, second) => second.lastOpenedMs - first.lastOpenedMs)[0];
       return latest?.directoryHandle ? { rootName: latest.rootName, directoryHandle: latest.directoryHandle } : null;
     }, null);
@@ -193,13 +216,13 @@ export class NoteCache {
    * The cached folder this source shows, or null for a folder seen for the first time. A stored
    * directory handle identifies a folder exactly. Without one, a folder of the same name counts
    * only when at least half of its cached paths are listed; otherwise the scanned folder gets a
-   * new identity and the other folder's records are kept.
+   * new identity, and `foldersToDelete` decides what happens to the other folder's records.
    */
   private async findFolder(
     source: FileSource,
     listedPaths: Set<string>,
+    folders: readonly CachedFolder[],
   ): Promise<{ folder: CachedFolder | null; cachedPaths: Set<string> }> {
-    const folders = await this.backend.listFolders();
     const handle = source.directoryHandle;
     const comparesHandles = typeof handle?.isSameEntry === 'function';
     if (handle && comparesHandles) {
@@ -226,6 +249,33 @@ export class NoteCache {
     }
     return bestMatch;
   }
+}
+
+function isUnopenedTooLong(folder: CachedFolder, nowMs: number): boolean {
+  return nowMs - folder.lastOpenedMs > MAX_UNOPENED_MS;
+}
+
+/**
+ * The stored folders a scan's save deletes: every folder not opened within `MAX_UNOPENED_MS`, and,
+ * when a folder without a directory handle matched none, every other handle-less folder of its
+ * name. That case is most often an outdated copy of the scanned folder, which no scan would match
+ * again. When it is a different folder, the two evict each other when opened in turn, which costs
+ * a parse but never shows wrong data. Never includes `matchedFolder`. Empty when `folders` is.
+ */
+function foldersToDelete(
+  folders: readonly CachedFolder[],
+  matchedFolder: CachedFolder | null,
+  source: FileSource,
+  nowMs: number,
+): CachedFolder[] {
+  const replacesSameName = !matchedFolder && !source.directoryHandle;
+  return folders.filter((folder) => {
+    if (folder.identity === matchedFolder?.identity) {
+      return false;
+    }
+    const isReplaced = replacesSameName && folder.rootName === source.rootName && !folder.directoryHandle;
+    return isReplaced || isUnopenedTooLong(folder, nowMs);
+  });
 }
 
 /** Settles as `promise` does, or rejects when `timeLimitMs` passes first. */
