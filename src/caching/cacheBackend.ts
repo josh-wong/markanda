@@ -71,6 +71,12 @@ export interface CacheBackend {
    * longer `expectedWriteCount`.
    */
   replaceFolder(replacement: FolderReplacement): Promise<boolean>;
+  /**
+   * Deletes each folder's entry, notes, terms and counts, all at once. Keeps a folder whose stored
+   * `lastOpenedMs` differs from the given one, because another tab saved it since it was listed.
+   * Ignores an identity that is not stored.
+   */
+  deleteFolders(folders: readonly CachedFolder[]): Promise<void>;
   /** Deletes every folder entry, note and term. */
   clear(): Promise<void>;
 }
@@ -115,6 +121,15 @@ export function createMemoryCacheBackend(): CacheBackend & { storedValues(): unk
       folders.set(folder.identity, { ...folder });
       notesByFolder.set(folder.identity, new Map(notes.map((note) => [note.path, structuredClone(note)])));
       return true;
+    },
+    async deleteFolders(foldersToDelete) {
+      const unopened = foldersToDelete.filter(({ identity, lastOpenedMs }) => folders.get(identity)?.lastOpenedMs === lastOpenedMs);
+      for (const { identity } of unopened) {
+        folders.delete(identity);
+        notesByFolder.delete(identity);
+        termsByFolder.delete(identity);
+        writeCounts.delete(identity);
+      }
     },
     async clear() {
       folders.clear();

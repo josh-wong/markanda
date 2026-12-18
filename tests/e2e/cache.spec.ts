@@ -83,6 +83,23 @@ test('reopening a folder after notes with most of its words were deleted drops t
   expect((await readCache(page)).json).toContain('"pick"');
 });
 
+test('reopening a folder after three of its four notes were deleted keeps only the remaining note in the cache', async ({ page }, testInfo) => {
+  const folderPath = testInfo.outputPath('obsidian');
+  await cp(path.join(FIXTURES_DIR, 'obsidian'), folderPath, { recursive: true });
+  await page.goto('/');
+  await page.getByLabel('Folder input').setInputFiles(folderPath);
+  await expect.poll(async () => (await readCache(page)).json).toContain('"standup"');
+
+  // Under half of the cached paths stay listed, so the scan is cached as a new folder.
+  await Promise.all(['Projects/Garden.md', 'Daily/2026-01-05.md', 'Welcome.md'].map((notePath) => rm(path.join(folderPath, notePath))));
+  await page.getByLabel('Folder input').setInputFiles(folderPath);
+
+  await expect.poll(async () => (await readCache(page)).json).not.toContain('"standup"');
+  const { json } = await readCache(page);
+  // "onboarding" is a tag only Welcome.md has, and "pick" a word of the remaining note.
+  expect([json.match(/"rootname"/g)?.length, json.includes('"onboarding"'), json.includes('"pick"')]).toEqual([1, false, true]);
+});
+
 test('Clear cache deletes every stored record', async ({ page }) => {
   await page.goto('/');
   await openFixtureThroughFolderInput(page, 'obsidian');

@@ -139,6 +139,23 @@ export function createIndexedDbBackend(): CacheBackend {
       await Promise.all([...requests, transaction.done]);
       return true;
     },
+    async deleteFolders(folders) {
+      const transaction = (await database()).transaction(['meta', 'notes', 'vocab'], 'readwrite');
+      const meta = transaction.objectStore('meta');
+      const storedFolders = (await Promise.all(
+        folders.map(({ identity }) => meta.get(`${FOLDER_KEY_PREFIX}${identity}`)),
+      )) as (CachedFolder | undefined)[];
+      const unopened = folders.filter(({ lastOpenedMs }, index) => storedFolders[index]?.lastOpenedMs === lastOpenedMs);
+      // Without its write count, a save planned in another tab before the delete finds the count changed and writes nothing.
+      const requests = unopened.flatMap(({ identity }) => [
+        meta.delete(`${FOLDER_KEY_PREFIX}${identity}`),
+        meta.delete(`${VOCABULARY_SIZE_KEY_PREFIX}${identity}`),
+        meta.delete(`${WRITE_COUNT_KEY_PREFIX}${identity}`),
+        transaction.objectStore('notes').delete(folderKeys(identity)),
+        transaction.objectStore('vocab').delete(folderKeys(identity)),
+      ]);
+      await Promise.all([...requests, transaction.done]);
+    },
     async clear() {
       const transaction = (await database()).transaction(['meta', 'notes', 'vocab'], 'readwrite');
       await Promise.all([

@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { toSourceFile, type FileSource, type SourceFile } from '../ingestion/fileSource';
 import { buildFile, type FolderTree } from '../ingestion/fakeFolders';
 import { NoteIndex, type NoteRecord } from '../indexing/noteIndex';
@@ -154,7 +154,7 @@ test('a note that could not be read is not stored, so the next scan reads it aga
   expect(scan.parsedPaths).toEqual(['Welcome.md']);
 });
 
-test('a folder of the same name sharing under half the cached paths is a new folder, and the old records stay', async () => {
+test('a folder of the same name sharing under half the cached paths is a new folder, and its save deletes the old one', async () => {
   const backend = createMemoryCacheBackend();
   const cache = new NoteCache(backend);
   await scanWithCache(cache, folderNamed('Notes'), filesOf(GARDEN));
@@ -162,9 +162,93 @@ test('a folder of the same name sharing under half the cached paths is a new fol
   const otherFolder = { 'Welcome.md': GARDEN['Welcome.md'] as string, 'Recipes/Soup.md': 'Onion soup.' };
   const scan = await scanWithCache(cache, folderNamed('Notes'), filesOf(otherFolder));
 
-  const folders = await backend.listFolders();
-  const storedPathCounts = await Promise.all(folders.map(async (folder) => (await backend.readPaths(folder.identity)).length));
-  expect([scan.reusedPaths, storedPathCounts.sort()]).toEqual([[], [2, 4]]);
+  const [folder, ...otherFolders] = await backend.listFolders();
+  const { notes, terms } = await backend.readFolder(folder!.identity);
+  expect([scan.reusedPaths, otherFolders, notes.length, terms.includes('tomatoes')]).toEqual([[], [], 2, false]);
+});
+
+test('a folder input scan that matches no folder keeps a picker folder of the same name', async () => {
+  const backend = createMemoryCacheBackend();
+  const cache = new NoteCache(backend);
+  await scanWithCache(cache, folderNamed('Notes', fakeHandle('Notes')), filesOf(GARDEN));
+
+  await scanWithCache(cache, folderNamed('Notes'), filesOf({ 'Recipes/Soup.md': 'Onion soup.' }));
+
+  expect(await backend.listFolders()).toHaveLength(2);
+});
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Runs `operation` with the clock at `nowMs`, leaving timers real so the cache's time limit still runs. */
+async function at<Value>(nowMs: number, operation: () => Promise<Value>): Promise<Value> {
+  vi.useFakeTimers({ toFake: ['Date'], now: nowMs });
+  try {
+    return await operation();
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
+const SHED: FolderTree = { 'Tools.md': 'Hammer and saw.' };
+
+test('opening a folder deletes another folder not opened for over 30 days, with its notes and terms', async () => {
+  const backend = createMemoryCacheBackend();
+  const cache = new NoteCache(backend);
+  await at(0, () => scanWithCache(cache, folderNamed('Garden'), filesOf(GARDEN)));
+
+  await at(30 * DAY_MS + 1, () => scanWithCache(cache, folderNamed('Shed'), filesOf(SHED)));
+
+  const storedJson = JSON.stringify(backend.storedValues());
+  expect([(await backend.listFolders()).map((folder) => folder.rootName), storedJson.includes('tomatoes')]).toEqual([['Shed'], false]);
+});
+
+test('opening a folder keeps another folder opened exactly 30 days before', async () => {
+  const backend = createMemoryCacheBackend();
+  const cache = new NoteCache(backend);
+  await at(0, () => scanWithCache(cache, folderNamed('Garden'), filesOf(GARDEN)));
+
+  await at(30 * DAY_MS, () => scanWithCache(cache, folderNamed('Shed'), filesOf(SHED)));
+
+  expect(await backend.listFolders()).toHaveLength(2);
+});
+
+test('a folder not opened for over 30 days is reused and kept when it is the folder opened', async () => {
+  const backend = createMemoryCacheBackend();
+  const cache = new NoteCache(backend);
+  await at(0, () => scanWithCache(cache, folderNamed('Garden'), filesOf(GARDEN)));
+
+  const scan = await at(90 * DAY_MS, () => scanWithCache(cache, folderNamed('Garden'), filesOf(GARDEN)));
+
+  const [folder] = await backend.listFolders();
+  expect([scan.reusedPaths.length, folder?.lastOpenedMs]).toEqual([4, 90 * DAY_MS]);
+});
+
+test('a folder that another tab saved after this scan was planned is not deleted', async () => {
+  const backend = createMemoryCacheBackend();
+  const otherTab = new NoteCache(backend);
+  const thisTab = new NoteCache(backend);
+  await at(0, () => scanWithCache(otherTab, folderNamed('Garden'), filesOf(GARDEN)));
+  const plan = await at(31 * DAY_MS, () => thisTab.planScan(folderNamed('Shed'), filesOf(SHED), SETTINGS_KEY));
+  await at(31 * DAY_MS, () => scanWithCache(otherTab, folderNamed('Garden'), filesOf(GARDEN)));
+
+  await thisTab.saveScan(plan.target!, []);
+
+  expect((await backend.listFolders()).map((folder) => folder.rootName).sort()).toEqual(['Garden', 'Shed']);
+});
+
+test('a save planned before a clear deletes no folder stored after it', async () => {
+  const backend = createMemoryCacheBackend();
+  const cache = new NoteCache(backend);
+  await at(0, () => scanWithCache(cache, folderNamed('Garden'), filesOf(GARDEN)));
+  const plan = await at(31 * DAY_MS, () => cache.planScan(folderNamed('Shed'), filesOf(SHED), SETTINGS_KEY));
+  const [garden] = await backend.listFolders();
+  await cache.clear();
+  // The same entry the plan listed, so only the clear check can keep it.
+  await backend.writeFolder({ folder: garden!, notesToPut: [], pathsToDelete: [], expectedWriteCount: 0, expectedVocabularySize: 0, newTerms: [] });
+
+  await cache.saveScan(plan.target!, []);
+
+  expect((await backend.listFolders()).map((folder) => folder.rootName)).toEqual(['Garden']);
 });
 
 test('a folder of the same name sharing at least half the cached paths reuses the matching notes', async () => {
@@ -430,4 +514,13 @@ test('lastPickerFolder returns the picker folder opened most recently, and null 
   await scanWithCache(cache, folderNamed('Dropped'), filesOf(GARDEN));
 
   expect([emptyAnswer, (await cache.lastPickerFolder())?.rootName]).toEqual([null, 'New']);
+});
+
+test('lastPickerFolder returns null when the latest picker folder was not opened for over 30 days', async () => {
+  const cache = new NoteCache(createMemoryCacheBackend());
+  await at(0, () => scanWithCache(cache, folderNamed('Garden', fakeHandle('Garden')), filesOf(GARDEN)));
+
+  const lastFolder = await at(30 * DAY_MS + 1, () => cache.lastPickerFolder());
+
+  expect(lastFolder).toBeNull();
 });
