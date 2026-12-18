@@ -1,3 +1,4 @@
+import { compareStrings } from '../filtering/filterState';
 import type { FileSource, SourceFile } from '../ingestion/fileSource';
 import type { NoteRecord } from '../indexing/noteIndex';
 import { Vocabulary } from '../indexing/vocabulary';
@@ -12,6 +13,13 @@ const MIN_SHARED_PATH_FRACTION = 0.5;
  * when another tab blocks the open, and a scan must never wait on the cache to start parsing.
  */
 const BACKEND_TIME_LIMIT_MS = 3000;
+
+/**
+ * A save rebuilds the folder's vocabulary once more than this share of its terms is in no stored
+ * note. A rebuild rewrites every note in the folder, and it leaves no term unused, so the next one
+ * waits for as much change again. Below the share, words of deleted and edited notes stay stored.
+ */
+const MAX_UNUSED_TERM_FRACTION = 0.25;
 
 /** What a scan needs to read from the cache before parsing, and to write after. */
 export interface ScanPlan {
@@ -117,8 +125,10 @@ export class NoteCache {
 
   /**
    * Stores the finished scan: every note that was parsed, minus those that could not be read so
-   * they are tried again, and deletes the folder's notes that are no longer listed. Writes nothing
-   * when the cache was cleared since the plan, or when another tab saved the folder since.
+   * they are tried again, and deletes the folder's notes that are no longer listed. When too many
+   * of the folder's terms are in no stored note, it stores the folder again with only the terms
+   * its notes use. Writes nothing when the cache was cleared since the plan, or when another tab
+   * saved the folder since. The records keep their ids either way: the next plan reads new ones.
    */
   saveScan(target: CacheTarget, records: readonly NoteRecord[]): Promise<void> {
     return this.runInQueue(async () => {
@@ -126,6 +136,16 @@ export class NoteCache {
         return;
       }
       const storableRecords = records.filter((record) => record.readError === undefined);
+      const rebuild = rebuiltVocabulary(target.vocabulary, storableRecords);
+      if (rebuild) {
+        await this.backend.replaceFolder({
+          folder: target.folder,
+          notes: storableRecords.map((record) => ({ ...withoutId(record), terms: remappedTerms(record.terms, rebuild.newIdByOldId) })),
+          terms: rebuild.terms,
+          expectedWriteCount: target.storedWriteCount,
+        });
+        return;
+      }
       const storablePaths = new Set(storableRecords.map((record) => record.path));
       await this.backend.writeFolder({
         folder: target.folder,
@@ -234,6 +254,62 @@ function vocabularyOf(terms: readonly string[]): Vocabulary {
     throw new Error('The stored vocabulary repeats a term');
   }
   return vocabulary;
+}
+
+interface RebuiltVocabulary {
+  /** The terms the notes use, in code-unit order, so the stored vocabulary keeps no order of a note's words. */
+  terms: string[];
+  /** Indexed by an old term id. Meaningless for a term no note uses. */
+  newIdByOldId: Uint32Array;
+}
+
+/**
+ * The vocabulary of only the terms the records use, or null when no more than
+ * `MAX_UNUSED_TERM_FRACTION` of `vocabulary` is unused and the stored one should stay. Null for an
+ * empty vocabulary. With no records every term is unused, so a non-empty vocabulary rebuilds empty.
+ */
+function rebuiltVocabulary(vocabulary: Vocabulary, records: readonly NoteRecord[]): RebuiltVocabulary | null {
+  const isUsed = new Uint8Array(vocabulary.size);
+  for (const record of records) {
+    for (let position = 0; position < record.terms.length; position += 2) {
+      isUsed[record.terms[position] as number] = 1;
+    }
+  }
+  const allTerms = vocabulary.termsFrom(0);
+  const terms = allTerms.filter((_term, id) => isUsed[id] === 1);
+  const unusedCount = allTerms.length - terms.length;
+  if (unusedCount <= allTerms.length * MAX_UNUSED_TERM_FRACTION) {
+    return null;
+  }
+  terms.sort(compareStrings);
+  const newIdByOldId = new Uint32Array(allTerms.length);
+  terms.forEach((term, newId) => {
+    newIdByOldId[vocabulary.idOf(term) as number] = newId;
+  });
+  return { terms, newIdByOldId };
+}
+
+/**
+ * The term id and count pairs under new ids, kept in id order. A new array: the index still reads
+ * the old one. A rebuild remaps every pair in the folder, so each pair sorts as one number, its new
+ * id times the pair count plus its position, which a typed array sorts without a comparator. The
+ * number stays exact below 2^53: a new id is below 2^32, and a note within `MAX_PARSED_FILE_BYTES`
+ * has at most 2^20 different terms, since each takes a character and a separator.
+ */
+function remappedTerms(terms: Uint32Array, newIdByOldId: Uint32Array): Uint32Array {
+  const pairCount = terms.length / 2;
+  const sortKeys = new Float64Array(pairCount);
+  for (let pairIndex = 0; pairIndex < pairCount; pairIndex++) {
+    sortKeys[pairIndex] = (newIdByOldId[terms[pairIndex * 2] as number] as number) * pairCount + pairIndex;
+  }
+  sortKeys.sort();
+  const remapped = new Uint32Array(terms.length);
+  sortKeys.forEach((sortKey, sortedIndex) => {
+    const pairIndex = sortKey % pairCount;
+    remapped[sortedIndex * 2] = (sortKey - pairIndex) / pairCount;
+    remapped[sortedIndex * 2 + 1] = terms[pairIndex * 2 + 1] as number;
+  });
+  return remapped;
 }
 
 function withoutId(record: NoteRecord): CachedNote {

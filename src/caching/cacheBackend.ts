@@ -42,7 +42,16 @@ export interface FolderWrite {
   newTerms: string[];
 }
 
-/** Where the cache keeps its three stores: folder entries and settings, notes, and the vocabularies. */
+/** A folder's whole contents, to store in place of what it holds now. */
+export interface FolderReplacement {
+  folder: CachedFolder;
+  /** Every note the folder keeps. Their term ids name `terms`. */
+  notes: CachedNote[];
+  /** The folder's whole vocabulary, in id order. */
+  terms: string[];
+  /** The folder's write count when its snapshot was read. Any save since then changes it. */
+  expectedWriteCount: number;
+}
 export interface CacheBackend {
   listFolders(): Promise<CachedFolder[]>;
   /** The paths of every note stored for the folder. Empty for an unknown identity. */
@@ -56,6 +65,12 @@ export interface CacheBackend {
    * date keys, and the folder entry would then name settings its notes were not parsed under.
    */
   writeFolder(write: FolderWrite): Promise<boolean>;
+  /**
+   * Deletes every note and term the folder holds and stores the replacement's, all at once, and
+   * counts it as a write. Returns false and writes nothing when the folder's write count is no
+   * longer `expectedWriteCount`.
+   */
+  replaceFolder(replacement: FolderReplacement): Promise<boolean>;
   /** Deletes every folder entry, note and term. */
   clear(): Promise<void>;
 }
@@ -89,6 +104,16 @@ export function createMemoryCacheBackend(): CacheBackend & { storedValues(): unk
       notesByFolder.set(folder.identity, notes);
       pathsToDelete.forEach((path) => notes.delete(path));
       notesToPut.forEach((note) => notes.set(note.path, structuredClone(note)));
+      return true;
+    },
+    async replaceFolder({ folder, notes, terms, expectedWriteCount }) {
+      if ((writeCounts.get(folder.identity) ?? 0) !== expectedWriteCount) {
+        return false;
+      }
+      writeCounts.set(folder.identity, expectedWriteCount + 1);
+      termsByFolder.set(folder.identity, [...terms]);
+      folders.set(folder.identity, { ...folder });
+      notesByFolder.set(folder.identity, new Map(notes.map((note) => [note.path, structuredClone(note)])));
       return true;
     },
     async clear() {
