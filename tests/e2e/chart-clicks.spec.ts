@@ -29,7 +29,7 @@ test('clicking a word adds it to the text search', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Add word the to the text search' }).click();
 
-  await expect(page.getByRole('searchbox').or(page.getByRole('textbox', { name: /search/i })).first()).toHaveValue('the');
+  await expect(page.getByRole('searchbox', { name: 'Search words in notes' })).toHaveValue('the');
 });
 
 test('clicking a folder in the tree adds a folder chip', async ({ page }) => {

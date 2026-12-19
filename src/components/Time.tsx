@@ -70,21 +70,21 @@ export function monthBounds(monthStart: Date): { first: string; last: string } {
  */
 function useMonthChoices(bars: readonly { monthStart: Date; source?: CreatedSourceLabel }[], field: 'created' | 'modified'): ChartChoices {
   const addToFilter = useAddToFilter();
-  return useMemo(
-    () => ({
+  return useMemo(() => {
+    const hasStackedSegments = new Set(bars.map((bar) => bar.source)).size > 1;
+    return {
       labels: bars.map(({ monthStart, source }) => {
         const month = monthStart.toLocaleString('en', { month: 'long', year: 'numeric', timeZone: 'UTC' });
         // Stacked segments of one month do the same thing, so only the name tells them apart.
-        const segment = new Set(bars.map((bar) => bar.source)).size > 1 ? ` (${source!.toLowerCase()} segment)` : '';
+        const segment = hasStackedSegments ? ` (${source!.toLowerCase()} segment)` : '';
         return `Set the ${field} date filter to ${month}${segment}`;
       }),
       onChoose: (position: number) => {
         const { first, last } = monthBounds(bars[position]!.monthStart);
         addToFilter((filter) => withDateRange(filter, field, first, last));
       },
-    }),
-    [bars, field, addToFilter],
-  );
+    };
+  }, [bars, field, addToFilter]);
 }
 
 /** `2026-03` as `March 2026`. */
