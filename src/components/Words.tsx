@@ -68,6 +68,7 @@ function phraseProgressMessage(scanStatus: ScanState['status'], phrases: PhraseS
 function PhraseSection({ matched }: { matched: MatchedNotes }) {
   const showPhrases = useAppStore((state) => state.showPhrases);
   const setShowPhrases = useAppStore((state) => state.setShowPhrases);
+  const retryPhraseBuild = useAppStore((state) => state.retryPhraseBuild);
   const scanStatus = useAppStore((state) => state.scan.status);
   const phrases = useAppStore((state) => state.scan.phrases);
   const progressMessage = showPhrases ? phraseProgressMessage(scanStatus, phrases) : '';
@@ -86,7 +87,7 @@ function PhraseSection({ matched }: { matched: MatchedNotes }) {
       </p>
       {phrases.status === 'failed' && (
         <p role="alert">
-          {phrases.error} <button type="button" onClick={() => setShowPhrases(true)}>Try again</button>
+          {phrases.error} <button type="button" onClick={retryPhraseBuild}>Try again</button>
         </p>
       )}
       {showPhrases && phrases.status === 'ready' && <PhrasePanel phrases={phrases} matched={matched} />}
