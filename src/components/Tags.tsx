@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useAppStore } from '../appStore';
 import { addTag } from '../filtering/filterEdits';
+import type { TagPair } from '../filtering/tagPairs';
 import type { TagTreeNode } from '../filtering/tagTree';
 import { formatCount } from '../formatting/formatNumbers';
 import { useMatchedNotes } from '../useMatchedNotes';
@@ -8,6 +9,7 @@ import { TreeRow } from './TreeRow';
 import { useAddToFilter } from './useAddToFilter';
 
 const TOP_TAG_LIMIT = 20;
+const TOP_PAIR_LIMIT = 20;
 
 /** A tag is added in the filter's current mode, so choosing one never flips an "all of" filter to "any of". */
 function TagButton({ tag }: { tag: string }) {
@@ -21,6 +23,22 @@ function TagButton({ tag }: { tag: string }) {
       onClick={() => addToFilter((filter) => addTag(filter, tag, filter.tags.mode))}
     >
       {tag}
+    </button>
+  );
+}
+
+/** Both tags are added in "all of" mode, because a pair is shown for the notes that carry both. */
+function TagPairButton({ pair: { tags } }: { pair: TagPair }) {
+  const addToFilter = useAddToFilter();
+  return (
+    <button
+      type="button"
+      className="link-button value-name"
+      title={`${tags[0]} and ${tags[1]}`}
+      aria-label={`Add tags ${tags[0]} and ${tags[1]} to the filter`}
+      onClick={() => addToFilter((filter) => addTag(addTag(filter, tags[0], 'all'), tags[1], 'all'))}
+    >
+      {tags[0]} + {tags[1]}
     </button>
   );
 }
@@ -64,7 +82,9 @@ export function Tags() {
   const matched = useMatchedNotes();
   const tagCounts = filterEngine.aggregate('tagCounts', matched);
   const tagTree = filterEngine.aggregate('tagTree', matched);
+  const tagPairs = filterEngine.aggregate('tagPairs', matched);
   const largestTopCount = tagCounts[0]?.noteCount ?? 1;
+  const largestPairCount = tagPairs[0]?.noteCount ?? 1;
 
   if (tagCounts.length === 0) {
     return <p>{matched.ids.size === 0 ? 'No notes match the filter.' : 'No matching note has a tag.'}</p>;
@@ -91,6 +111,28 @@ export function Tags() {
           <p className="hint">
             and {formatCount(tagCounts.length - TOP_TAG_LIMIT)} more {tagTree.length > 0 ? 'tags in the tree below' : 'tags'}
           </p>
+        )}
+      </section>
+      <section className="panel" aria-labelledby="tag-pairs-title">
+        <h2 id="tag-pairs-title">Tags used together</h2>
+        <p className="hint">Pairs of tags that appear together on at least 2 notes, with the number of notes that carry both.</p>
+        {tagPairs.length === 0 ? (
+          <p>No two tags appear together on more than one note.</p>
+        ) : (
+          <>
+            <ul className="value-bars">
+              {tagPairs.slice(0, TOP_PAIR_LIMIT).map((pair) => (
+                <li key={pair.tags.join('\0')}>
+                  <TagPairButton pair={pair} />
+                  <span className="folder-bar" aria-hidden="true">
+                    <span style={{ width: `${(pair.noteCount / largestPairCount) * 100}%` }} />
+                  </span>
+                  <span className="folder-count">{formatCount(pair.noteCount)}</span>
+                </li>
+              ))}
+            </ul>
+            {tagPairs.length > TOP_PAIR_LIMIT && <p className="hint">and {formatCount(tagPairs.length - TOP_PAIR_LIMIT)} more pairs</p>}
+          </>
         )}
       </section>
       {tagTree.length > 0 && (

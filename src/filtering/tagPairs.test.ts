@@ -1,0 +1,76 @@
+import { describe, expect, test } from 'vitest';
+import { NoteIndex } from '../indexing/noteIndex';
+import { Vocabulary } from '../indexing/vocabulary';
+import { createUnparsedNote, folderOf, type ParsedNote } from '../parsing/parsedNote';
+import { createFilterEngine } from './filterEngine';
+import { EMPTY_FILTER, type FilterState } from './filterState';
+
+function note(path: string, tags: string[]): ParsedNote {
+  return { ...createUnparsedNote({ path, size: 0, lastModified: 0 }, {}), folder: folderOf(path), tags };
+}
+
+function tagPairsOf(notes: ParsedNote[], filter: FilterState = EMPTY_FILTER) {
+  const index = new NoteIndex(new Vocabulary());
+  index.addBatch(notes);
+  index.reassignIdsByPath();
+  const engine = createFilterEngine(index);
+  return engine.aggregate('tagPairs', engine.match(filter));
+}
+
+describe('tagPairs', () => {
+  test('counts the notes that carry both tags of a pair', () => {
+    const pairs = tagPairsOf([note('a.md', ['project', 'idea']), note('b.md', ['idea', 'project']), note('c.md', ['project'])]);
+
+    expect(pairs).toEqual([{ tags: ['idea', 'project'], noteCount: 2 }]);
+  });
+
+  test('lists a pair shared by two notes and leaves out a pair on one note', () => {
+    const pairs = tagPairsOf([note('a.md', ['a', 'b', 'c']), note('b.md', ['a', 'b'])]);
+
+    expect(pairs).toEqual([{ tags: ['a', 'b'], noteCount: 2 }]);
+  });
+
+  test('orders pairs by shared notes, then by tag names', () => {
+    const pairs = tagPairsOf([
+      note('a.md', ['x', 'y']),
+      note('b.md', ['x', 'y']),
+      note('c.md', ['b', 'c']),
+      note('d.md', ['b', 'c']),
+      note('e.md', ['b', 'c']),
+      note('f.md', ['a', 'z']),
+      note('g.md', ['a', 'z']),
+    ]);
+
+    expect(pairs.map((pair) => [pair.tags.join('+'), pair.noteCount])).toEqual([
+      ['b+c', 3],
+      ['a+z', 2],
+      ['x+y', 2],
+    ]);
+  });
+
+  test('treats case variants as one tag and spells them as on the first note in path order', () => {
+    const pairs = tagPairsOf([note('b.md', ['project', 'idea']), note('a.md', ['Project', 'Idea'])]);
+
+    expect(pairs).toEqual([{ tags: ['Idea', 'Project'], noteCount: 2 }]);
+  });
+
+  test('counts a tag listed twice on one note once', () => {
+    expect(tagPairsOf([note('a.md', ['a', 'A', 'b']), note('b.md', ['a', 'b'])])).toEqual([{ tags: ['a', 'b'], noteCount: 2 }]);
+  });
+
+  test('leaves out a tag made only of separators', () => {
+    expect(tagPairsOf([note('a.md', ['/', 'project']), note('b.md', ['/', 'project'])])).toEqual([]);
+  });
+
+  test('counts only the notes in the filter', () => {
+    const notes = [note('Work/a.md', ['a', 'b']), note('Work/b.md', ['a', 'b']), note('Home/c.md', ['a', 'b'])];
+
+    expect(tagPairsOf(notes, { ...EMPTY_FILTER, folders: ['Work'] })).toEqual([{ tags: ['a', 'b'], noteCount: 2 }]);
+    expect(tagPairsOf(notes, { ...EMPTY_FILTER, folders: ['Home'] })).toEqual([]);
+  });
+
+  test('returns no pairs when no two notes share one', () => {
+    expect(tagPairsOf([note('a.md', ['a', 'b']), note('b.md', ['a'])])).toEqual([]);
+    expect(tagPairsOf([])).toEqual([]);
+  });
+});

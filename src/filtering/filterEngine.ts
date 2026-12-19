@@ -7,6 +7,7 @@ import { complement, emptyIdSet, intersect, union, type IdSet } from './idSet';
 import { summarizeContent } from './contentSummary';
 import { summarizeHygiene } from './hygieneSummary';
 import { summarizeLinks } from './linkSummary';
+import { summarizeTagPairs } from './tagPairs';
 import { summarizeTagTree } from './tagTree';
 import { summarizeTime } from './timeSummary';
 import { summarizeWords } from './wordCounts';
@@ -141,6 +142,8 @@ const AGGREGATES = {
   frontmatterSummary: summarizeFrontmatter,
   /** Created and modified dates by month and day, the oldest, newest and stalest notes, and the copy detector (F9). */
   timeSummary: summarizeTime,
+  /** Pairs of tags that share notes, most shared first. */
+  tagPairs: summarizeTagPairs,
   /** Tags nested on `/`, each with the notes that have it or a tag below it. */
   tagTree: summarizeTagTree,
   /** The most used words with their occurrences and notes, with and without English stopwords. */
