@@ -35,11 +35,23 @@ async function writeHashFor(folderName: string, filter: FilterState): Promise<vo
   }
 }
 
+/**
+ * A link for another folder waits and leaves its hash in the address bar. While a filter is
+ * applied, the address must keep describing that filter, so the hash is written back.
+ */
+function restoreHashOfShownFilter(): void {
+  const { openedFolder, filter, filterLink } = useAppStore.getState();
+  if (openedFolder && filterLink !== null && !isDefaultFilter(filter)) {
+    void writeHashFor(openedFolder.source.rootName, filter);
+  }
+}
+
 async function takeLinkFromHash(): Promise<void> {
   const { hash } = window.location;
   const filterLink = await decodeFilterLink(hash);
   if (filterLink) {
     useAppStore.getState().receiveFilterLink(filterLink);
+    restoreHashOfShownFilter();
   } else if (isFilterLinkHash(hash)) {
     useAppStore.getState().reportUnreadableLink();
   }
