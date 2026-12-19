@@ -21,7 +21,7 @@ The hosted site always runs the latest version from the `main` branch. To update
 
 ## Documentation
 
-The planning documents describe what Markanda does and how it is built.
+The planning documents set out what Markanda is meant to do and how it is built.
 
 - [Product requirements](docs/_planning/v1.0-product-requirements-doc.md) cover goals, requirements, analytics and release phasing.
 - [Design](docs/_planning/v1.0-design-doc.md) covers the architecture, data model, performance budget and tech stack.
