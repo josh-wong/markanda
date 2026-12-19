@@ -6,7 +6,7 @@ const DATABASE_NAME = 'markanda-cache';
  * Raise it when the shape of a stored record changes. Opening at a new version discards every
  * store, folder entries and vocabulary included, so no record outlives the code that wrote it.
  */
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 const FOLDER_KEY_PREFIX = 'folder:';
 const VOCABULARY_SIZE_KEY_PREFIX = 'vocabularySize:';
 const WRITE_COUNT_KEY_PREFIX = 'writeCount:';
