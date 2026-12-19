@@ -85,6 +85,24 @@ describe('addTextWord', () => {
 
     expect(addTextWord(filter, 'budget')).toBe(filter);
   });
+
+  test('adds each word of a phrase as its own word', () => {
+    expect(addTextWord({ ...EMPTY_FILTER, text: 'plan' }, 'graph database').text).toBe('plan graph database');
+  });
+
+  test('adds only the words of a phrase that the text lacks', () => {
+    expect(addTextWord({ ...EMPTY_FILTER, text: 'Graph' }, 'graph database').text).toBe('Graph database');
+  });
+
+  test('returns the same filter when the text already has every word of the phrase', () => {
+    const filter = { ...EMPTY_FILTER, text: 'graph database' };
+
+    expect(addTextWord(filter, 'graph database')).toBe(filter);
+  });
+
+  test('returns the same filter for a blank addition', () => {
+    expect(addTextWord(EMPTY_FILTER, '  ')).toBe(EMPTY_FILTER);
+  });
 });
 
 describe('withDateRange', () => {

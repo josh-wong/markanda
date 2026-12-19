@@ -34,7 +34,7 @@ function PhrasePanel({ phrases, matched }: { phrases: Extract<PhraseState, { sta
                 type="button"
                 className="link-button value-name"
                 title={phrase}
-                aria-label={`Add phrase ${phrase} to the text search`}
+                aria-label={`Add the words of phrase ${phrase} to the text search`}
                 onClick={() => addToFilter((filter) => addTextWord(filter, phrase))}
               >
                 {phrase}
@@ -63,7 +63,7 @@ function PhraseSection({ matched }: { matched: MatchedNotes }) {
     <section className="panel" aria-labelledby="top-phrases-title">
       <h2 id="top-phrases-title">Top phrases</h2>
       <p className="hint">
-        Two and three word phrases show themes that single words miss. Building them reads every file again and keeps the phrases in memory until you switch this off.
+        Two and three word phrases show themes that single words miss. Building them reads every file again and keeps the phrases in memory until you switch this off. Choosing a phrase adds its words to the text search, which finds notes that use the words anywhere, not only side by side.
       </p>
       <label className="stopword-toggle">
         <input type="checkbox" checked={showPhrases} onChange={(event) => setShowPhrases(event.target.checked)} />
