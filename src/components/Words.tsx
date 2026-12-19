@@ -1,12 +1,15 @@
 import { useAppStore } from '../appStore';
+import { addTextWord } from '../filtering/filterEdits';
 import { formatCount } from '../formatting/formatNumbers';
 import { useMatchedNotes } from '../useMatchedNotes';
+import { useAddToFilter } from './useAddToFilter';
 
 /** The most used words in the filtered notes, with English stopwords hidden unless the visitor asks to see them. */
 export function Words() {
   const filterEngine = useAppStore((state) => state.scan.filterEngine);
   const matched = useMatchedNotes();
   const wordSummary = filterEngine.aggregate('wordCounts', matched);
+  const addToFilter = useAddToFilter();
   const hideStopwords = useAppStore((state) => state.hideStopwords);
   const setHideStopwords = useAppStore((state) => state.setHideStopwords);
   const shownWords = hideStopwords ? wordSummary.topWordsWithoutStopwords : wordSummary.topWords;
@@ -38,7 +41,17 @@ export function Words() {
           <tbody>
             {shownWords.map(({ word, occurrences, noteCount }) => (
               <tr key={word}>
-                <th scope="row" className="value-name" title={word}>{word}</th>
+                <th scope="row">
+                  <button
+                    type="button"
+                    className="link-button value-name"
+                    title={word}
+                    aria-label={`Add word ${word} to the text search`}
+                    onClick={() => addToFilter((filter) => addTextWord(filter, word))}
+                  >
+                    {word}
+                  </button>
+                </th>
                 <td>
                   <span className="folder-bar" aria-hidden="true">
                     <span style={{ width: `${(occurrences / largestCount) * 100}%` }} />

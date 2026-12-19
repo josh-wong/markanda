@@ -1,33 +1,47 @@
 import { useState } from 'react';
 import { useAppStore } from '../appStore';
+import { addTag } from '../filtering/filterEdits';
 import type { TagTreeNode } from '../filtering/tagTree';
 import { formatCount } from '../formatting/formatNumbers';
 import { useMatchedNotes } from '../useMatchedNotes';
+import { TreeRow } from './TreeRow';
+import { useAddToFilter } from './useAddToFilter';
 
 const TOP_TAG_LIMIT = 20;
 
-function TagRow({ node, largestCount }: { node: TagTreeNode; largestCount: number }) {
+/** A tag is added in the filter's current mode, so choosing one never flips an "all of" filter to "any of". */
+function TagButton({ tag }: { tag: string }) {
+  const addToFilter = useAddToFilter();
   return (
-    <span className="folder-row">
-      <span className="folder-name-cell" title={node.name}>{node.name}</span>
-      <span className="folder-bar" aria-hidden="true">
-        <span style={{ width: `${(node.noteCount / largestCount) * 100}%` }} />
-      </span>
-      <span className="folder-count">{formatCount(node.noteCount)}</span>
-    </span>
+    <button
+      type="button"
+      className="link-button value-name"
+      title={tag}
+      aria-label={`Add tag ${tag} to the filter`}
+      onClick={() => addToFilter((filter) => addTag(filter, tag, filter.tags.mode))}
+    >
+      {tag}
+    </button>
   );
 }
 
 /** Mounts the children only while the branch is open, so a collapsed tree stays cheap to rebuild on every filter change. */
-function TagBranchWithChildren({ node, largestCount }: { node: TagTreeNode; largestCount: number }) {
+function TagItem({ node, largestCount }: { node: TagTreeNode; largestCount: number }) {
+  const addToFilter = useAddToFilter();
   const [isOpen, setIsOpen] = useState(false);
   return (
-    <details open={isOpen} onToggle={(event) => setIsOpen(event.currentTarget.open)}>
-      <summary>
-        <TagRow node={node} largestCount={largestCount} />
-      </summary>
+    <li>
+      <TreeRow
+        name={node.name}
+        path={node.path}
+        noteCount={node.noteCount}
+        share={node.noteCount / largestCount}
+        choiceLabel={`Add tag ${node.path} to the filter`}
+        onChoose={() => addToFilter((filter) => addTag(filter, node.path, filter.tags.mode))}
+        branch={node.children.length === 0 ? undefined : { isOpen, onToggle: () => setIsOpen(!isOpen) }}
+      />
       {isOpen && <TagBranch nodes={node.children} />}
-    </details>
+    </li>
   );
 }
 
@@ -38,13 +52,7 @@ function TagBranch({ nodes }: { nodes: TagTreeNode[] }) {
   return (
     <ul className="folder-tree">
       {nodes.map((node) => (
-        <li key={node.path}>
-          {node.children.length === 0 ? (
-            <TagRow node={node} largestCount={largestCount} />
-          ) : (
-            <TagBranchWithChildren node={node} largestCount={largestCount} />
-          )}
-        </li>
+        <TagItem key={node.path} node={node} largestCount={largestCount} />
       ))}
     </ul>
   );
@@ -71,7 +79,7 @@ export function Tags() {
         <ul className="value-bars">
           {tagCounts.slice(0, TOP_TAG_LIMIT).map(({ tag, noteCount }) => (
             <li key={tag}>
-              <span className="value-name" title={tag}>{tag}</span>
+              <TagButton tag={tag} />
               <span className="folder-bar" aria-hidden="true">
                 <span style={{ width: `${(noteCount / largestTopCount) * 100}%` }} />
               </span>

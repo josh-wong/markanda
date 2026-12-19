@@ -1,11 +1,25 @@
 import * as Plot from '@observablehq/plot';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { useChartPalette, type ChartPalette } from './chartPalette';
 
 export interface ChartTable {
   columns: string[];
   /** Cells render as text, so a note title or frontmatter value never becomes markup. */
   rows: (string | number)[][];
+}
+
+/** The class a mark carries to make each of its shapes a choice, in the order of the data the mark was given. */
+export const CHART_CHOICE_CLASS = 'chart-choice';
+
+export interface ChartChoices {
+  /**
+   * One per shape of the mark with `CHART_CHOICE_CLASS`, in data order. It names what choosing the
+   * shape does, for a screen reader, such as "Add folder Daily to the filter". Wrap it in `useMemo`:
+   * a new array each render draws the chart again.
+   */
+  labels: string[];
+  /** Runs with the position of the shape clicked, or activated with Enter or Space. */
+  onChoose: (position: number) => void;
 }
 
 interface ChartProps {
@@ -21,22 +35,43 @@ interface ChartProps {
   plotOptions: (palette: ChartPalette) => Plot.PlotOptions;
   /** The plot's height, which the box keeps while the chart draws so the page does not jump. */
   heightPx?: number;
+  /** Makes the shapes of one mark buttons that add what they show to the filter. */
+  choices?: ChartChoices;
   /** Inputs that change what the chart shows, such as a year picker, placed under the description. */
   controls?: ReactNode;
 }
 
 const MIN_CHART_WIDTH_PX = 240;
 const CHART_HEIGHT_PX = 240;
+const CHOICE_MOVES: Record<string, (position: number, lastPosition: number) => number> = {
+  ArrowRight: (position, lastPosition) => Math.min(position + 1, lastPosition),
+  ArrowDown: (position, lastPosition) => Math.min(position + 1, lastPosition),
+  ArrowLeft: (position) => Math.max(position - 1, 0),
+  ArrowUp: (position) => Math.max(position - 1, 0),
+  Home: () => 0,
+  End: (_position, lastPosition) => lastPosition,
+};
+
+function choiceShapes(plotBox: HTMLElement): Element[] {
+  return [...plotBox.querySelectorAll(`.${CHART_CHOICE_CLASS} > *`)];
+}
+
+/** Leaves one shape in the tab order, so a heatmap of hundreds of days is one stop and the arrow keys move within it. */
+function setActiveChoice(shapes: Element[], activePosition: number) {
+  shapes.forEach((shape, position) => shape.setAttribute('tabindex', position === activePosition ? '0' : '-1'));
+}
 
 /**
  * The one way a view draws a chart: a titled figure whose picture has a text alternative
  * and whose numbers are one button away as a table.
  */
-export function Chart({ title, description, table, plotOptions, heightPx = CHART_HEIGHT_PX, controls }: ChartProps) {
+export function Chart({ title, description, table, plotOptions, heightPx = CHART_HEIGHT_PX, choices, controls }: ChartProps) {
   const palette = useChartPalette();
+  const choiceLabels = choices?.labels;
   const [isTableShown, setIsTableShown] = useState(false);
   const plotBoxRef = useRef<HTMLDivElement>(null);
   const [widthPx, setWidthPx] = useState(0);
+  const activeChoiceRef = useRef(0);
   const ids = useId();
   const titleId = `${ids}-title`;
   const descriptionId = `${ids}-description`;
@@ -69,9 +104,58 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
     for (const labelled of [plot, ...plot.querySelectorAll('[aria-label]')]) {
       labelled.removeAttribute('aria-label');
     }
+    const hadFocus = plotBox.contains(document.activeElement);
     plotBox.replaceChildren(plot);
+    if (choiceLabels) {
+      const shapes = choiceShapes(plotBox);
+      shapes.forEach((shape, position) => {
+        shape.setAttribute('role', 'button');
+        shape.setAttribute('aria-label', choiceLabels[position] ?? '');
+      });
+      // A filter change draws the chart again, and focus would fall to the page without this.
+      const activePosition = Math.min(activeChoiceRef.current, shapes.length - 1);
+      setActiveChoice(shapes, activePosition);
+      if (hadFocus && shapes[activePosition] instanceof SVGElement) {
+        shapes[activePosition].focus();
+      }
+    }
     return () => plot.remove();
-  }, [palette, plotOptions, heightPx, widthPx, isTableShown]);
+  }, [palette, plotOptions, heightPx, widthPx, isTableShown, choiceLabels]);
+
+  function choicePositionOf(target: EventTarget): number {
+    const plotBox = plotBoxRef.current;
+    return plotBox && target instanceof Element ? choiceShapes(plotBox).indexOf(target.closest('[role="button"]') ?? target) : -1;
+  }
+
+  function handleChoiceKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const plotBox = plotBoxRef.current;
+    const position = choicePositionOf(event.target);
+    if (!plotBox || !choices || position === -1) {
+      return;
+    }
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      activeChoiceRef.current = position;
+      choices.onChoose(position);
+      return;
+    }
+    const shapes = choiceShapes(plotBox);
+    const movedTo = CHOICE_MOVES[event.key]?.(position, shapes.length - 1);
+    if (movedTo !== undefined) {
+      event.preventDefault();
+      activeChoiceRef.current = movedTo;
+      setActiveChoice(shapes, movedTo);
+      (shapes[movedTo] as SVGElement).focus();
+    }
+  }
+
+  function handleChoiceClick(event: MouseEvent<HTMLDivElement>) {
+    const position = choicePositionOf(event.target);
+    if (choices && position !== -1) {
+      activeChoiceRef.current = position;
+      choices.onChoose(position);
+    }
+  }
 
   return (
     <figure className="chart">
@@ -113,7 +197,17 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
           </table>
         </div>
       ) : (
-        <div ref={plotBoxRef} className="chart-plot" style={{ minHeight: heightPx }} role="img" aria-labelledby={titleId} aria-describedby={descriptionId} />
+        // A role="img" box would make the choices inside it presentational, so a chart with choices is a group of buttons.
+        <div
+          ref={plotBoxRef}
+          className="chart-plot"
+          style={{ minHeight: heightPx }}
+          role={choices ? 'group' : 'img'}
+          aria-labelledby={titleId}
+          aria-describedby={descriptionId}
+          onClick={choices && handleChoiceClick}
+          onKeyDown={choices && handleChoiceKeyDown}
+        />
       )}
       <button
         type="button"

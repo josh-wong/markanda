@@ -1,7 +1,7 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useMemo, useRef, useState } from 'react';
 import { useAppStore } from '../appStore';
-import { addFrontmatterPresence } from '../filtering/filterEdits';
+import { addFrontmatterPresence, addFrontmatterValue } from '../filtering/filterEdits';
 import {
   hasMostlyUniqueValues,
   type FrontmatterKeyStats,
@@ -159,7 +159,15 @@ function KeyDetail({ stats, matchedCount }: { stats: FrontmatterKeyStats; matche
         <ul className="value-bars">
           {valueCounts.slice(0, SHOWN_VALUE_LIMIT).map(({ value, noteCount }) => (
             <li key={scalarKey(value)}>
-              <span className="value-name" title={describeScalar(value)}>{describeScalar(value)}</span>
+              <button
+                type="button"
+                className="link-button value-name"
+                title={describeScalar(value)}
+                aria-label={`Add ${stats.key} ${describeScalar(value)} to the filter`}
+                onClick={() => setFilter(addFrontmatterValue(filter, stats.key, value), 'chart')}
+              >
+                {describeScalar(value)}
+              </button>
               <span className="folder-bar" aria-hidden="true">
                 <span style={{ width: `${(noteCount / largestCount) * 100}%` }} />
               </span>
