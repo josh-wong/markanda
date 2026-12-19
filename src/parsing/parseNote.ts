@@ -68,7 +68,7 @@ function deriveTitle(
  */
 export function parseNoteText(rawText: string, file: FileDetails, options: ParseOptions): ParsedNote {
   const text = rawText.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
-  const { body, ...yaml } = readFrontmatter(text, options);
+  const { body, ...frontmatter } = readFrontmatter(text, options);
 
   const structure = walkMarkdown(body, { singleDollarMath: options.dialect === 'obsidian' });
   const proseText = options.dialect === 'obsidian' ? withoutObsidianSyntax(structure.proseText) : structure.proseText;
@@ -76,8 +76,8 @@ export function parseNoteText(rawText: string, file: FileDetails, options: Parse
   const { words, chars, termCounts } = countWords(readableText);
 
   const fileName = fileNameOf(file.path);
-  const title = deriveTitle(yaml.fm?.title, structure.firstHeadingOneText, file.path);
-  const created = deriveCreated(yaml.fm, fileName, file.lastModified, options);
+  const title = deriveTitle(frontmatter.fm?.title, structure.firstHeadingOneText, file.path);
+  const created = deriveCreated(frontmatter.fm, fileName, file.lastModified, options);
 
   return {
     path: file.path,
@@ -85,11 +85,11 @@ export function parseNoteText(rawText: string, file: FileDetails, options: Parse
     ...title,
     size: file.size,
     ...created,
-    modified: deriveModified(yaml.fm, file.lastModified, options),
+    modified: deriveModified(frontmatter.fm, file.lastModified, options),
     fileModified: file.lastModified,
-    fm: yaml.fm,
-    ...(yaml.error === undefined ? {} : { fmError: yaml.error }),
-    tags: dedupeTags([...tagsFromFrontmatter(yaml.fm, options.tagKeys), ...extractInlineTags(proseText)]),
+    fm: frontmatter.fm,
+    ...(frontmatter.error === undefined ? {} : { fmError: frontmatter.error }),
+    tags: dedupeTags([...tagsFromFrontmatter(frontmatter.fm, options.tagKeys), ...extractInlineTags(proseText)]),
     headings: structure.headings,
     words,
     chars,
