@@ -1,12 +1,7 @@
 import { useAppStore } from './appStore';
 import { decodeFilterLink, encodeFilterLink, isFilterLinkHash } from './filtering/filterLink';
-import { isFilterApplied } from './filtering/filterChips';
+import { isDefaultFilter } from './filtering/filterChips';
 import type { FilterState } from './filtering/filterState';
-
-/** True for a filter that restores nothing, so the page needs no hash. */
-export function isDefaultFilter(filter: FilterState): boolean {
-  return !isFilterApplied(filter) && !filter.includeFileDates;
-}
 
 /** The address of this page with the filter as its hash, or null when the filter is too large for a link. Rejects only if the browser lacks `CompressionStream`. */
 export async function buildViewLinkUrl(folderName: string, filter: FilterState): Promise<string | null> {

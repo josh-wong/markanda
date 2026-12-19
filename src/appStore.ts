@@ -12,6 +12,7 @@ import {
 } from './ingestion/scanSettings';
 import { filterAddedEvents, type FilterSource } from './filtering/filterAddedEvents';
 import { createFilterEngine, type FilterEngine } from './filtering/filterEngine';
+import { isDefaultFilter } from './filtering/filterChips';
 import type { FilterLink } from './filtering/filterLink';
 import { EMPTY_FILTER, type FilterState } from './filtering/filterState';
 import { deleteSavedView, loadSavedViews, saveSavedView, type SavedView } from './filtering/savedViews';
@@ -105,7 +106,11 @@ interface AppState {
   dismissLinkNotice: () => void;
   /** The open folder's views, which are saved in local storage under the folder name. */
   savedViews: SavedView[];
-  /** Saves the filter as a view of the open folder. Returns false when storage could not keep it, so it lasts for this visit only. */
+  /**
+   * Saves the filter as a view of the open folder. Returns false when nothing was stored for good:
+   * no folder is open, the name is blank, the filter restores nothing, or storage could not keep it
+   * (the view then lasts for this visit only).
+   */
   saveCurrentView: (name: string) => boolean;
   /** Replaces the filter with the view's. Reports no filter_added event: the choices were made earlier. */
   applySavedView: (view: SavedView) => void;
@@ -205,7 +210,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   savedViews: [],
   saveCurrentView: (name) => {
     const { openedFolder, filter } = get();
-    if (!openedFolder) {
+    if (!openedFolder || name.trim() === '' || isDefaultFilter(filter)) {
       return false;
     }
     const { views, isStored } = saveSavedView(browserLocalStorage(), openedFolder.source.rootName, { name, filter });

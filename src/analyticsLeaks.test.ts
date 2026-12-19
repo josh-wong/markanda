@@ -116,6 +116,15 @@ test('saving a view reports save_view and carries no view name', async () => {
   expect(trackedEvents).toEqual([{ name: 'feature_used', feature: 'save_view' }]);
 });
 
+test('refusing to save a view reports no save_view event', async () => {
+  await openAndScan(SOURCES.picker());
+  trackedEvents.length = 0;
+
+  useAppStore.getState().saveCurrentView('zqmarkview');
+
+  expect(trackedEvents).toEqual([]);
+});
+
 test('every tab change reports the tab, and selecting the open tab reports nothing', () => {
   useAppStore.getState().selectTab('Overview');
   useAppStore.getState().selectTab('Frontmatter');

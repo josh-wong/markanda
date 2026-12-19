@@ -512,6 +512,18 @@ test('applySavedView replaces the filter with the view\'s', () => {
   expect(useAppStore.getState().filter).toEqual(LINKED_FILTER);
 });
 
+test.each([
+  ['a blank name', '   ', LINKED_FILTER],
+  ['a filter that restores nothing', 'Drafts', EMPTY_FILTER],
+])('saving a view with %s stores nothing', async (_description, name, filter) => {
+  await useAppStore.getState().openSource(createPickerSource(asPickerHandle('Vault', SAMPLE_TREE)));
+  useAppStore.setState({ filter });
+
+  expect(useAppStore.getState().saveCurrentView(name)).toBe(false);
+
+  expect(useAppStore.getState().savedViews).toEqual([]);
+});
+
 test('saving a view with no folder open stores nothing', () => {
   expect(useAppStore.getState().saveCurrentView('Drafts')).toBe(false);
   expect(useAppStore.getState().savedViews).toEqual([]);

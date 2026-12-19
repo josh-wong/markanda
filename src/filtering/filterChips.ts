@@ -63,6 +63,11 @@ export function isFilterApplied(filter: FilterState): boolean {
   return describeFilterChips(filter).length > 0 || (filter.text?.trim() ?? '') !== '';
 }
 
+/** True for a filter that restores nothing, so a link or saved view of it would be empty. */
+export function isDefaultFilter(filter: FilterState): boolean {
+  return !isFilterApplied(filter) && !filter.includeFileDates;
+}
+
 function removeDate(filter: FilterState): FilterState {
   const rest = { ...filter };
   delete rest.date;

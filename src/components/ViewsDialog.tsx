@@ -1,7 +1,8 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { track } from '../analytics';
 import { useAppStore } from '../appStore';
-import { buildViewLinkUrl, isDefaultFilter } from '../urlHashSync';
+import { isDefaultFilter } from '../filtering/filterChips';
+import { buildViewLinkUrl } from '../urlHashSync';
 
 /** The Views button and the modal dialog that saves, applies and deletes views and copies a link to the filter. */
 export function ViewsDialog() {
