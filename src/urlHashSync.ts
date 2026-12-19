@@ -63,7 +63,8 @@ export function syncFilterWithUrlHash(): void {
       return;
     }
     if (state.filterLink !== null && !isDefaultFilter(filter)) {
-      useAppStore.setState({ filterLink: null });
+      // The notice names the waiting link, so it goes with it.
+      useAppStore.setState({ filterLink: null, linkNotice: null });
     }
     void writeHashFor(openedFolder.source.rootName, filter);
   });

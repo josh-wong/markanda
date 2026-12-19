@@ -59,6 +59,24 @@ test('opening a link and loading another folder shows a notice and applies no fi
   expect(newTab.url()).toBe(link);
 });
 
+test('filtering another folder drops the waiting link and its notice', async ({ page, context }) => {
+  await openObsidianFixture(page);
+  await addDailyFolderFilter(page);
+  await expect.poll(() => new URL(page.url()).hash).not.toBe('');
+  const link = page.url();
+
+  const newTab = await context.newPage();
+  await newTab.goto(link);
+  await openFixtureThroughFolderInput(newTab, 'plain');
+  const notice = newTab.getByRole('status').filter({ hasText: 'That link was made for the folder "obsidian"' });
+  await expect(notice).toBeVisible();
+
+  await newTab.getByRole('searchbox', { name: 'Search words in notes' }).fill('todo');
+
+  await expect(notice).toBeHidden();
+  await expect.poll(() => new URL(newTab.url()).hash).not.toBe(new URL(link).hash);
+});
+
 test('pasting a link into a page that already has the same folder open applies its filters', async ({ page, context }) => {
   await openObsidianFixture(page);
   await addDailyFolderFilter(page);
