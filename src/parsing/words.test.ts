@@ -46,6 +46,14 @@ describe('countPhrases', () => {
     );
   });
 
+  test('ends a run at a hyphen followed by a space', () => {
+    expect([...countPhrases('well- known thing').keys()]).toEqual(['known thing']);
+  });
+
+  test('ends a run at a lone carriage return or a line separator', () => {
+    expect([...countPhrases('red apples\rgreen pears\u2028blue plums').keys()]).toEqual(['red apples', 'green pears', 'blue plums']);
+  });
+
   test('ends a run at a hyphen or dash that has a space before it', () => {
     expect(countPhrases('red apples - green pears')).toEqual(
       new Map([
