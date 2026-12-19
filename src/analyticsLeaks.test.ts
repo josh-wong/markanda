@@ -81,6 +81,7 @@ function useEveryTrackedAction(): void {
   store.setFilter(addTag(useAppStore.getState().filter, 'zqmarkinline', 'all'), 'chart');
   store.setThemePreference('dark');
   store.setIncludeFileDates(true);
+  store.saveCurrentView('zqmarkview');
 }
 
 describe.each(Object.keys(SOURCES) as (keyof typeof SOURCES)[])('opening the marker folder through the %s', (sourceKind) => {
@@ -102,6 +103,26 @@ test('a folder open reports the method, buckets and dialect', async () => {
   await openAndScan(SOURCES.dropped());
 
   expect(trackedEvents).toEqual([{ name: 'folder_opened', method: 'drop', notes: '<100', scan: '<2s', dialect: 'plain' }]);
+});
+
+test('saving a view reports save_view and carries no view name', async () => {
+  await openAndScan(SOURCES.picker());
+  trackedEvents.length = 0;
+  useAppStore.getState().setFilter(addTag(EMPTY_FILTER, 'zqmarktag', 'all'), 'bar');
+  trackedEvents.length = 0;
+
+  useAppStore.getState().saveCurrentView('zqmarkview');
+
+  expect(trackedEvents).toEqual([{ name: 'feature_used', feature: 'save_view' }]);
+});
+
+test('refusing to save a view reports no save_view event', async () => {
+  await openAndScan(SOURCES.picker());
+  trackedEvents.length = 0;
+
+  useAppStore.getState().saveCurrentView('zqmarkview');
+
+  expect(trackedEvents).toEqual([]);
 });
 
 test('every tab change reports the tab, and selecting the open tab reports nothing', () => {

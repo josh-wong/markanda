@@ -3,6 +3,7 @@ import { describeFilterChips, isFilterApplied } from '../filtering/filterChips';
 import { EMPTY_FILTER } from '../filtering/filterState';
 import { useMatchedNotes } from '../useMatchedNotes';
 import { AddFilterDialog } from './AddFilterDialog';
+import { ViewsDialog } from './ViewsDialog';
 
 /** The global filter: one chip per choice, the text search, and how many notes remain. */
 export function FilterBar() {
@@ -27,6 +28,7 @@ export function FilterBar() {
         ))}
       </ul>
       <AddFilterDialog />
+      <ViewsDialog />
       <input
         type="search"
         className="filter-search"
