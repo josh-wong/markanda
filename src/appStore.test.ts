@@ -661,6 +661,30 @@ describe('phrases', () => {
     expect(matchedPaths()).toEqual(['a.md', 'b.md']);
   });
 
+  async function failPhraseBuildForFilter(): Promise<void> {
+    await openRepeatedPhraseFolder();
+    useAppStore.getState().setFilter(GRAPH_DATABASE_FILTER, 'chart');
+    await vi.waitFor(() => expect(useAppStore.getState().scan.phrases.status).toBe('ready'));
+    const { scan } = useAppStore.getState();
+    useAppStore.setState({ scan: { ...scan, phrases: { status: 'failed', error: 'Could not read a file' } } });
+  }
+
+  test('a filter change after a failed phrase build leaves it failed instead of reading every file again', async () => {
+    await failPhraseBuildForFilter();
+
+    useAppStore.getState().setFilter({ ...GRAPH_DATABASE_FILTER, text: 'q' }, 'bar');
+
+    expect(useAppStore.getState().scan.phrases.status).toBe('failed');
+  });
+
+  test('switching phrases off after a failed build that a phrase filter needs leaves it failed', async () => {
+    await failPhraseBuildForFilter();
+
+    useAppStore.getState().setShowPhrases(false);
+
+    expect(useAppStore.getState().scan.phrases.status).toBe('failed');
+  });
+
   test('a saved view with a phrase filter builds the phrases', async () => {
     await openRepeatedPhraseFolder();
 

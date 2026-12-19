@@ -268,7 +268,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   showPhrases: false,
   setShowPhrases: (showPhrases) => {
     set({ showPhrases });
-    updatePhraseBuild();
+    // Switching phrases off keeps them for a phrase filter, so it must not restart a failed build.
+    updatePhraseBuild({ retryFailed: showPhrases });
   },
   themePreference: loadThemePreference(browserLocalStorage()),
   setThemePreference: (preference) => {
@@ -495,9 +496,11 @@ function setPhrases(noteIndex: NoteIndex, phrases: PhraseState): void {
 
 /**
  * Starts a phrase build when the Words view shows phrases or the filter has one, the scan is done and
- * no phrases were built for it yet or the last build failed. Frees the phrases when neither wants them.
+ * no phrases were built for it yet. Frees the phrases when neither wants them. A failed build is tried
+ * again only with `retryFailed`, which the visitor asks for, so an ordinary filter change, such as each
+ * key typed in the search, does not start another read of every file.
  */
-function updatePhraseBuild(): void {
+function updatePhraseBuild({ retryFailed = false } = {}): void {
   const { showPhrases, filter, scan, openedFolder } = useAppStore.getState();
   const isWanted = showPhrases || (filter.phrases?.length ?? 0) > 0;
   if (!isWanted) {
@@ -507,7 +510,7 @@ function updatePhraseBuild(): void {
     }
     return;
   }
-  const needsPhraseBuild = scan.phrases.status === 'off' || scan.phrases.status === 'failed';
+  const needsPhraseBuild = scan.phrases.status === 'off' || (retryFailed && scan.phrases.status === 'failed');
   if (scan.status === 'done' && needsPhraseBuild && openedFolder) {
     void buildPhrases(scan.noteIndex, openedFolder);
   }
