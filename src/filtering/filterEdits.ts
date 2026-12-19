@@ -48,7 +48,13 @@ export function addFrontmatterPresence(filter: FilterState, key: string, op: 'ex
 export function addTextWord(filter: FilterState, word: string): FilterState {
   const words = (filter.text ?? '').split(/\s+/).filter((existing) => existing !== '');
   const lowerWords = new Set(words.map((existing) => existing.toLowerCase()));
-  const newWords = word.split(/\s+/).filter((part) => part !== '' && !lowerWords.has(part.toLowerCase()));
+  const newWords: string[] = [];
+  for (const part of word.split(/\s+/)) {
+    if (part !== '' && !lowerWords.has(part.toLowerCase())) {
+      lowerWords.add(part.toLowerCase());
+      newWords.push(part);
+    }
+  }
   if (newWords.length === 0) {
     return filter;
   }

@@ -72,6 +72,10 @@ test('addFrontmatterPresence replaces the opposite presence condition on the sam
 });
 
 describe('addTextWord', () => {
+  test('adds a word repeated inside a phrase once', () => {
+    expect(addTextWord(EMPTY_FILTER, 'data Data lake').text).toBe('data lake');
+  });
+
   test('sets the text of a filter with none', () => {
     expect(addTextWord(EMPTY_FILTER, 'onboarding').text).toBe('onboarding');
   });
