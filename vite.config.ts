@@ -1,8 +1,9 @@
-/// <reference types="vitest/config" />
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
+import { playwright } from '@vitest/browser-playwright';
 import { defineConfig, type Plugin } from 'vite';
+import { configDefaults } from 'vitest/config';
 import { buildModeFor, contentSecurityPolicy } from './build/contentSecurityPolicy.ts';
 
 // micromark's entity decoder has a `browser` build that calls `document.createElement`,
@@ -71,6 +72,25 @@ export default defineConfig({
   // does not match the page.
   preview: { allowedHosts: ['markanda.080f53.com'] },
   test: {
-    include: ['src/**/*.test.{ts,tsx}', 'build/**/*.test.ts', 'scripts/**/*.test.{ts,mjs}', 'fixtures/**/*.test.ts'],
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'unit',
+          include: ['src/**/*.test.{ts,tsx}', 'build/**/*.test.ts', 'scripts/**/*.test.{ts,mjs}', 'fixtures/**/*.test.ts'],
+          exclude: [...configDefaults.exclude, 'src/**/*.component.test.tsx'],
+        },
+      },
+      {
+        // Real Chromium rather than a simulated DOM, because the app targets Chromium first and
+        // relies on browser features, such as Workers and <dialog>, that a simulated DOM lacks.
+        extends: true,
+        test: {
+          name: 'components',
+          include: ['src/**/*.component.test.tsx'],
+          browser: { enabled: true, provider: playwright(), headless: true, instances: [{ browser: 'chromium' }] },
+        },
+      },
+    ],
   },
 });
