@@ -344,9 +344,9 @@ function withoutRanges(sortedPieces: TextPiece[], mergedRanges: OffsetRange[]): 
 // Emphasis, strikethrough and code-span markers sit inside a word without ending it: `**bold**ed`, `un*frigging*believable`.
 const WORD_INTERNAL_MARKUP = /^[*_~`]+$/;
 
-// The source between a link's text and its neighbours: `[` before the text, `](url "title")` or `][ref]` after it.
+// The source between a link's text and its neighbours: `[` before the text, `](url "title")` or `][ref]` after it. A destination may hold one level of parentheses, as in a Wikipedia address.
 // A link sits in the middle of a sentence, so it separates words without ending the line.
-const LINK_PUNCTUATION = /^(?:\[|\](?:\([^\n)]*\)|\[[^\n\]]*\])\[?)$/;
+const LINK_PUNCTUATION = /^(?:\[|\](?:\((?:[^\n()]|\([^\n()]*\))*\)|\[[^\n\]]*\])\[?)$/;
 
 /**
  * Pieces that touch in the source, or that only emphasis or code-span markers separate, join

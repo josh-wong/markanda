@@ -317,6 +317,12 @@ describe('phrases', () => {
     ]);
   });
 
+  test('run across a link whose address holds parentheses', () => {
+    const phraseCounts = parseText('see [open source](https://en.wikipedia.org/wiki/Foo_(bar)) tools', { collectPhrases: true }).phraseCounts;
+
+    expect(phraseCounts?.get('source tools')).toBe(1);
+  });
+
   test('run across a link in the middle of a sentence', () => {
     const phraseCounts = parseText('see [open source](https://example.com) tools', { collectPhrases: true }).phraseCounts;
 
