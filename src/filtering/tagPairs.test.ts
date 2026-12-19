@@ -74,6 +74,18 @@ describe('tagPairs', () => {
     expect(tagPairsOf([note('a.md', ['a', 'b', ...rareTags]), note('b.md', ['a', 'b'])])).toEqual([{ tags: ['a', 'b'], noteCount: 2 }]);
   });
 
+  test('pairs only the 20 most widely shared tags of a note that carries more', () => {
+    const tags = Array.from({ length: 25 }, (_, position) => `t${String(position).padStart(2, '0')}`);
+    const widelyShared = note('c.md', ['zz']);
+    const notes = [note('a.md', [...tags, 'zz']), note('b.md', [...tags, 'zz']), widelyShared];
+
+    const pairs = tagPairsOf(notes);
+
+    expect(pairs).toHaveLength(190);
+    expect(pairs.some((pair) => pair.tags.includes('zz'))).toBe(true);
+    expect(pairs.some((pair) => pair.tags.includes('t24'))).toBe(false);
+  });
+
   test('counts only the notes in the filter', () => {
     const notes = [note('Work/a.md', ['a', 'b']), note('Work/b.md', ['a', 'b']), note('Home/c.md', ['a', 'b'])];
 

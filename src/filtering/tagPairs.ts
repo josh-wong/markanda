@@ -16,9 +16,17 @@ const PAIR_SEPARATOR = '\0';
 const MIN_NOTES_PER_PAIR = 2;
 
 /**
+ * A note's pairs grow with the square of its shared tags, so only its most widely shared tags are paired.
+ * 20 tags make 190 pairs per note, which keeps 5,000 notes inside the filter time budget.
+ */
+const MAX_PAIRED_TAGS_PER_NOTE = 20;
+
+/**
  * Counts each pair of different tags once per matching note that carries both, most shared first,
  * then by tag names, for pairs shared by at least 2 notes. Case variants of a tag are one tag, and tags
- * made only of separators are left out as in the tag counts. Returns [] when no two matching notes share a pair.
+ * made only of separators are left out as in the tag counts. A note with more than 20 shared tags pairs only
+ * the 20 carried by the most matching notes, so a pair of rarer tags on such a note can be missing.
+ * Returns [] when no two matching notes share a pair.
  */
 export function summarizeTagPairs(index: NoteIndex, ids: IdSet): TagPair[] {
   const tagsByNote: string[][] = [];
@@ -34,7 +42,11 @@ export function summarizeTagPairs(index: NoteIndex, ids: IdSet): TagPair[] {
   // A pair cannot reach the minimum if either tag is rarer, so rare tags never become pair keys.
   const noteCountsByPair = new Map<string, number>();
   for (const lowerTags of tagsByNote) {
-    const sharedTags = lowerTags.filter((lowerTag) => (noteCountsByTag.get(lowerTag) ?? 0) >= MIN_NOTES_PER_PAIR);
+    const sharedTags = lowerTags
+      .filter((lowerTag) => (noteCountsByTag.get(lowerTag) ?? 0) >= MIN_NOTES_PER_PAIR)
+      .sort((first, second) => (noteCountsByTag.get(second) ?? 0) - (noteCountsByTag.get(first) ?? 0) || compareStrings(first, second))
+      .slice(0, MAX_PAIRED_TAGS_PER_NOTE)
+      .sort(compareStrings);
     for (let first = 0; first < sharedTags.length; first++) {
       for (let second = first + 1; second < sharedTags.length; second++) {
         const pairKey = `${sharedTags[first]}${PAIR_SEPARATOR}${sharedTags[second]}`;
