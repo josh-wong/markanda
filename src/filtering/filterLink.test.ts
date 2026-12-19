@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { decodeFilterLink, encodeFilterLink, type FilterLink } from './filterLink';
+import { decodeFilterLink, encodeFilterLink, isFilterLinkHash, type FilterLink } from './filterLink';
 import { EMPTY_FILTER, type FilterState } from './filterState';
 
 const BUSY_FILTER: FilterState = {
@@ -127,5 +127,18 @@ describe('a hash that is not a usable link', () => {
     const fragment = await encodeLink({ folderName: 'n', filter });
 
     expect((await decodeFilterLink(fragment))?.filter).toEqual(EMPTY_FILTER);
+  });
+});
+
+describe('telling a link hash from other hashes', () => {
+  test.each([
+    ['a current link', '#v1.AAAA', true],
+    ['a link of a later version', '#v2.AAAA', true],
+    ['a link with no number sign', 'v1.AAAA', true],
+    ['an in-page anchor', '#section-2', false],
+    ['an anchor that starts with v', '#video.html', false],
+    ['an empty hash', '', false],
+  ])('%s gives %s', (_description, hash, expected) => {
+    expect(isFilterLinkHash(hash)).toBe(expected);
   });
 });

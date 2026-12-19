@@ -92,10 +92,12 @@ interface AppState {
   /** The file-dates toggle (F9): when on, file dates stand in for missing created dates in the Time view and the date filter. */
   setIncludeFileDates: (includeFileDates: boolean) => void;
   /**
-   * The filter a link carried in the URL hash, waiting for a folder to be opened. The first
-   * folder opened takes it, whether or not its name matches.
+   * The filter a link carried in the URL hash, waiting for the folder it names. A folder with
+   * that name takes it. A folder with another name leaves it waiting and shows a notice.
    */
   filterLink: FilterLink | null;
+  /** Takes a link that arrived while the page was open: applies it to the open folder when the names match, else leaves it waiting. */
+  receiveFilterLink: (filterLink: FilterLink) => void;
   /** Says why the link's filter was not applied. Null when there is nothing to say. */
   linkNotice: string | null;
   dismissLinkNotice: () => void;
@@ -186,6 +188,16 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
   filterLink: null,
   linkNotice: null,
+  receiveFilterLink: (filterLink) => {
+    const { openedFolder } = get();
+    if (!openedFolder) {
+      set({ filterLink, linkNotice: null });
+    } else if (filterLink.folderName === openedFolder.source.rootName) {
+      set({ filter: filterLink.filter, filterLink: null, linkNotice: null });
+    } else {
+      set({ filterLink, linkNotice: noticeForOtherFolder(filterLink, openedFolder.source.rootName) });
+    }
+  },
   dismissLinkNotice: () => set({ linkNotice: null }),
   savedViews: [],
   saveCurrentView: (name) => {
@@ -287,8 +299,8 @@ export const useAppStore = create<AppState>((set, get) => ({
 
 /**
  * A filter names folders, tags and keys of one folder, so another folder starts unfiltered,
- * unless a link made for a folder of this name is waiting. A link for another folder is
- * dropped with a notice, since its filters would match nothing here.
+ * unless a link made for a folder of this name is waiting. A link for another folder stays
+ * waiting, with a notice, since its filters would match nothing here.
  */
 function stateForNewFolder(folderName: string, filterLink: FilterLink | null): Partial<AppState> {
   const fresh = {
@@ -304,10 +316,11 @@ function stateForNewFolder(folderName: string, filterLink: FilterLink | null): P
   if (filterLink.folderName === folderName) {
     return { ...fresh, filter: filterLink.filter };
   }
-  return {
-    ...fresh,
-    linkNotice: `That link was made for the folder "${filterLink.folderName}", so its filters were not applied to "${folderName}". Open "${filterLink.folderName}" and use the link again.`,
-  };
+  return { ...fresh, filterLink, linkNotice: noticeForOtherFolder(filterLink, folderName) };
+}
+
+function noticeForOtherFolder(filterLink: FilterLink, folderName: string): string {
+  return `That link was made for the folder "${filterLink.folderName}", so its filters were not applied to "${folderName}". Open "${filterLink.folderName}" to apply them.`;
 }
 
 const SOURCE_KIND_LABELS: Record<FileSourceKind, EventLabel<'folder_opened', 'method'>> = {

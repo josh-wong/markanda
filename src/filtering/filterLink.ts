@@ -31,6 +31,11 @@ export async function encodeFilterLink({ folderName, filter }: FilterLink): Prom
   return fragment.length > MAX_FRAGMENT_LENGTH ? null : fragment;
 }
 
+/** True for a hash that holds one of our links, of any version, as opposed to an in-page anchor. */
+export function isFilterLinkHash(hash: string): boolean {
+  return /^#?v\d+\./.test(hash);
+}
+
 /**
  * The link a hash holds, or null for an empty hash, a version this build does not read, a
  * hash that does not decompress, or a payload that is not a filter. Never throws.

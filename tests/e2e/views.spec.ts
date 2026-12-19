@@ -56,6 +56,29 @@ test('opening a link and loading another folder shows a notice and applies no fi
 
   await expect(newTab.getByRole('status').filter({ hasText: 'That link was made for the folder "obsidian"' })).toBeVisible();
   await expect(appliedFilters(newTab)).toHaveCount(0);
+  expect(newTab.url()).toBe(link);
+});
+
+test('pasting a link into a page that already has the same folder open applies its filters', async ({ page, context }) => {
+  await openObsidianFixture(page);
+  await addDailyFolderFilter(page);
+  await expect.poll(() => new URL(page.url()).hash).not.toBe('');
+  const { hash } = new URL(page.url());
+
+  const newTab = await context.newPage();
+  await openObsidianFixture(newTab);
+  await expect(appliedFilters(newTab)).toHaveCount(0);
+  await newTab.evaluate((linkHash) => {
+    window.location.hash = linkHash;
+  }, hash);
+
+  await expect(appliedFilters(newTab)).toHaveText([/Folder: Daily/]);
+});
+
+test('a hash that is not a link survives opening a folder', async ({ page }) => {
+  await openObsidianFixture(page, '/#section');
+
+  expect(new URL(page.url()).hash).toBe('#section');
 });
 
 test('Copy view link puts a link that restores the filter on the clipboard', async ({ page, context }) => {

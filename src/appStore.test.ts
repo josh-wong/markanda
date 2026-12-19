@@ -430,15 +430,56 @@ test('a waiting link applies its filter when the folder it names is opened', asy
   expect(useAppStore.getState().linkNotice).toBeNull();
 });
 
-test('a waiting link for another folder is dropped with a notice naming both folders', async () => {
-  useAppStore.setState({ filterLink: { folderName: 'Journal', filter: LINKED_FILTER } });
+test('a waiting link for another folder applies nothing, stays waiting and shows a notice naming both folders', async () => {
+  const journalLink = { folderName: 'Journal', filter: LINKED_FILTER };
+  useAppStore.setState({ filterLink: journalLink });
 
   await useAppStore.getState().openSource(createPickerSource(asPickerHandle('Vault', SAMPLE_TREE)));
 
   expect(useAppStore.getState().filter).toEqual(EMPTY_FILTER);
-  expect(useAppStore.getState().filterLink).toBeNull();
+  expect(useAppStore.getState().filterLink).toEqual(journalLink);
   expect(useAppStore.getState().linkNotice).toContain('"Journal"');
   expect(useAppStore.getState().linkNotice).toContain('"Vault"');
+});
+
+test('a link left waiting by another folder applies when the folder it names is opened', async () => {
+  useAppStore.setState({ filterLink: { folderName: 'Journal', filter: LINKED_FILTER } });
+  await useAppStore.getState().openSource(createPickerSource(asPickerHandle('Vault', SAMPLE_TREE)));
+
+  await useAppStore.getState().openSource(createPickerSource(asPickerHandle('Journal', SAMPLE_TREE)));
+
+  expect(useAppStore.getState().filter).toEqual(LINKED_FILTER);
+  expect(useAppStore.getState().filterLink).toBeNull();
+  expect(useAppStore.getState().linkNotice).toBeNull();
+});
+
+test('a link received with no folder open waits for a folder', () => {
+  const link = { folderName: 'Vault', filter: LINKED_FILTER };
+
+  useAppStore.getState().receiveFilterLink(link);
+
+  expect(useAppStore.getState().filterLink).toEqual(link);
+  expect(useAppStore.getState().filter).toEqual(EMPTY_FILTER);
+});
+
+test('a link received for the open folder applies its filter at once', async () => {
+  await useAppStore.getState().openSource(createPickerSource(asPickerHandle('Vault', SAMPLE_TREE)));
+
+  useAppStore.getState().receiveFilterLink({ folderName: 'Vault', filter: LINKED_FILTER });
+
+  expect(useAppStore.getState().filter).toEqual(LINKED_FILTER);
+  expect(useAppStore.getState().filterLink).toBeNull();
+});
+
+test('a link received for another folder than the open one waits with a notice and leaves the filter alone', async () => {
+  await useAppStore.getState().openSource(createPickerSource(asPickerHandle('Vault', SAMPLE_TREE)));
+  const journalLink = { folderName: 'Journal', filter: LINKED_FILTER };
+
+  useAppStore.getState().receiveFilterLink(journalLink);
+
+  expect(useAppStore.getState().filter).toEqual(EMPTY_FILTER);
+  expect(useAppStore.getState().filterLink).toEqual(journalLink);
+  expect(useAppStore.getState().linkNotice).toContain('"Journal"');
 });
 
 test('a rescan keeps the filter and leaves a waiting link alone', async () => {

@@ -1,5 +1,5 @@
 import { useAppStore } from './appStore';
-import { decodeFilterLink, encodeFilterLink } from './filtering/filterLink';
+import { decodeFilterLink, encodeFilterLink, isFilterLinkHash } from './filtering/filterLink';
 import { isFilterApplied } from './filtering/filterChips';
 import type { FilterState } from './filtering/filterState';
 
@@ -21,6 +21,10 @@ let latestWriteId = 0;
 async function writeHashFor(folderName: string, filter: FilterState): Promise<void> {
   const writeId = ++latestWriteId;
   const { pathname, search } = window.location;
+  if (isDefaultFilter(filter) && (useAppStore.getState().filterLink !== null || !isFilterLinkHash(window.location.hash))) {
+    // The hash holds a link still waiting for its folder, or an anchor that is not ours.
+    return;
+  }
   let fragment: string | null = null;
   if (!isDefaultFilter(filter)) {
     try {
@@ -36,22 +40,31 @@ async function writeHashFor(folderName: string, filter: FilterState): Promise<vo
   }
 }
 
+async function takeLinkFromHash(): Promise<void> {
+  const filterLink = await decodeFilterLink(window.location.hash);
+  if (filterLink) {
+    useAppStore.getState().receiveFilterLink(filterLink);
+  }
+}
+
 /**
- * Reads the filter a link put in the hash, and from then on keeps the hash equal to the open
- * folder's filter. The hash is left alone until a folder is open, so a link survives until
- * the folder it names is chosen. Uses `replaceState`, so filtering adds no history entries.
+ * Takes the filter a link put in the hash, now and whenever a link is pasted into the open
+ * page, and keeps the hash equal to the open folder's filter. A link waiting for its folder
+ * keeps its hash until the visitor filters something else. Uses `replaceState`, so filtering
+ * adds no history entries and fires no `hashchange`.
  */
 export function syncFilterWithUrlHash(): void {
-  void decodeFilterLink(window.location.hash).then((filterLink) => {
-    if (filterLink) {
-      useAppStore.setState({ filterLink });
-    }
-  });
+  void takeLinkFromHash();
+  window.addEventListener('hashchange', () => void takeLinkFromHash());
   useAppStore.subscribe((state, previous) => {
     const { openedFolder, filter } = state;
     const hasChanged = openedFolder !== previous.openedFolder || filter !== previous.filter;
-    if (openedFolder && hasChanged) {
-      void writeHashFor(openedFolder.source.rootName, filter);
+    if (!openedFolder || !hasChanged) {
+      return;
     }
+    if (state.filterLink !== null && !isDefaultFilter(filter)) {
+      useAppStore.setState({ filterLink: null });
+    }
+    void writeHashFor(openedFolder.source.rootName, filter);
   });
 }
