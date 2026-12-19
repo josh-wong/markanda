@@ -83,8 +83,15 @@ describe('parseTomlFrontmatter', () => {
 
   test('dates and date times become ISO strings, like YAML dates', () => {
     expect(parseTomlFrontmatter('day = 2026-02-20\nmoment = 2026-01-15T09:30:00Z\n[params]\nlisted = [2026-03-01]')).toEqual({
-      fm: { day: '2026-02-20', moment: '2026-01-15T09:30:00.000Z', params: { listed: ['2026-03-01'] } },
+      fm: { day: '2026-02-20', moment: '2026-01-15T09:30:00Z', params: { listed: ['2026-03-01'] } },
     });
+  });
+
+  test('an integer that cannot be held exactly gives null and a message', () => {
+    const { fm, error } = parseTomlFrontmatter('id = 9007199254740993');
+
+    expect(fm).toBeNull();
+    expect(error).toContain('losslessly');
   });
 
   test('empty source gives an empty object, not null', () => {

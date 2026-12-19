@@ -46,7 +46,8 @@ export function parseYamlFrontmatter(yamlSource: string): ParsedFrontmatter {
 
 /**
  * Never throws. Empty source gives `{}` and a syntax error gives `fm: null` and a one-line `error`.
- * TOML dates become ISO strings, so every format hands the date code the same shape.
+ * TOML dates become ISO strings without a `.000` fraction, so a date written the same way in YAML and TOML
+ * is one value. An integer beyond the safe range is a syntax error, because it cannot be held exactly.
  */
 export function parseTomlFrontmatter(tomlSource: string): ParsedFrontmatter {
   return readMapping(() => withDatesAsText(parseToml(tomlSource)));
@@ -75,7 +76,7 @@ function readMapping(parseDocument: () => unknown): ParsedFrontmatter {
 
 function withDatesAsText(value: unknown): unknown {
   if (value instanceof Date) {
-    return value.toISOString();
+    return value.toISOString().replace('.000Z', 'Z');
   }
   if (Array.isArray(value)) {
     return value.map(withDatesAsText);
