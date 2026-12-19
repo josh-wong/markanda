@@ -958,6 +958,13 @@ dialog .consent-panel {
   white-space: nowrap;
 }
 
+.word-table tbody th .link-button {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .word-table td:nth-child(2) {
   width: 30%;
 }
