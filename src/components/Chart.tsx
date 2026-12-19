@@ -71,7 +71,7 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
   const [isTableShown, setIsTableShown] = useState(false);
   const plotBoxRef = useRef<HTMLDivElement>(null);
   const [widthPx, setWidthPx] = useState(0);
-  const activeChoiceRef = useRef(0);
+  const activeChoiceLabelRef = useRef<string | undefined>(undefined);
   const plotHadFocusRef = useRef(false);
   const ids = useId();
   const titleId = `${ids}-title`;
@@ -116,7 +116,8 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
         shape.setAttribute('aria-label', choiceLabels[position]!);
       });
       // A filter change draws the chart again, and focus would fall to the page without this.
-      const activePosition = Math.min(activeChoiceRef.current, shapes.length - 1);
+      // The same bar keeps focus by its label, because a filter can reorder or drop bars.
+      const activePosition = Math.max(0, choiceLabels.indexOf(activeChoiceLabelRef.current ?? ''));
       setActiveChoice(shapes, activePosition);
       if (hadFocus && shapes[activePosition] instanceof SVGElement) {
         shapes[activePosition].focus();
@@ -145,7 +146,7 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
     }
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
-      activeChoiceRef.current = position;
+      activeChoiceLabelRef.current = choices.labels[position];
       choices.onChoose(position);
       return;
     }
@@ -153,7 +154,7 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
     const movedTo = CHOICE_MOVES[event.key]?.(position, shapes.length - 1);
     if (movedTo !== undefined) {
       event.preventDefault();
-      activeChoiceRef.current = movedTo;
+      activeChoiceLabelRef.current = choices.labels[movedTo];
       setActiveChoice(shapes, movedTo);
       (shapes[movedTo] as SVGElement).focus();
     }
@@ -162,7 +163,7 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
   function handleChoiceClick(event: MouseEvent<HTMLDivElement>) {
     const position = choicePositionOf(event.target);
     if (choices && position !== -1) {
-      activeChoiceRef.current = position;
+      activeChoiceLabelRef.current = choices.labels[position];
       choices.onChoose(position);
     }
   }
