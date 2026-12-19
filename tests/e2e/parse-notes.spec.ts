@@ -1,3 +1,5 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { openFixtureThroughFolderInput } from './openFolder';
 
@@ -9,6 +11,17 @@ test('opening the Obsidian fixture parses every note in a worker and reports com
   await expect(page.getByText('Parsed 4 notes.')).toBeVisible();
   // A worker that cannot run the parser reports every file as unreadable, so this catches a broken worker bundle.
   await expect(page.getByText(/could not be read/)).toHaveCount(0);
+});
+
+test('opening a folder of one note says "1 note" in the singular', async ({ page }, testInfo) => {
+  const folderPath = testInfo.outputPath('one-note');
+  await mkdir(folderPath, { recursive: true });
+  await writeFile(path.join(folderPath, 'Only.md'), '# Only note\n');
+  await page.goto('/');
+
+  await page.getByLabel('Folder input').setInputFiles(folderPath);
+
+  await expect(page.getByText('Parsed 1 note.')).toBeVisible();
 });
 
 test('an empty ignore result shows no progress line', async ({ page }) => {

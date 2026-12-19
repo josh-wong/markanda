@@ -20,7 +20,7 @@ function reusedSentence(reusedCount: number): string {
   return ` ${unchanged} since the last scan, so ${reusedCount === 1 ? 'it came' : 'they came'} from the cache.`;
 }
 
-function ScanProgress({ scan }: { scan: ScanState }) {
+export function ScanProgress({ scan }: { scan: ScanState }) {
   if (scan.status === 'failed') {
     return <p role="alert">{scan.error}</p>;
   }
@@ -28,16 +28,17 @@ function ScanProgress({ scan }: { scan: ScanState }) {
     return null;
   }
   const noteCount = scan.filesTotal.toLocaleString('en');
+  const noteWord = scan.filesTotal === 1 ? 'note' : 'notes';
   return (
     <>
       <p role="status">
         {scan.status === 'scanning' ? (
           <>
             <progress max={scan.filesTotal} value={scan.filesParsed} aria-label="Parsing notes" />{' '}
-            Parsed {scan.filesParsed.toLocaleString('en')} of {noteCount} notes…
+            Parsed {scan.filesParsed.toLocaleString('en')} of {noteCount} {noteWord}…
           </>
         ) : (
-          `Parsed ${noteCount} notes.${reusedSentence(scan.reusedCount)}`
+          `Parsed ${noteCount} ${noteWord}.${reusedSentence(scan.reusedCount)}`
         )}
       </p>
       {scan.unreadableCount > 0 && (
