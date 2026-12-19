@@ -317,7 +317,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   openSource: async (source) => {
     const openRequestId = ++latestOpenRequestId;
     sourceBeingListed = source;
-    set({ openFolderError: null, isOpeningFolder: true });
+    // The result of a scan is shown by the views, which the settings page covers.
+    set({ openFolderError: null, isOpeningFolder: true, isSettingsOpen: false });
     try {
       // Dialect detection reads the top-level names before the ignore rules drop any of them.
       const [files, topLevelNames] = await Promise.all([

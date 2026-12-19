@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAppStore } from '../appStore';
 import type { ScanSettings } from '../ingestion/scanSettings';
 
@@ -10,6 +10,18 @@ export function SettingsPage() {
   const clearCache = useAppStore((state) => state.clearCache);
   const [draft, setDraft] = useState(scanSettings);
   const [cacheStatus, setCacheStatus] = useState<string | null>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    // The page replaces the views without a navigation, so focus moves in and returns to the Settings button on close.
+    const buttonThatOpenedPage = document.activeElement;
+    headingRef.current?.focus();
+    return () => {
+      if (buttonThatOpenedPage instanceof HTMLElement && buttonThatOpenedPage.isConnected) {
+        buttonThatOpenedPage.focus();
+      }
+    };
+  }, []);
 
   async function clearCacheAndReport() {
     try {
@@ -37,7 +49,9 @@ export function SettingsPage() {
 
   return (
     <main className="settings-page">
-      <h1>Settings</h1>
+      <h1 ref={headingRef} tabIndex={-1}>
+        Settings
+      </h1>
       <form onSubmit={saveAndClose}>
         <h2>Ignore list</h2>
         <label>
@@ -80,15 +94,6 @@ export function SettingsPage() {
             onChange={(event) => updateDraft({ modifiedDateKey: event.target.value })}
           />
         </label>
-
-        <h2>Words</h2>
-        <label>
-          Stopword language
-          <select defaultValue="en">
-            <option value="en">English</option>
-          </select>
-        </label>
-        <p className="hint">English is the only stopword list for now.</p>
 
         <h2>Cache</h2>
         <p className="hint">
