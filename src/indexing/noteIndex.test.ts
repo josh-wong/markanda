@@ -91,6 +91,20 @@ test('a tag lookup ignores letter case and remembers the first spelling', () => 
   expect([index.tagIds('garden').size, index.tagSpelling('garden'), index.tagSpelling('unknown')]).toEqual([2, 'Garden', undefined]);
 });
 
+test('a tag lookup includes notes with a tag nested under it but not a tag that only shares its prefix', () => {
+  const index = new NoteIndex(new Vocabulary());
+
+  index.addBatch([
+    note('a.md', { tags: ['project/alpha'] }),
+    note('b.md', { tags: ['project'] }),
+    note('c.md', { tags: ['projects'] }),
+    note('d.md', { tags: ['project/alpha', 'project/beta'] }),
+  ]);
+
+  expect(pathsOf(index, index.tagIds('project').toArray())).toEqual(['a.md', 'b.md', 'd.md']);
+  expect(pathsOf(index, index.tagIds('project/alpha').toArray())).toEqual(['a.md', 'd.md']);
+});
+
 test('a frontmatter list is matched by each scalar item, and an object by none', () => {
   const index = new NoteIndex(new Vocabulary());
 
