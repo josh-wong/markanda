@@ -4,7 +4,7 @@ Markanda (Markdown Analytics Dashboard) is a local, browser-based dashboard that
 
 > [!NOTE]
 >
-> Markanda is in the planning stage. The v1.0 requirements, design and GUI mockup are in [`docs/_planning`](docs/_planning), and the app itself is not built yet.
+> Markanda is under development and has not had its v1.0 release yet. The v1.0 requirements, design and GUI mockup are in [`docs/_planning`](docs/_planning).
 
 ## Privacy
 
