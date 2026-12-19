@@ -42,6 +42,9 @@ export function chooseWorkerCount(hardwareConcurrency: number): number {
 /**
  * Loads the parser bundle on first use, so the inlined worker is a separate file that arrives
  * when a scan begins, not with the first screen.
+ *
+ * Rejects with an Error that asks for a page reload when the parser chunk cannot be fetched, as
+ * happens in a tab left open across a deploy. Errors from creating the worker pass through as is.
  */
 export async function createLazyBrowserBatchParser(): Promise<BatchParser> {
   let parserModule: typeof import('./browserBatchParser');

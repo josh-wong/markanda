@@ -346,14 +346,16 @@ describe('createBrowserBatchParser', () => {
   });
 });
 
-test('a parser chunk that fails to load rejects with a message that says to reload', async () => {
-  vi.resetModules();
-  vi.doMock('./browserBatchParser', () => {
-    throw new Error('Failed to fetch dynamically imported module');
+describe('createLazyBrowserBatchParser', () => {
+  afterEach(() => vi.doUnmock('./browserBatchParser'));
+
+  test('a parser chunk that fails to load rejects with a message that says to reload', async () => {
+    vi.resetModules();
+    vi.doMock('./browserBatchParser', () => {
+      throw new Error('Failed to fetch dynamically imported module');
+    });
+    const { createLazyBrowserBatchParser } = await import('./workerPool');
+
+    await expect(createLazyBrowserBatchParser()).rejects.toThrow('Reload the page');
   });
-  const { createLazyBrowserBatchParser } = await import('./workerPool');
-
-  await expect(createLazyBrowserBatchParser()).rejects.toThrow('Reload the page');
-
-  vi.doUnmock('./browserBatchParser');
 });
