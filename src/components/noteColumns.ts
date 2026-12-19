@@ -8,6 +8,8 @@ export interface NoteColumn {
   isNumeric: boolean;
   /** Plain text for the cell. */
   text: (note: NoteRecord) => string;
+  /** The cell in a CSV export: raw numbers and ISO dates, and an empty string where the value is unknown or was never read. */
+  csvText: (note: NoteRecord) => string;
   /** Negative, zero or positive like a sort comparator, ascending. */
   compare: (first: NoteRecord, second: NoteRecord) => number;
   /** Notes with no value in this column sort after the rest in both directions. */
@@ -20,18 +22,24 @@ function hasReliableCreated(note: NoteRecord): boolean {
 }
 
 /** Oversized and unreadable notes are stored with zero counts that are not real. */
-function wasRead(note: NoteRecord): boolean {
+export function wasRead(note: NoteRecord): boolean {
   return !note.oversized && note.readError === undefined;
 }
 
+/** The ISO 8601 text of a timestamp, or null when it is not a valid date, which `toISOString` would throw on. */
+export function toIsoOrNull(timeMs: number): string | null {
+  const date = new Date(timeMs);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
 export const NOTE_COLUMNS: readonly NoteColumn[] = [
-  { id: 'title', label: 'Title', isNumeric: false, text: (note) => note.title, compare: (a, b) => compareStrings(a.title.toLowerCase(), b.title.toLowerCase()) },
-  { id: 'path', label: 'Path', isNumeric: false, text: (note) => note.path, compare: (a, b) => compareStrings(a.path, b.path) },
-  { id: 'words', label: 'Words', isNumeric: true, text: (note) => (wasRead(note) ? formatCount(note.words) : 'Not read'), compare: (a, b) => a.words - b.words, hasNoValue: (note) => !wasRead(note) },
-  { id: 'size', label: 'Size', isNumeric: true, text: (note) => formatBytes(note.size), compare: (a, b) => a.size - b.size },
-  { id: 'created', label: 'Created', isNumeric: false, text: (note) => (hasReliableCreated(note) ? formatUtcDate(note.created) : 'Unknown'), compare: (a, b) => a.created - b.created, hasNoValue: (note) => !hasReliableCreated(note) },
-  { id: 'modified', label: 'Modified', isNumeric: false, text: (note) => formatDate(note.modified), compare: (a, b) => a.modified - b.modified },
-  { id: 'tags', label: 'Tags', isNumeric: false, text: (note) => note.tags.join(', '), compare: (a, b) => compareStrings(a.tags.join(', ').toLowerCase(), b.tags.join(', ').toLowerCase()), hasNoValue: (note) => note.tags.length === 0 },
+  { id: 'title', label: 'Title', isNumeric: false, text: (note) => note.title, csvText: (note) => note.title, compare: (a, b) => compareStrings(a.title.toLowerCase(), b.title.toLowerCase()) },
+  { id: 'path', label: 'Path', isNumeric: false, text: (note) => note.path, csvText: (note) => note.path, compare: (a, b) => compareStrings(a.path, b.path) },
+  { id: 'words', label: 'Words', isNumeric: true, text: (note) => (wasRead(note) ? formatCount(note.words) : 'Not read'), csvText: (note) => (wasRead(note) ? String(note.words) : ''), compare: (a, b) => a.words - b.words, hasNoValue: (note) => !wasRead(note) },
+  { id: 'size', label: 'Size', isNumeric: true, text: (note) => formatBytes(note.size), csvText: (note) => String(note.size), compare: (a, b) => a.size - b.size },
+  { id: 'created', label: 'Created', isNumeric: false, text: (note) => (hasReliableCreated(note) ? formatUtcDate(note.created) : 'Unknown'), csvText: (note) => (hasReliableCreated(note) ? (toIsoOrNull(note.created) ?? '') : ''), compare: (a, b) => a.created - b.created, hasNoValue: (note) => !hasReliableCreated(note) },
+  { id: 'modified', label: 'Modified', isNumeric: false, text: (note) => formatDate(note.modified), csvText: (note) => toIsoOrNull(note.modified) ?? '', compare: (a, b) => a.modified - b.modified },
+  { id: 'tags', label: 'Tags', isNumeric: false, text: (note) => note.tags.join(', '), csvText: (note) => note.tags.join(', '), compare: (a, b) => compareStrings(a.tags.join(', ').toLowerCase(), b.tags.join(', ').toLowerCase()), hasNoValue: (note) => note.tags.length === 0 },
 ];
 
 export type NoteColumnId = NoteColumn['id'];

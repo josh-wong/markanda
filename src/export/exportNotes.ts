@@ -1,6 +1,7 @@
-import type { NoteColumn } from '../components/noteColumns';
+import { toIsoOrNull, wasRead, type NoteColumn } from '../components/noteColumns';
 import type { NoteRecord } from '../indexing/noteIndex';
 
+const REVOKE_DELAY_MS = 1000;
 const FORMULA_STARTS = ['=', '+', '-', '@', '\t', '\r'];
 
 /**
@@ -20,26 +21,30 @@ function quoteCsvCell(cell: string): string {
 export function notesToCsv(notes: readonly NoteRecord[], columns: readonly NoteColumn[]): string {
   const rows = [
     columns.map((column) => column.label),
-    ...notes.map((note) => columns.map((column) => column.text(note))),
+    ...notes.map((note) => columns.map((column) => column.csvText(note))),
   ];
   return rows.map((row) => row.map(quoteCsvCell).join(',')).join('\r\n') + '\r\n';
 }
 
-/** The notes with the numbers that summarise them. Dates are ISO strings, and a created date from a file date is null (F9). */
+/**
+ * The notes with the numbers that summarise them. Dates are ISO strings, null when invalid, and a created date from a
+ * file date is null (F9). Notes that were never read have null words and stay out of `totalWords`.
+ */
 export function notesToJson(notes: readonly NoteRecord[], folderName: string): string {
   const summary = {
     folder: folderName,
     noteCount: notes.length,
-    totalWords: notes.reduce((sum, note) => sum + note.words, 0),
+    unreadNoteCount: notes.filter((note) => !wasRead(note)).length,
+    totalWords: notes.reduce((sum, note) => sum + (wasRead(note) ? note.words : 0), 0),
     totalSizeBytes: notes.reduce((sum, note) => sum + note.size, 0),
   };
   const exportedNotes = notes.map((note) => ({
     title: note.title,
     path: note.path,
-    words: note.words,
+    words: wasRead(note) ? note.words : null,
     sizeBytes: note.size,
-    created: note.createdSource === 'mtime' ? null : new Date(note.created).toISOString(),
-    modified: new Date(note.modified).toISOString(),
+    created: note.createdSource === 'mtime' ? null : toIsoOrNull(note.created),
+    modified: toIsoOrNull(note.modified),
     tags: note.tags,
   }));
   return JSON.stringify({ summary, notes: exportedNotes }, null, 2);
@@ -51,6 +56,9 @@ export function downloadText(fileName: string, mimeType: string, text: string): 
   const link = document.createElement('a');
   link.href = url;
   link.download = fileName;
+  // Firefox and Safari ignore a click on a link outside the page, and start the download after the click returns.
+  document.body.append(link);
   link.click();
-  URL.revokeObjectURL(url);
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), REVOKE_DELAY_MS);
 }
