@@ -116,6 +116,13 @@ test('saving a view reports save_view and carries no view name', async () => {
   expect(trackedEvents).toEqual([{ name: 'feature_used', feature: 'save_view' }]);
 });
 
+test.each(['export_csv', 'export_json'] as const)('the %s event is a fixed label that analytics allows', (feature) => {
+  const event: AnalyticsEvent = { name: 'feature_used', feature };
+
+  expect(isAllowedEvent(event)).toBe(true);
+  expect(JSON.stringify(event)).not.toMatch(NOTE_DERIVED_TEXT);
+});
+
 test('refusing to save a view reports no save_view event', async () => {
   await openAndScan(SOURCES.picker());
   trackedEvents.length = 0;
