@@ -35,7 +35,7 @@ function TagPairButton({ pair: { tags } }: { pair: TagPair }) {
       type="button"
       className="link-button value-name"
       title={`${tags[0]} and ${tags[1]}`}
-      aria-label={`Add tags ${tags[0]} and ${tags[1]} to the filter`}
+      aria-label={`${tags[0]} + ${tags[1]}, add both tags to the filter`}
       onClick={() => addToFilter((filter) => addTagPair(filter, tags[0], tags[1]))}
     >
       {tags[0]} + {tags[1]}
