@@ -108,11 +108,12 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
       labelled.removeAttribute('aria-label');
     }
     plotBox.replaceChildren(plot);
-    if (choiceLabels) {
-      const shapes = choiceShapes(plotBox);
+    const shapes = choiceLabels ? choiceShapes(plotBox) : [];
+    // A shape stands for the label at its position, so a drawing with another count would filter on the wrong bar.
+    if (choiceLabels && shapes.length === choiceLabels.length) {
       shapes.forEach((shape, position) => {
         shape.setAttribute('role', 'button');
-        shape.setAttribute('aria-label', choiceLabels[position] ?? '');
+        shape.setAttribute('aria-label', choiceLabels[position]!);
       });
       // A filter change draws the chart again, and focus would fall to the page without this.
       const activePosition = Math.min(activeChoiceRef.current, shapes.length - 1);
