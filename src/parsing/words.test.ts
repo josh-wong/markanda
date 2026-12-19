@@ -35,4 +35,23 @@ describe('countPhrases', () => {
     expect(countPhrases('hello')).toEqual(new Map());
     expect(countPhrases('')).toEqual(new Map());
   });
+
+  test('reads a hyphen between words as part of one run', () => {
+    expect(countPhrases('graph well-known')).toEqual(
+      new Map([
+        ['graph well', 1],
+        ['well known', 1],
+        ['graph well known', 1],
+      ]),
+    );
+  });
+
+  test('ends a run at a hyphen or dash that has a space before it', () => {
+    expect(countPhrases('red apples - green pears')).toEqual(
+      new Map([
+        ['red apples', 1],
+        ['green pears', 1],
+      ]),
+    );
+  });
 });
