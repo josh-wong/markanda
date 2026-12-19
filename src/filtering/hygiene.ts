@@ -30,8 +30,7 @@ export function normalizedTitle(title: string): string {
 
 /**
  * Ids, ascending, of the notes with the flag. Unread notes never carry a flag, a duplicate
- * title included: an unread note is titled by its file name, which duplicate checks skip. A TOML or JSON block counts as frontmatter, so
- * it is neither missing nor invalid. Empty for an empty list.
+ * title included: an unread note is titled by its file name, which duplicate checks skip. Empty for an empty list.
  */
 export function idsWithHygieneFlag(notes: readonly NoteRecord[], flag: HygieneFlag): number[] {
   if (flag === 'duplicate-title') {
@@ -47,7 +46,7 @@ function hasFlag(note: NoteRecord, flag: Exclude<HygieneFlag, 'duplicate-title'>
     case 'long':
       return note.words >= LONG_FROM_WORDS;
     case 'no-frontmatter':
-      return note.fm === null && note.fmError === undefined && note.fmUnsupported === undefined;
+      return note.fm === null && note.fmError === undefined;
     case 'invalid-frontmatter':
       return note.fmError !== undefined;
   }

@@ -117,7 +117,7 @@ function matchesHygiene(note: ParsedNote, flag: HygieneFlag | undefined, allNote
   if (note.oversized || note.readError !== undefined) {
     return false;
   }
-  const hasFrontmatterBlock = note.fm !== null || note.fmError !== undefined || note.fmUnsupported !== undefined;
+  const hasFrontmatterBlock = note.fm !== null || note.fmError !== undefined;
   const isFlagged = {
     stub: note.words < STUB_BELOW_WORDS,
     long: note.words >= LONG_FROM_WORDS,

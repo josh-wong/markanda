@@ -1,6 +1,7 @@
 import { deriveCreated, deriveModified } from './dates';
 import type { Dialect } from './dialect';
-import { parseYamlFrontmatter, splitFrontmatter } from './frontmatter';
+import { parseJsonFrontmatter, parseTomlFrontmatter, parseYamlFrontmatter, splitFrontmatter, type ParsedFrontmatter } from './frontmatter';
+import { splitLogseqProperties } from './logseqProperties';
 import { dedupeLinks, extractWikilinks, linkFromDestination, type NoteLink } from './links';
 import { walkMarkdown, type MarkdownStructure } from './markdownStructure';
 import {
@@ -21,7 +22,7 @@ export const MAX_PARSED_FILE_BYTES = 2 * 1024 * 1024;
  * returns for the same file, so every cached record is parsed again. A change to the shape of the
  * record needs a cache schema bump instead.
  */
-export const PARSER_VERSION = 1;
+export const PARSER_VERSION = 2;
 
 export interface ParseOptions {
   dialect: Dialect;
@@ -67,10 +68,9 @@ function deriveTitle(
  */
 export function parseNoteText(rawText: string, file: FileDetails, options: ParseOptions): ParsedNote {
   const text = rawText.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
-  const split = splitFrontmatter(text);
-  const yaml = split.kind === 'yaml' ? parseYamlFrontmatter(split.yamlSource) : { fm: null };
+  const { body, ...yaml } = readFrontmatter(text, options);
 
-  const structure = walkMarkdown(split.body, { singleDollarMath: options.dialect === 'obsidian' });
+  const structure = walkMarkdown(body, { singleDollarMath: options.dialect === 'obsidian' });
   const proseText = options.dialect === 'obsidian' ? withoutObsidianSyntax(structure.proseText) : structure.proseText;
   const readableText = wikilinksToDisplayText(proseText);
   const { words, chars, termCounts } = countWords(readableText);
@@ -89,7 +89,6 @@ export function parseNoteText(rawText: string, file: FileDetails, options: Parse
     fileModified: file.lastModified,
     fm: yaml.fm,
     ...(yaml.error === undefined ? {} : { fmError: yaml.error }),
-    ...(split.kind === 'unsupported' ? { fmUnsupported: split.format } : {}),
     tags: dedupeTags([...tagsFromFrontmatter(yaml.fm, options.tagKeys), ...extractInlineTags(proseText)]),
     headings: structure.headings,
     words,
@@ -101,11 +100,28 @@ export function parseNoteText(rawText: string, file: FileDetails, options: Parse
     tables: structure.tables,
     links: dedupeLinks([
       ...extractWikilinks(proseText),
-      ...markdownLinksOf(options.dialect === 'obsidian' ? destinationsOutsideComments(structure, split.body) : structure.linkDestinations),
+      ...markdownLinksOf(options.dialect === 'obsidian' ? destinationsOutsideComments(structure, body) : structure.linkDestinations),
     ]),
     termCounts,
     ...(options.collectPhrases ? { phraseCounts: countPhrases(readableText) } : {}),
   };
+}
+
+/** The first block's `key:: value` lines count as frontmatter only in a Logseq folder, where Markdown has no fence for it. */
+function readFrontmatter(text: string, options: ParseOptions): ParsedFrontmatter & { body: string } {
+  const split = splitFrontmatter(text);
+  switch (split.kind) {
+    case 'yaml':
+      return { ...parseYamlFrontmatter(split.yamlSource), body: split.body };
+    case 'toml':
+      return { ...parseTomlFrontmatter(split.tomlSource), body: split.body };
+    case 'json':
+      return { ...parseJsonFrontmatter(split.jsonSource), body: split.body };
+    case 'none': {
+      const properties = options.dialect === 'logseq' ? splitLogseqProperties(text, [...options.tagKeys, 'alias', 'aliases']) : null;
+      return properties ?? { fm: null, body: split.body };
+    }
+  }
 }
 
 /** Turns link destinations into links, leaving out those that are not links; empty input gives no links. */

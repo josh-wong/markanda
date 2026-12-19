@@ -1,10 +1,11 @@
+import { parse as parseToml } from 'smol-toml';
 import { parse as parseYaml } from 'yaml';
-import type { UnsupportedFrontmatter } from './parsedNote';
 
 export type FrontmatterSplit =
   | { kind: 'none'; body: string }
   | { kind: 'yaml'; yamlSource: string; body: string }
-  | { kind: 'unsupported'; format: UnsupportedFrontmatter; body: string };
+  | { kind: 'toml'; tomlSource: string; body: string }
+  | { kind: 'json'; jsonSource: string; body: string };
 
 export interface ParsedFrontmatter {
   fm: Record<string, unknown> | null;
@@ -12,7 +13,7 @@ export interface ParsedFrontmatter {
 }
 
 const YAML_FENCE = /^---[ \t]*\n(?:([\s\S]*?)\n)?(?:---|\.\.\.)[ \t]*(?:\n|$)/;
-const TOML_FENCE = /^\+\+\+[ \t]*\n(?:[\s\S]*?\n)?\+\+\+[ \t]*(?:\n|$)/;
+const TOML_FENCE = /^\+\+\+[ \t]*\n(?:([\s\S]*?)\n)?\+\+\+[ \t]*(?:\n|$)/;
 
 /**
  * Expects text with a BOM already stripped and `\n` line endings. Frontmatter must start
@@ -26,11 +27,11 @@ export function splitFrontmatter(text: string): FrontmatterSplit {
   }
   const tomlFence = TOML_FENCE.exec(text);
   if (tomlFence) {
-    return { kind: 'unsupported', format: 'toml', body: text.slice(tomlFence[0].length) };
+    return { kind: 'toml', tomlSource: tomlFence[1] ?? '', body: text.slice(tomlFence[0].length) };
   }
   const jsonEnd = text.startsWith('{') ? findJsonObjectEnd(text) : -1;
   if (jsonEnd !== -1) {
-    return { kind: 'unsupported', format: 'json', body: text.slice(jsonEnd) };
+    return { kind: 'json', jsonSource: text.slice(0, jsonEnd), body: text.slice(jsonEnd) };
   }
   return { kind: 'none', body: text };
 }
@@ -40,8 +41,25 @@ export function splitFrontmatter(text: string): FrontmatterSplit {
  * YAML syntax error, gives `fm: null` and a one-line `error`.
  */
 export function parseYamlFrontmatter(yamlSource: string): ParsedFrontmatter {
+  return readMapping(() => parseYaml(yamlSource, { logLevel: 'error' }));
+}
+
+/**
+ * Never throws. Empty source gives `{}` and a syntax error gives `fm: null` and a one-line `error`.
+ * TOML dates become ISO strings, so every format hands the date code the same shape.
+ */
+export function parseTomlFrontmatter(tomlSource: string): ParsedFrontmatter {
+  return readMapping(() => withDatesAsText(parseToml(tomlSource)));
+}
+
+/** Never throws. `jsonSource` is a whole JSON object, so a syntax error cannot happen here; `fm: null` and an `error` come back if it does. */
+export function parseJsonFrontmatter(jsonSource: string): ParsedFrontmatter {
+  return readMapping(() => JSON.parse(jsonSource));
+}
+
+function readMapping(parseDocument: () => unknown): ParsedFrontmatter {
   try {
-    const parsed: unknown = parseYaml(yamlSource, { logLevel: 'error' });
+    const parsed = parseDocument();
     if (parsed === null || parsed === undefined) {
       return { fm: {} };
     }
@@ -53,6 +71,19 @@ export function parseYamlFrontmatter(yamlSource: string): ParsedFrontmatter {
     const firstLine = (error instanceof Error ? error.message : String(error)).split('\n')[0] ?? '';
     return { fm: null, error: firstLine };
   }
+}
+
+function withDatesAsText(value: unknown): unknown {
+  if (value instanceof Date) {
+    return value.toISOString();
+  }
+  if (Array.isArray(value)) {
+    return value.map(withDatesAsText);
+  }
+  if (typeof value === 'object' && value !== null) {
+    return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, withDatesAsText(entry)]));
+  }
+  return value;
 }
 
 /** Returns the index just past the closing brace of a leading JSON object, or -1 if it is not valid JSON. */
