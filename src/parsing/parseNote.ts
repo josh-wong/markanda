@@ -11,12 +11,10 @@ import {
   type FileDetails,
   type ParsedNote,
 } from './parsedNote';
-import { PARSER_VERSION } from './parserVersion';
 import { dedupeTags, extractInlineTags, tagsFromFrontmatter, wikilinksToDisplayText } from './tags';
 import { countPhrases, countWords } from './words';
 
 export { MAX_PARSED_FILE_BYTES, parseOversizedFile, parseUnreadableFile } from './parsedNote';
-export { PARSER_VERSION };
 
 export interface ParseOptions {
   dialect: Dialect;

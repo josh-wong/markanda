@@ -18,7 +18,11 @@ function sourceFile(path: string, content: string, overrides: Partial<SourceFile
   return { path, size: file.size, lastModified: file.lastModified, file: () => Promise.resolve(file), ...overrides };
 }
 
-async function scan(files: SourceFile[], createParser = createInProcessBatchParser, workerCount = 2) {
+async function scan(
+  files: SourceFile[],
+  createParser: () => BatchParser | Promise<BatchParser> = createInProcessBatchParser,
+  workerCount = 2,
+) {
   const notes: ParsedNote[] = [];
   const progressReports: ScanProgress[] = [];
   await parseFiles({
@@ -79,6 +83,18 @@ describe('parseFiles', () => {
     }, 4);
 
     expect(parsersCreated).toBe(1);
+  });
+
+  test('a parser that cannot be created rejects the scan', async () => {
+    const files = [sourceFile('a.md', 'a')];
+
+    await expect(scan(files, () => Promise.reject(new Error('bundle blocked')))).rejects.toThrow('bundle blocked');
+  });
+
+  test('a parser that resolves asynchronously parses the files', async () => {
+    const { notes } = await scan([sourceFile('a.md', 'two words')], () => Promise.resolve(createInProcessBatchParser()));
+
+    expect(notes[0]?.words).toBe(2);
   });
 
   test('a file over the size limit is recorded by name and size, flagged, and its content never read', async () => {

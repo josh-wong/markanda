@@ -2,6 +2,7 @@ import type { SourceFile } from '../ingestion/fileSource';
 import type { BatchFile } from './parseBatch';
 import type { ParseOptions } from './parseNote';
 import { MAX_PARSED_FILE_BYTES, parseOversizedFile, parseUnreadableFile, type ParsedNote } from './parsedNote';
+
 export const FILES_PER_BATCH = 64;
 const MAX_WORKERS = 4;
 // One bad file can crash a worker, so a single failed batch is tolerated. A run of them means the parser itself is broken, for example a blocked worker bundle.
