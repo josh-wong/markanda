@@ -103,6 +103,19 @@ describe('malformed TOML frontmatter', () => {
 describe('Logseq properties', () => {
   const logseq = { dialect: 'logseq' } as const;
 
+  test('a YYYY_MM_DD file name is the created date, from the file name', () => {
+    const note = parseText('- Body', logseq, '2026_01_05.md');
+
+    expect(note.created).toBe(utcDay('2026-01-05'));
+    expect(note.createdSource).toBe('filename');
+  });
+
+  test('a YYYY_MM_DD file name is not a date outside a Logseq folder', () => {
+    const note = parseText('Body', { dialect: 'plain' }, '2026_01_05.md');
+
+    expect(note.createdSource).toBe('mtime');
+  });
+
   test('are read only in a Logseq folder', () => {
     expect(parseText('title:: A\n\n- Body', { dialect: 'plain' }).fm).toBeNull();
   });

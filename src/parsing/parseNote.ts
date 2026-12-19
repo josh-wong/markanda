@@ -22,7 +22,7 @@ export const MAX_PARSED_FILE_BYTES = 2 * 1024 * 1024;
  * returns for the same file, so every cached record is parsed again. A change to the shape of the
  * record needs a cache schema bump instead.
  */
-export const PARSER_VERSION = 2;
+export const PARSER_VERSION = 3;
 
 export interface ParseOptions {
   dialect: Dialect;
