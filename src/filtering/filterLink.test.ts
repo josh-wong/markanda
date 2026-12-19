@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { decodeFilterLink, encodeFilterLink } from './filterLink';
+import { decodeFilterLink, encodeFilterLink, type FilterLink } from './filterLink';
 import { EMPTY_FILTER, type FilterState } from './filterState';
 
 const BUSY_FILTER: FilterState = {
@@ -20,21 +20,35 @@ const BUSY_FILTER: FilterState = {
   includeFileDates: true,
 };
 
+async function encodeLink(link: FilterLink): Promise<string> {
+  const fragment = await encodeFilterLink(link);
+  if (fragment === null) {
+    throw new Error('The test filter was meant to fit in a link.');
+  }
+  return fragment;
+}
+
+/** Builds a hash around any JSON, bypassing the size checks `encodeFilterLink` makes. */
+async function fragmentAroundJson(json: string): Promise<string> {
+  const compressed = new Blob([json]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+  return `v1.${Buffer.from(await new Response(compressed).arrayBuffer()).toString('base64url')}`;
+}
+
 describe('a filter link', () => {
   test('restores every facet of a busy filter and the folder name', async () => {
-    const fragment = await encodeFilterLink({ folderName: 'My notes', filter: BUSY_FILTER });
+    const fragment = await encodeLink({ folderName: 'My notes', filter: BUSY_FILTER });
 
     expect(await decodeFilterLink(`#${fragment}`)).toEqual({ folderName: 'My notes', filter: BUSY_FILTER });
   });
 
   test('restores the empty filter', async () => {
-    const fragment = await encodeFilterLink({ folderName: 'n', filter: EMPTY_FILTER });
+    const fragment = await encodeLink({ folderName: 'n', filter: EMPTY_FILTER });
 
     expect(await decodeFilterLink(fragment)).toEqual({ folderName: 'n', filter: EMPTY_FILTER });
   });
 
   test('starts with the version and uses only characters a hash can hold unescaped', async () => {
-    const fragment = await encodeFilterLink({ folderName: 'My notes', filter: BUSY_FILTER });
+    const fragment = await encodeLink({ folderName: 'My notes', filter: BUSY_FILTER });
 
     expect(fragment).toMatch(/^v1\.[A-Za-z0-9_-]+$/);
   });
@@ -42,9 +56,24 @@ describe('a filter link', () => {
   test('compresses a filter with many repeated values to a short hash', async () => {
     const filter = { ...EMPTY_FILTER, tags: { mode: 'any' as const, values: Array.from({ length: 200 }, (_, index) => `project-tag-${index}`) } };
 
-    const fragment = await encodeFilterLink({ folderName: 'n', filter });
+    const fragment = await encodeLink({ folderName: 'n', filter });
 
     expect(fragment.length).toBeLessThan(JSON.stringify(filter).length / 2);
+  });
+});
+
+describe('a filter too large for a link', () => {
+  test('encodes to null when its JSON is past the size limit', async () => {
+    const huge = { ...EMPTY_FILTER, folders: ['a'.repeat(200_000)] };
+
+    expect(await encodeFilterLink({ folderName: 'n', filter: huge })).toBeNull();
+  });
+
+  test('encodes to null when its compressed hash is past the length limit', async () => {
+    const manyTags = Array.from({ length: 1_000 }, () => crypto.randomUUID());
+    const filter = { ...EMPTY_FILTER, tags: { mode: 'any' as const, values: manyTags } };
+
+    expect(await encodeFilterLink({ folderName: 'n', filter })).toBeNull();
   });
 });
 
@@ -64,7 +93,7 @@ describe('a hash that is not a usable link', () => {
 
   test('a payload that expands past the size limit decodes to null', async () => {
     const huge = { ...EMPTY_FILTER, folders: ['a'.repeat(200_000)] };
-    const fragment = await encodeFilterLink({ folderName: 'n', filter: huge });
+    const fragment = await fragmentAroundJson(JSON.stringify({ folder: 'n', filter: huge }));
 
     expect(fragment.length).toBeLessThan(16_000);
     expect(await decodeFilterLink(fragment)).toBeNull();
@@ -81,14 +110,14 @@ describe('a hash that is not a usable link', () => {
     ['a range that mixes numbers and text', { ...EMPTY_FILTER, fm: [{ key: 'a', op: 'range', value: { min: 1, max: 'z' } }] }],
     ['a date field that does not exist', { ...EMPTY_FILTER, date: { field: 'deleted' } }],
   ])('%s decodes to null', async (_description, filter) => {
-    const fragment = await encodeFilterLink({ folderName: 'n', filter: filter as unknown as FilterState });
+    const fragment = await encodeLink({ folderName: 'n', filter: filter as unknown as FilterState });
 
     expect(await decodeFilterLink(fragment)).toBeNull();
   });
 
   test('a word bound that JSON could not carry is dropped, not rejected', async () => {
     const filter = { ...EMPTY_FILTER, words: { min: Number.NaN, max: 40 } };
-    const fragment = await encodeFilterLink({ folderName: 'n', filter });
+    const fragment = await encodeLink({ folderName: 'n', filter });
 
     expect((await decodeFilterLink(fragment))?.filter.words).toEqual({ max: 40 });
   });

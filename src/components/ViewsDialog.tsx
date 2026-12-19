@@ -39,12 +39,26 @@ export function ViewsDialog() {
   }
 
   async function copyViewLink() {
+    let isTooLarge = false;
+    // The write starts inside the click and takes the link as a promise: Safari rejects a write
+    // that first waits for the link to compress, because the click's permission has run out by then.
+    const linkBlob = buildViewLinkUrl(folderName, filter).then((url) => {
+      if (url === null) {
+        isTooLarge = true;
+        throw new Error('The filter is too large for a link.');
+      }
+      return new Blob([url], { type: 'text/plain' });
+    });
     try {
-      await navigator.clipboard.writeText(await buildViewLinkUrl(folderName, filter));
+      await navigator.clipboard.write([new ClipboardItem({ 'text/plain': linkBlob })]);
       track({ name: 'feature_used', feature: 'copy_link' });
       setStatus('Link copied. Anyone who opens it and loads the same folder sees these filters.');
     } catch {
-      setStatus('The link could not be copied. This browser blocked the clipboard or lacks compression support.');
+      setStatus(
+        isTooLarge
+          ? 'These filters are too many to fit in a link. Remove some, or save them as a view instead.'
+          : 'The link could not be copied. This browser blocked the clipboard or lacks compression support.',
+      );
     }
   }
 

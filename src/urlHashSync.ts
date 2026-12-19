@@ -8,10 +8,11 @@ export function isDefaultFilter(filter: FilterState): boolean {
   return !isFilterApplied(filter) && !filter.includeFileDates;
 }
 
-/** The address of this page with the filter as its hash. Rejects only if the browser lacks `CompressionStream`. */
-export async function buildViewLinkUrl(folderName: string, filter: FilterState): Promise<string> {
+/** The address of this page with the filter as its hash, or null when the filter is too large for a link. Rejects only if the browser lacks `CompressionStream`. */
+export async function buildViewLinkUrl(folderName: string, filter: FilterState): Promise<string | null> {
   const { origin, pathname, search } = window.location;
-  return `${origin}${pathname}${search}#${await encodeFilterLink({ folderName, filter })}`;
+  const fragment = await encodeFilterLink({ folderName, filter });
+  return fragment === null ? null : `${origin}${pathname}${search}#${fragment}`;
 }
 
 // Compressing is asynchronous, so a slow write must not land after a newer one.
@@ -20,17 +21,18 @@ let latestWriteId = 0;
 async function writeHashFor(folderName: string, filter: FilterState): Promise<void> {
   const writeId = ++latestWriteId;
   const { pathname, search } = window.location;
-  if (isDefaultFilter(filter)) {
-    window.history.replaceState(null, '', `${pathname}${search}`);
-    return;
-  }
-  try {
-    const fragment = await encodeFilterLink({ folderName, filter });
-    if (writeId === latestWriteId) {
-      window.history.replaceState(null, '', `${pathname}${search}#${fragment}`);
+  let fragment: string | null = null;
+  if (!isDefaultFilter(filter)) {
+    try {
+      fragment = await encodeFilterLink({ folderName, filter });
+    } catch {
+      // A browser without CompressionStream still works; it just keeps no hash.
+      return;
     }
-  } catch {
-    // A browser without CompressionStream still works; it just keeps no hash.
+  }
+  if (writeId === latestWriteId) {
+    // A filter too large for a link leaves no fragment, so the hash of an older filter does not stay behind.
+    window.history.replaceState(null, '', fragment === null ? `${pathname}${search}` : `${pathname}${search}#${fragment}`);
   }
 }
 

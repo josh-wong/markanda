@@ -20,10 +20,15 @@ const MAX_JSON_BYTES = 64_000;
 /**
  * The hash for the link, without the leading `#`: `v1.` and the deflated JSON as base64url.
  * Nothing from the notes goes in except the filter's own values and the folder name.
+ * Returns null when the filter is too large for `decodeFilterLink` to read back.
  */
-export async function encodeFilterLink({ folderName, filter }: FilterLink): Promise<string> {
+export async function encodeFilterLink({ folderName, filter }: FilterLink): Promise<string | null> {
   const json = JSON.stringify({ folder: folderName, filter });
-  return `${CURRENT_VERSION}.${toBase64Url(await deflate(json))}`;
+  if (new TextEncoder().encode(json).length > MAX_JSON_BYTES) {
+    return null;
+  }
+  const fragment = `${CURRENT_VERSION}.${toBase64Url(await deflate(json))}`;
+  return fragment.length > MAX_FRAGMENT_LENGTH ? null : fragment;
 }
 
 /**
@@ -31,8 +36,9 @@ export async function encodeFilterLink({ folderName, filter }: FilterLink): Prom
  * hash that does not decompress, or a payload that is not a filter. Never throws.
  */
 export async function decodeFilterLink(fragment: string): Promise<FilterLink | null> {
-  const [version, payload, ...extra] = fragment.replace(/^#/, '').split('.');
-  if (version !== CURRENT_VERSION || !payload || extra.length > 0 || fragment.length > MAX_FRAGMENT_LENGTH) {
+  const hashWithoutNumberSign = fragment.replace(/^#/, '');
+  const [version, payload, ...extra] = hashWithoutNumberSign.split('.');
+  if (version !== CURRENT_VERSION || !payload || extra.length > 0 || hashWithoutNumberSign.length > MAX_FRAGMENT_LENGTH) {
     return null;
   }
   try {
