@@ -42,7 +42,9 @@ function withOptionalFacets(filter: FilterState, record: Record<string, unknown>
     if (!date || (date.field !== 'created' && date.field !== 'modified') || !isOptional(date.from, isString) || !isOptional(date.to, isString)) {
       return null;
     }
-    filter.date = { field: date.field, ...(date.from !== undefined && { from: date.from as string }), ...(date.to !== undefined && { to: date.to as string }) };
+    if (date.from !== undefined || date.to !== undefined) {
+      filter.date = { field: date.field, ...(date.from !== undefined && { from: date.from as string }), ...(date.to !== undefined && { to: date.to as string }) };
+    }
   }
   if (record.words !== undefined) {
     const words = asRecord(record.words);
@@ -94,13 +96,16 @@ function readCondition(value: unknown): FrontmatterCondition | null {
   }
 }
 
-/** Both bounds must be numbers, or both strings. A bound that is absent is left out. */
+/** Both bounds must be numbers, or both strings. A bound that is absent is left out. Null when neither bound is present. */
 function readRange(value: unknown): FrontmatterRange | null {
   const record = asRecord(value);
   if (!record) {
     return null;
   }
   const bounds = [record.min, record.max].filter((bound) => bound !== undefined);
+  if (bounds.length === 0) {
+    return null;
+  }
   if (bounds.every(isString)) {
     return { ...(record.min !== undefined && { min: record.min as string }), ...(record.max !== undefined && { max: record.max as string }) };
   }

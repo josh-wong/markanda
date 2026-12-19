@@ -109,6 +109,7 @@ describe('a hash that is not a usable link', () => {
     ['a hygiene flag that does not exist', { ...EMPTY_FILTER, hygiene: 'smelly' }],
     ['a range that mixes numbers and text', { ...EMPTY_FILTER, fm: [{ key: 'a', op: 'range', value: { min: 1, max: 'z' } }] }],
     ['a date field that does not exist', { ...EMPTY_FILTER, date: { field: 'deleted' } }],
+    ['a frontmatter range with neither bound', { ...EMPTY_FILTER, fm: [{ key: 'a', op: 'range', value: {} }] }],
   ])('%s decodes to null', async (_description, filter) => {
     const fragment = await encodeLink({ folderName: 'n', filter: filter as unknown as FilterState });
 
@@ -128,6 +129,13 @@ describe('a hash that is not a usable link', () => {
 
     expect((await decodeFilterLink(fragment))?.filter).toEqual(EMPTY_FILTER);
   });
+});
+
+test('a date range with neither bound is left out, so it shows no empty chip', async () => {
+  const filter = { ...EMPTY_FILTER, date: { field: 'created' } } as FilterState;
+  const fragment = await encodeLink({ folderName: 'n', filter });
+
+  expect((await decodeFilterLink(fragment))?.filter).toEqual(EMPTY_FILTER);
 });
 
 describe('telling a link hash from other hashes', () => {
