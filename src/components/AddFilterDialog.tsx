@@ -9,8 +9,10 @@ import {
   withWordRange,
 } from '../filtering/filterEdits';
 import { withoutFacet, type Facet, type FilterState } from '../filtering/filterState';
+import { usePhraseFilterDisplay } from '../usePhraseFilterDisplay';
 import { describeScalar, scalarKey, type FrontmatterScalar } from '../indexing/frontmatterValues';
 import { FacetList, type FacetOption } from './FacetList';
+import { PhraseFilterWait } from './PhraseFilterWait';
 
 const FACET_CHOICES = [
   { id: 'folder', label: 'Folder' },
@@ -53,6 +55,10 @@ export function AddFilterDialog() {
 
 function AddFilterForm({ onDone }: { onDone: () => void }) {
   const [facetChoice, setFacetChoice] = useState<FacetChoice>('folder');
+  const phraseFilterDisplay = usePhraseFilterDisplay();
+  // Folder, tag and frontmatter choices are listed from the match, which is empty until the phrases are built.
+  const listsChoicesFromMatch = facetChoice === 'folder' || facetChoice === 'tag' || facetChoice === 'frontmatter';
+  const showsPhraseFilterWait = listsChoicesFromMatch && phraseFilterDisplay !== 'count';
 
   return (
     <div className="add-filter-form">
@@ -67,9 +73,10 @@ function AddFilterForm({ onDone }: { onDone: () => void }) {
           ))}
         </select>
       </label>
-      {facetChoice === 'folder' && <FolderChoice onDone={onDone} />}
-      {facetChoice === 'tag' && <TagChoice onDone={onDone} />}
-      {facetChoice === 'frontmatter' && <FrontmatterChoice onDone={onDone} />}
+      {showsPhraseFilterWait && <PhraseFilterWait display={phraseFilterDisplay} />}
+      {!showsPhraseFilterWait && facetChoice === 'folder' && <FolderChoice onDone={onDone} />}
+      {!showsPhraseFilterWait && facetChoice === 'tag' && <TagChoice onDone={onDone} />}
+      {!showsPhraseFilterWait && facetChoice === 'frontmatter' && <FrontmatterChoice onDone={onDone} />}
       {facetChoice === 'date' && <DateChoice onDone={onDone} />}
       {facetChoice === 'words' && <WordsChoice onDone={onDone} />}
       <div className="dialog-actions">
