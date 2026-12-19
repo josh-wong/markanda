@@ -46,23 +46,33 @@ describe('Obsidian fixture', () => {
 });
 
 describe('Logseq fixture', () => {
-  test('journal and page notes parse as plain Markdown until Logseq properties land', () => {
+  test('a page reads its properties as frontmatter, keeps them out of the body and merges property tags with inline tags', () => {
     const note = parseFixture('logseq', 'pages/Reading.md');
 
+    expect(note.fm).toEqual({ title: 'Reading', tags: ['books', 'notes'], status: 'active' });
+    expect(note.fmError).toBeUndefined();
+    expect(note.tags).toEqual(['books', 'notes', 'databases']);
+    expect(note.termCounts.has('status')).toBe(false);
+    expect(note.termCounts.get('currently')).toBe(1);
+  });
+
+  test('a journal without properties has no frontmatter', () => {
+    const note = parseFixture('logseq', 'journals/2026_01_05.md');
+
     expect(note.fm).toBeNull();
-    expect(note.tags).toEqual(['databases']);
-    expect(note.title).toBe('Reading');
-    expect(note.createdSource).toBe('mtime');
   });
 });
 
 describe('Hugo fixture', () => {
-  test('TOML frontmatter is flagged as unsupported without an error and without being counted as body text', () => {
+  test('TOML frontmatter is read, drives the dates and tags, and is not counted as body text', () => {
     const note = parseFixture('hugo', 'content/posts/first-post.md');
 
-    expect(note.fmUnsupported).toBe('toml');
+    expect(note.fm).toMatchObject({ title: 'First post', draft: false, tags: ['hugo', 'intro'], categories: ['news'] });
     expect(note.fmError).toBeUndefined();
-    expect(note.fm).toBeNull();
+    expect(note.title).toBe('First post');
+    expect(note.created).toBe(Date.UTC(2026, 0, 15, 9, 30));
+    expect(note.createdSource).toBe('frontmatter');
+    expect(note.tags).toEqual(['hugo', 'intro']);
     expect(note.termCounts.has('draft')).toBe(false);
     expect(note.termCounts.get('first')).toBe(1);
   });
@@ -72,6 +82,83 @@ describe('Hugo fixture', () => {
 
     expect(note.fm).toEqual({ title: 'About', date: '2026-01-01' });
     expect(note.created).toBe(utcDay('2026-01-01'));
+  });
+});
+
+describe('malformed TOML frontmatter', () => {
+  const note = parseText('+++\ntitle = "unclosed\n+++\nBody words here\n');
+
+  test('stores a one-line error and no frontmatter', () => {
+    expect(note.fm).toBeNull();
+    expect(note.fmError).toBeTruthy();
+    expect(note.fmError).not.toContain('\n');
+  });
+
+  test('still counts the body, so the scan continues', () => {
+    expect(note.termCounts.get('words')).toBe(1);
+    expect(note.termCounts.has('unclosed')).toBe(false);
+  });
+});
+
+describe('Logseq properties', () => {
+  const logseq = { dialect: 'logseq' } as const;
+
+  test('are read only in a Logseq folder', () => {
+    expect(parseText('title:: A\n\n- Body', { dialect: 'plain' }).fm).toBeNull();
+  });
+
+  test('an empty value is an empty string and a value keeps its own colons', () => {
+    expect(parseText('status::\nlink:: https://example.com/a\n\n- Body', logseq).fm).toEqual({
+      status: '',
+      link: 'https://example.com/a',
+    });
+  });
+
+  test('a first bullet that holds the properties is read, and the next bullet stays body text', () => {
+    const note = parseText('- title:: A\n- Body words\n', logseq);
+
+    expect(note.fm).toEqual({ title: 'A' });
+    expect(note.title).toBe('A');
+    expect(note.termCounts.get('words')).toBe(1);
+  });
+
+  test('wikilink brackets are dropped from tags and aliases, which split on commas', () => {
+    const note = parseText('tags:: [[Books]], notes\nalias:: Reads, Reading\n\n- Body', logseq);
+
+    expect(note.fm).toEqual({ tags: ['Books', 'notes'], alias: ['Reads', 'Reading'] });
+    expect(note.tags).toEqual(['Books', 'notes']);
+  });
+
+  test('a second bullet of properties stays body text', () => {
+    const note = parseText('- project:: Alpha\n- project:: Beta\n- Meeting notes\n', logseq);
+
+    expect(note.fm).toEqual({ project: 'Alpha' });
+    expect(note.termCounts.get('beta')).toBe(1);
+  });
+
+  test('indented properties continue the first bullet', () => {
+    const note = parseText('- title:: A\n  status:: done\n- Body', logseq);
+
+    expect(note.fm).toEqual({ title: 'A', status: 'done' });
+  });
+
+  test('a comma inside a wikilink stays in the tag name', () => {
+    const note = parseText('tags:: [[Smith, John]], books\n', logseq);
+
+    expect(note.fm).toEqual({ tags: ['Smith, John', 'books'] });
+  });
+
+  test('a property line after the first block is body text', () => {
+    const note = parseText('- First block\n- key:: value\n', logseq);
+
+    expect(note.fm).toBeNull();
+  });
+
+  test('a page of properties only has no body words', () => {
+    const note = parseText('title:: A\n', logseq);
+
+    expect(note.fm).toEqual({ title: 'A' });
+    expect(note.words).toBe(0);
   });
 });
 
@@ -112,10 +199,12 @@ describe('edge-case fixtures', () => {
     expect(note.tags).toEqual([]);
   });
 
-  test('json-frontmatter.md is flagged as unsupported and its keys stay out of the body', () => {
+  test('json-frontmatter.md is read as frontmatter and its keys stay out of the body', () => {
     const note = parseFixture('edge-cases', 'json-frontmatter.md');
 
-    expect(note.fmUnsupported).toBe('json');
+    expect(note.fm).toEqual({ title: 'JSON frontmatter', tags: ['json'] });
+    expect(note.title).toBe('JSON frontmatter');
+    expect(note.tags).toEqual(['json']);
     expect(note.termCounts.has('tags')).toBe(false);
   });
 

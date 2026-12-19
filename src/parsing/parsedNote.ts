@@ -5,9 +5,6 @@ export type TitleSource = 'frontmatter' | 'h1' | 'filename';
 
 export type CreatedSource = 'frontmatter' | 'filename' | 'mtime';
 
-/** Frontmatter formats the parser recognises but does not read yet. */
-export type UnsupportedFrontmatter = 'toml' | 'json';
-
 /**
  * What a worker returns for one file. It is the design doc's `NoteRecord` before the
  * main thread indexes it: no `id`, links as written rather than resolved, and
@@ -26,10 +23,8 @@ export interface ParsedNote {
   /** The file's own last-modified time, even when `modified` came from frontmatter. The copy detector reads it (F9). */
   fileModified: number;
   fm: Record<string, unknown> | null;
-  /** Why the YAML did not parse. The rest of the record is still filled in. */
+  /** Why the frontmatter did not parse. The rest of the record is still filled in. */
   fmError?: string;
-  /** Set instead of `fmError` for TOML and JSON frontmatter, which are valid but not read yet. */
-  fmUnsupported?: UnsupportedFrontmatter;
   /** Set when the file could not be read at all. Every count is zero. */
   readError?: string;
   /** Set for files over the size limit, which are never read. Every count is zero. */

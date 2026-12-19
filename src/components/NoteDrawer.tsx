@@ -51,8 +51,7 @@ function NoteFrontmatter({ note }: { note: NoteRecord }) {
   return (
     <>
       {note.fmError && <p role="note">The frontmatter could not be read: {note.fmError}</p>}
-      {note.fmUnsupported && <p role="note">The frontmatter is {note.fmUnsupported.toUpperCase()}, which is not read yet.</p>}
-      {frontmatterEntries.length === 0 && !note.fmError && !note.fmUnsupported && 'None'}
+      {frontmatterEntries.length === 0 && !note.fmError && 'None'}
       {frontmatterEntries.length > 0 && (
         <dl className="frontmatter-pairs">
           {frontmatterEntries.map(([key, value]) => (
