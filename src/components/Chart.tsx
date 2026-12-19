@@ -136,7 +136,8 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
   function handleChoiceKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const plotBox = plotBoxRef.current;
     const position = choicePositionOf(event.target);
-    if (!plotBox || !choices || position === -1) {
+    const hasShortcutModifier = event.altKey || event.ctrlKey || event.metaKey;
+    if (!plotBox || !choices || position === -1 || hasShortcutModifier) {
       return;
     }
     if (event.key === 'Enter' || event.key === ' ') {
