@@ -3,6 +3,7 @@ import {
   addFolder,
   addFrontmatterPresence,
   addFrontmatterValue,
+  addPhrase,
   addTag,
   addTagPair,
   addTextWord,
@@ -168,5 +169,33 @@ describe('addTagPair', () => {
     const filter = addTag(addTag(EMPTY_FILTER, 'a', 'any'), 'b', 'any');
 
     expect(addTagPair(filter, 'x', 'y').tags).toEqual({ mode: 'any', values: ['a', 'b', 'x', 'y'] });
+  });
+});
+
+describe('addPhrase', () => {
+  test('adds the phrase to a filter with none', () => {
+    expect(addPhrase(EMPTY_FILTER, 'graph database').phrases).toEqual(['graph database']);
+  });
+
+  test('keeps the phrases already chosen, so a note needs every one', () => {
+    const filter = addPhrase(EMPTY_FILTER, 'graph database');
+
+    expect(addPhrase(filter, 'open question').phrases).toEqual(['graph database', 'open question']);
+  });
+
+  test('returns the same filter when it has the phrase, whatever its letter case or spacing', () => {
+    const filter = addPhrase(EMPTY_FILTER, 'graph database');
+
+    expect(addPhrase(filter, ' Graph   Database ')).toBe(filter);
+  });
+
+  test('returns the same filter for a blank phrase', () => {
+    expect(addPhrase(EMPTY_FILTER, '  ')).toBe(EMPTY_FILTER);
+  });
+
+  test('leaves the text search alone', () => {
+    const filter = { ...EMPTY_FILTER, text: 'graph' };
+
+    expect(addPhrase(filter, 'graph database').text).toBe('graph');
   });
 });

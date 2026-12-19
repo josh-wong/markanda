@@ -31,6 +31,11 @@ export interface FilterState {
   hygiene?: HygieneFlag;
   /** Matches notes holding every word of the text, or whose title contains the text, without regard to letter case. */
   text?: string;
+  /**
+   * Matches notes that use every phrase, as the Words view counts them, so a phrase narrows rather
+   * than widens like other facet values. Needs the phrase index, and matches no note without one.
+   */
+  phrases?: string[];
   /** When off, a created-date range never matches a note whose created date fell back to the file date (F9). */
   includeFileDates: boolean;
 }
@@ -79,6 +84,7 @@ export interface NormalizedFilter {
   words: { min: number; max: number } | null;
   hygiene: HygieneFlag | null;
   text: string | null;
+  phrases: string[] | null;
 }
 
 /** `eq` becomes a one-value `in`, and a range keeps only the bounds of the type it compares by. */
@@ -91,6 +97,7 @@ export function normalizeFilter(filter: FilterState): NormalizedFilter {
   const folders = sortedUnique(filter.folders.map(normalizeFolderPrefix));
   const tagValues = sortedUnique(filter.tags.values.map((tag) => tag.toLowerCase()));
   const text = filter.text?.trim().toLowerCase() ?? '';
+  const phrases = sortedUnique((filter.phrases ?? []).map(normalizePhrase).filter((phrase) => phrase !== ''));
   return {
     folders: folders.length > 0 ? folders : null,
     tags: tagValues.length > 0 ? { mode: filter.tags.mode, values: tagValues } : null,
@@ -99,7 +106,13 @@ export function normalizeFilter(filter: FilterState): NormalizedFilter {
     words: normalizeWords(filter.words),
     hygiene: filter.hygiene ?? null,
     text: text === '' ? null : text,
+    phrases: phrases.length > 0 ? phrases : null,
   };
+}
+
+/** The spelling the phrase index stores: lowercase words joined by single spaces. */
+export function normalizePhrase(phrase: string): string {
+  return phrase.trim().toLowerCase().split(/\s+/).join(' ');
 }
 
 /** A string that is equal for two filters when they normalise alike, for memoising results. */

@@ -1,5 +1,5 @@
 import { HYGIENE_FLAGS } from './hygiene';
-import type { FilterState, FrontmatterCondition, FrontmatterRange } from './filterState';
+import { normalizePhrase, type FilterState, type FrontmatterCondition, type FrontmatterRange } from './filterState';
 import type { FrontmatterScalar } from '../indexing/frontmatterValues';
 
 /**
@@ -70,7 +70,32 @@ function withOptionalFacets(filter: FilterState, record: Record<string, unknown>
     }
     filter.text = record.text;
   }
+  if (record.phrases !== undefined) {
+    if (!isStringArray(record.phrases)) {
+      return null;
+    }
+    const phrases = distinctPhrases(record.phrases);
+    if (phrases.length > 0) {
+      filter.phrases = phrases;
+    }
+  }
   return filter;
+}
+
+/**
+ * Drops blank phrases and keeps the first spelling of each phrase, as `addPhrase` would have,
+ * so the chips and the phrase build agree with the engine. Empty when every phrase is blank.
+ */
+function distinctPhrases(phrases: string[]): string[] {
+  const seen = new Set<string>();
+  return phrases.filter((phrase) => {
+    const normalized = normalizePhrase(phrase);
+    if (normalized === '' || seen.has(normalized)) {
+      return false;
+    }
+    seen.add(normalized);
+    return true;
+  });
 }
 
 function readCondition(value: unknown): FrontmatterCondition | null {

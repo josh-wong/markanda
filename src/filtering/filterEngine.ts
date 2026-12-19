@@ -1,9 +1,10 @@
 import { scalarKey, scalarsOf, type FrontmatterScalar } from '../indexing/frontmatterValues';
 import type { NoteIndex } from '../indexing/noteIndex';
+import type { PhraseIndex } from '../indexing/phraseIndex';
 import { countWords } from '../parsing/words';
 import { canonicalFilterKey, compareStrings, isOnlySeparators, normalizeFilter, type FilterState, type NormalizedCondition, type NormalizedFilter } from './filterState';
 import { summarizeFrontmatter } from './frontmatterKeyStats';
-import { complement, emptyIdSet, intersect, union, type IdSet } from './idSet';
+import { complement, emptyIdSet, idSetFromSortedIds, intersect, union, type IdSet } from './idSet';
 import { summarizeContent } from './contentSummary';
 import { summarizeHygiene } from './hygieneSummary';
 import { summarizeLinks } from './linkSummary';
@@ -187,6 +188,11 @@ export interface FilterEngine {
   aggregate<View extends ViewName>(view: View, matched: MatchedNotes): ViewData<View>;
   /** Like `aggregate`, for the values of one frontmatter key, which a fixed view name cannot carry. */
   frontmatterValueCounts(key: string, matched: MatchedNotes): FrontmatterValueCount[];
+  /**
+   * The phrases a phrase filter matches against, or null while there are none, when such a filter
+   * matches no note. It lives outside the note index because it is built later and freed on its own.
+   */
+  setPhraseIndex(phraseIndex: PhraseIndex | null): void;
 }
 
 // Enough for every view and filter menu on screen plus some history, without letting a long session grow without bound.
@@ -196,6 +202,9 @@ export function createFilterEngine(index: NoteIndex): FilterEngine {
   const matches = new BoundedMemo<MatchedNotes>(MAX_MEMOISED_RESULTS);
   const viewResults = new BoundedMemo<unknown>(MAX_MEMOISED_RESULTS);
   let memoGeneration = index.generation;
+  let phraseIndex: PhraseIndex | null = null;
+  // Part of the memo key of a filter with phrases only, so a new phrase index leaves other matches memoised.
+  let phraseIndexVersion = 0;
 
   function forgetStaleResults() {
     if (memoGeneration !== index.generation) {
@@ -215,9 +224,11 @@ export function createFilterEngine(index: NoteIndex): FilterEngine {
   return {
     match(filter) {
       forgetStaleResults();
-      const memoKey = `${index.generation}:${canonicalFilterKey(filter)}`;
+      const normalized = normalizeFilter(filter);
+      const phraseKey = normalized.phrases ? `phrases ${phraseIndexVersion}:` : '';
+      const memoKey = `${index.generation}:${phraseKey}${canonicalFilterKey(filter)}`;
       return matches.getOrCompute(memoKey, () => ({
-        ids: matchNormalized(index, normalizeFilter(filter)),
+        ids: matchNormalized(index, phraseIndex, normalized),
         generation: index.generation,
         memoKey,
       }));
@@ -234,10 +245,16 @@ export function createFilterEngine(index: NoteIndex): FilterEngine {
         countFrontmatterValues(index, matched.ids, key),
       ) as FrontmatterValueCount[];
     },
+    setPhraseIndex(nextPhraseIndex) {
+      if (nextPhraseIndex !== phraseIndex) {
+        phraseIndex = nextPhraseIndex;
+        phraseIndexVersion++;
+      }
+    },
   };
 }
 
-function matchNormalized(index: NoteIndex, filter: NormalizedFilter): IdSet {
+function matchNormalized(index: NoteIndex, phraseIndex: PhraseIndex | null, filter: NormalizedFilter): IdSet {
   const facetIds: IdSet[] = [];
   if (filter.folders) {
     facetIds.push(filter.folders.map((prefix) => index.folderIds(prefix)).reduce(union));
@@ -263,6 +280,9 @@ function matchNormalized(index: NoteIndex, filter: NormalizedFilter): IdSet {
   if (filter.text !== null) {
     facetIds.push(textIds(index, filter.text));
   }
+  if (filter.phrases) {
+    facetIds.push(phraseIds(index, phraseIndex, filter.phrases));
+  }
   return facetIds.reduce(intersect, index.allIds());
 }
 
@@ -284,6 +304,14 @@ function textIds(index: NoteIndex, lowerText: string): IdSet {
   const terms = [...countWords(lowerText).termCounts.keys()];
   const bodyIds = terms.length === 0 ? emptyIdSet(index.noteCount) : terms.map((term) => index.termIds(term)).reduce(intersect);
   return union(bodyIds, index.titleIds(lowerText));
+}
+
+/** Notes that use every phrase. None without a phrase index. */
+function phraseIds(index: NoteIndex, phraseIndex: PhraseIndex | null, phrases: string[]): IdSet {
+  if (!phraseIndex) {
+    return emptyIdSet(index.noteCount);
+  }
+  return phrases.map((phrase) => idSetFromSortedIds(phraseIndex.noteIdsUsing(phrase), index.noteCount)).reduce(intersect);
 }
 
 /** A memo that forgets its oldest entry once it holds `maxEntries`. */

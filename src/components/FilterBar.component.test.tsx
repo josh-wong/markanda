@@ -10,7 +10,7 @@ import { createInProcessBatchParser } from '../parsing/workerPool';
 import { FilterBar } from './FilterBar';
 
 const TAGGED_TREE = {
-  'Plans.md': '---\ntags: [project]\n---\nPlans for the launch',
+  'Plans.md': '---\ntags: [project]\n---\nPlans for the launch. The launch date moves, so check the launch date before the launch date.',
   'Ideas.md': 'Ideas for later',
 };
 
@@ -43,4 +43,21 @@ test('typing in the search counts only the notes that use the word', async () =>
   await screen.getByRole('searchbox', { name: 'Search words in notes' }).fill('launch');
 
   await expect.element(screen.getByText(/notes match/)).toHaveTextContent('1 of 2 notes match');
+});
+
+test('a failed phrase build shows why instead of a count, and trying again counts the notes', async () => {
+  useAppStore.setState({
+    createBatchParser: () => {
+      throw new Error('Could not start a worker');
+    },
+  });
+  useAppStore.getState().setFilter({ ...EMPTY_FILTER, phrases: ['launch date'] }, 'chart');
+  const screen = await render(<FilterBar />);
+  await expect.element(screen.getByText('The phrase filter could not be applied, because the notes could not be read again')).toBeVisible();
+
+  useAppStore.setState({ createBatchParser: createInProcessBatchParser });
+  await screen.getByRole('button', { name: 'Try again' }).click();
+
+  await expect.element(screen.getByText(/notes match/)).toHaveTextContent('1 of 2 notes match');
+  await expect.element(screen.getByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
 });

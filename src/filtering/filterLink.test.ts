@@ -17,6 +17,7 @@ const BUSY_FILTER: FilterState = {
   words: { min: 10, max: 500 },
   hygiene: 'stub',
   text: 'quarterly plan',
+  phrases: ['graph database', 'open question'],
   includeFileDates: true,
 };
 
@@ -110,6 +111,7 @@ describe('a hash that is not a usable link', () => {
     ['a range that mixes numbers and text', { ...EMPTY_FILTER, fm: [{ key: 'a', op: 'range', value: { min: 1, max: 'z' } }] }],
     ['a date field that does not exist', { ...EMPTY_FILTER, date: { field: 'deleted' } }],
     ['a frontmatter range with neither bound', { ...EMPTY_FILTER, fm: [{ key: 'a', op: 'range', value: {} }] }],
+    ['a phrase list holding a number', { ...EMPTY_FILTER, phrases: ['graph database', 3] }],
   ])('%s decodes to null', async (_description, filter) => {
     const fragment = await encodeLink({ folderName: 'n', filter: filter as unknown as FilterState });
 
@@ -121,6 +123,20 @@ describe('a hash that is not a usable link', () => {
     const fragment = await encodeLink({ folderName: 'n', filter });
 
     expect((await decodeFilterLink(fragment))?.filter.words).toEqual({ max: 40 });
+  });
+
+  test('a phrase list of only blank phrases is left out, so it shows no empty chip', async () => {
+    const filter = { ...EMPTY_FILTER, phrases: ['', '  '] };
+    const fragment = await encodeLink({ folderName: 'n', filter });
+
+    expect((await decodeFilterLink(fragment))?.filter).toEqual(EMPTY_FILTER);
+  });
+
+  test('phrases that differ only in case or spacing keep the first spelling, and blank phrases are dropped', async () => {
+    const filter = { ...EMPTY_FILTER, phrases: ['Graph database', ' ', 'graph  DATABASE', 'open question'] };
+    const fragment = await encodeLink({ folderName: 'n', filter });
+
+    expect((await decodeFilterLink(fragment))?.filter.phrases).toEqual(['Graph database', 'open question']);
   });
 
   test('a word range with no usable bound is left out, so it shows no empty chip', async () => {

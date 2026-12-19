@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useAppStore, type PhraseState, type ScanState } from '../appStore';
-import { addTextWord } from '../filtering/filterEdits';
+import { addPhrase, addTextWord } from '../filtering/filterEdits';
 import { summarizePhrases } from '../filtering/phraseCounts';
 import type { MatchedNotes } from '../filtering/filterEngine';
 import { formatCount } from '../formatting/formatNumbers';
@@ -34,8 +34,8 @@ function PhrasePanel({ phrases, matched }: { phrases: Extract<PhraseState, { sta
                 type="button"
                 className="link-button value-name"
                 title={phrase}
-                aria-label={`Add the words of phrase ${phrase} to the text search`}
-                onClick={() => addToFilter((filter) => addTextWord(filter, phrase))}
+                aria-label={`Show only notes that use the phrase ${phrase}`}
+                onClick={() => addToFilter((filter) => addPhrase(filter, phrase))}
               >
                 {phrase}
               </button>
@@ -68,6 +68,7 @@ function phraseProgressMessage(scanStatus: ScanState['status'], phrases: PhraseS
 function PhraseSection({ matched }: { matched: MatchedNotes }) {
   const showPhrases = useAppStore((state) => state.showPhrases);
   const setShowPhrases = useAppStore((state) => state.setShowPhrases);
+  const retryPhraseBuild = useAppStore((state) => state.retryPhraseBuild);
   const scanStatus = useAppStore((state) => state.scan.status);
   const phrases = useAppStore((state) => state.scan.phrases);
   const progressMessage = showPhrases ? phraseProgressMessage(scanStatus, phrases) : '';
@@ -75,7 +76,7 @@ function PhraseSection({ matched }: { matched: MatchedNotes }) {
     <section className="panel" aria-labelledby="top-phrases-title">
       <h2 id="top-phrases-title">Top phrases</h2>
       <p className="hint">
-        Two and three word phrases show themes that single words miss. Building them reads every file again and keeps the phrases in memory until you switch this off. Choosing a phrase adds its words to the text search, which finds notes that use the words anywhere, not only side by side.
+        Two and three word phrases show themes that single words miss. Building them reads every file again and keeps the phrases in memory until you switch this off and no phrase filter is left. Choosing a phrase narrows every view to the notes that use it.
       </p>
       <label className="stopword-toggle">
         <input type="checkbox" checked={showPhrases} onChange={(event) => setShowPhrases(event.target.checked)} />
@@ -86,7 +87,7 @@ function PhraseSection({ matched }: { matched: MatchedNotes }) {
       </p>
       {phrases.status === 'failed' && (
         <p role="alert">
-          {phrases.error} <button type="button" onClick={() => setShowPhrases(true)}>Try again</button>
+          {phrases.error} <button type="button" onClick={retryPhraseBuild}>Try again</button>
         </p>
       )}
       {showPhrases && phrases.status === 'ready' && <PhrasePanel phrases={phrases} matched={matched} />}

@@ -12,6 +12,7 @@ const FACET_LABELS: Record<FilterChip['facet'], EventLabel<'filter_added', 'type
   date: 'date',
   words: 'length',
   hygiene: 'hygiene',
+  phrase: 'phrase',
 };
 
 function hasText(filter: FilterState): boolean {

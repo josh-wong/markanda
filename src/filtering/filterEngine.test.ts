@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { NoteIndex } from '../indexing/noteIndex';
+import { PhraseIndex } from '../indexing/phraseIndex';
 import { Vocabulary } from '../indexing/vocabulary';
 import { createUnparsedNote, folderOf, type ParsedNote } from '../parsing/parsedNote';
 import { createFilterEngine, type FilterEngine } from './filterEngine';
@@ -320,5 +321,63 @@ describe('overviewTotals', () => {
       meanWords: 20,
       medianWords: 20,
     });
+  });
+});
+
+describe('a phrase filter', () => {
+  function buildPhraseEngine() {
+    const built = buildEngine([note('a.md', { tags: ['work'] }), note('b.md'), note('c.md', { tags: ['work'] })]);
+    // 'graph database' is in a.md and b.md, 'open question' in b.md and c.md.
+    const phraseIndex = new PhraseIndex(['graph database', 'open question'], [Uint32Array.of(0, 2), Uint32Array.of(0, 1, 1, 3), Uint32Array.of(1, 1)]);
+    return { ...built, phraseIndex };
+  }
+
+  test('matches no note while there is no phrase index', () => {
+    const { index, engine } = buildPhraseEngine();
+
+    expect(matchedPaths(index, engine, { ...EMPTY_FILTER, phrases: ['graph database'] })).toEqual([]);
+  });
+
+  test('matches the notes that use the phrase, whatever its letter case or spacing', () => {
+    const { index, engine, phraseIndex } = buildPhraseEngine();
+    engine.setPhraseIndex(phraseIndex);
+
+    expect(matchedPaths(index, engine, { ...EMPTY_FILTER, phrases: [' Graph  Database'] })).toEqual(['a.md', 'b.md']);
+  });
+
+  test('matches only the notes that use every phrase', () => {
+    const { index, engine, phraseIndex } = buildPhraseEngine();
+    engine.setPhraseIndex(phraseIndex);
+
+    expect(matchedPaths(index, engine, { ...EMPTY_FILTER, phrases: ['graph database', 'open question'] })).toEqual(['b.md']);
+  });
+
+  test('combines with other facets', () => {
+    const { index, engine, phraseIndex } = buildPhraseEngine();
+    engine.setPhraseIndex(phraseIndex);
+    const filter: FilterState = { ...EMPTY_FILTER, tags: { mode: 'any', values: ['work'] }, phrases: ['open question'] };
+
+    expect(matchedPaths(index, engine, filter)).toEqual(['c.md']);
+  });
+
+  test('matches again when the phrase index arrives or is freed, though the filter is the same', () => {
+    const { index, engine, phraseIndex } = buildPhraseEngine();
+    const filter = { ...EMPTY_FILTER, phrases: ['graph database'] };
+    expect(matchedPaths(index, engine, filter)).toEqual([]);
+
+    engine.setPhraseIndex(phraseIndex);
+    expect(matchedPaths(index, engine, filter)).toEqual(['a.md', 'b.md']);
+
+    engine.setPhraseIndex(null);
+    expect(matchedPaths(index, engine, filter)).toEqual([]);
+  });
+
+  test('a new phrase index leaves the memoised match of a filter without phrases in place', () => {
+    const { engine, phraseIndex } = buildPhraseEngine();
+    const before = engine.match(EMPTY_FILTER);
+
+    engine.setPhraseIndex(phraseIndex);
+
+    expect(engine.match(EMPTY_FILTER)).toBe(before);
   });
 });

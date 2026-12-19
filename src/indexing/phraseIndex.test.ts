@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { createUnparsedNote, type ParsedNote } from '../parsing/parsedNote';
 import { NoteIndex } from './noteIndex';
-import { PhraseIndexBuilder } from './phraseIndex';
+import { PhraseIndex, PhraseIndexBuilder } from './phraseIndex';
 import { Vocabulary } from './vocabulary';
 
 function note(path: string, phraseCounts?: Record<string, number>): ParsedNote {
@@ -118,5 +118,30 @@ describe('PhraseIndexBuilder', () => {
 
     expect(phraseIndex.phraseCount).toBe(3);
     expect(phrasesOfNote(phraseIndex, 4)).toHaveLength(3);
+  });
+});
+
+describe('PhraseIndex.noteIdsUsing', () => {
+  // Phrase ids 0 to 4; note 3 has no surviving phrase.
+  const phraseIndex = new PhraseIndex(
+    ['alpha beta', 'beta gamma', 'gamma delta', 'delta epsilon', 'epsilon zeta'],
+    [Uint32Array.of(0, 1, 2, 4, 4, 1), Uint32Array.of(1, 2), Uint32Array.of(2, 1, 3, 1, 4, 2), undefined],
+  );
+
+  test('returns the ids of the notes whose vector holds the phrase, ascending', () => {
+    expect(phraseIndex.noteIdsUsing('gamma delta')).toEqual([0, 2]);
+    expect(phraseIndex.noteIdsUsing('epsilon zeta')).toEqual([0, 2]);
+    expect(phraseIndex.noteIdsUsing('beta gamma')).toEqual([1]);
+  });
+
+  test('returns no ids for a phrase that did not survive pruning', () => {
+    expect(phraseIndex.noteIdsUsing('never seen')).toEqual([]);
+  });
+
+  test('finds a phrase the builder kept', () => {
+    const builder = new PhraseIndexBuilder();
+    builder.addBatch([note('a.md', { 'graph database': 2 }), note('b.md', { 'rare phrase': 1 }), note('c.md', { 'graph database': 1 })]);
+
+    expect(builder.finish(indexOf(['a.md', 'b.md', 'c.md'])).noteIdsUsing('graph database')).toEqual([0, 2]);
   });
 });
