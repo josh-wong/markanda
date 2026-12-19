@@ -16,6 +16,8 @@ export interface CachedFolder {
   /** The parse settings the folder's records were parsed under. Records under another key are never reused. */
   parseSettingsKey: string;
   lastOpenedMs: number;
+  /** When the folder's vocabulary last held only terms its notes used: when the folder was first stored, or its vocabulary last rebuilt. */
+  vocabularyRebuiltMs: number;
 }
 
 /**

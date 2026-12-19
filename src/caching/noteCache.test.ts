@@ -429,6 +429,70 @@ test('an edit that drops words counts them as unused, and the rebuild drops them
   expect(await storedTerms(backend)).toEqual(['kale', 'leeks']);
 });
 
+test('terms a save adds do not count toward the quarter, so half the stored terms unused rebuilds', async () => {
+  const backend = createMemoryCacheBackend();
+  const cache = new NoteCache(backend);
+  await scanWithCache(cache, folderNamed('Beds'), filesOf(BEDS));
+
+  const replanted = { ...withoutPaths(BEDS, 'Beans.md', 'Peas.md'), 'Rows.md': 'chard onion garlic spinach' };
+  await scanWithCache(cache, folderNamed('Beds'), filesOf(replanted));
+
+  expect(await storedTerms(backend)).toEqual(['chard', 'garlic', 'kale', 'leeks', 'onion', 'spinach']);
+});
+
+test('a save over 30 days after the last rebuild drops even one unused term', async () => {
+  const backend = createMemoryCacheBackend();
+  const cache = new NoteCache(backend);
+  await at(0, () => scanWithCache(cache, folderNamed('Beds'), filesOf(BEDS)));
+
+  await at(30 * DAY_MS + 1, () => scanWithCache(cache, folderNamed('Beds'), filesOf(withoutPaths(BEDS, 'Beans.md'))));
+
+  expect(await storedTerms(backend)).toEqual(['kale', 'leeks', 'peas']);
+});
+
+test('a save exactly 30 days after the folder was first stored keeps a quarter of its terms unused', async () => {
+  const backend = createMemoryCacheBackend();
+  const cache = new NoteCache(backend);
+  await at(0, () => scanWithCache(cache, folderNamed('Beds'), filesOf(BEDS)));
+
+  await at(30 * DAY_MS, () => scanWithCache(cache, folderNamed('Beds'), filesOf(withoutPaths(BEDS, 'Beans.md'))));
+
+  expect(await storedTerms(backend)).toEqual(['beans', 'peas', 'leeks', 'kale']);
+});
+
+test('a rebuild restarts the 30 days, so a term unused a day later stays', async () => {
+  const backend = createMemoryCacheBackend();
+  const cache = new NoteCache(backend);
+  const fiveBeds = { ...BEDS, 'Chard.md': 'chard' };
+  await at(0, () => scanWithCache(cache, folderNamed('Beds'), filesOf(fiveBeds)));
+  await at(31 * DAY_MS, () => scanWithCache(cache, folderNamed('Beds'), filesOf(withoutPaths(fiveBeds, 'Beans.md'))));
+
+  await at(32 * DAY_MS, () => scanWithCache(cache, folderNamed('Beds'), filesOf(withoutPaths(fiveBeds, 'Beans.md', 'Peas.md'))));
+
+  expect(await storedTerms(backend)).toEqual(['chard', 'kale', 'leeks', 'peas']);
+});
+
+test('a rebuild that another tab got to first leaves the unused term for the next save over 30 days, which drops it', async () => {
+  const backend = createMemoryCacheBackend();
+  const otherTab = new NoteCache(backend);
+  const thisTab = new NoteCache(backend);
+  await at(0, () => scanWithCache(thisTab, folderNamed('Beds'), filesOf(BEDS)));
+  const remaining = withoutPaths(BEDS, 'Beans.md');
+  const plan = await at(31 * DAY_MS, () => thisTab.planScan(folderNamed('Beds'), filesOf(remaining), SETTINGS_KEY));
+  await at(31 * DAY_MS, () => scanWithCache(otherTab, folderNamed('Beds'), filesOf(BEDS)));
+  const index = new NoteIndex(plan.vocabulary);
+  index.addCachedBatch(plan.reusedNotes);
+  await thisTab.saveScan(plan.target!, index.notes);
+  const termsAfterSkippedSave = await storedTerms(backend);
+
+  await at(32 * DAY_MS, () => scanWithCache(thisTab, folderNamed('Beds'), filesOf(remaining)));
+
+  expect([termsAfterSkippedSave, await storedTerms(backend)]).toEqual([
+    ['beans', 'peas', 'leeks', 'kale'],
+    ['kale', 'leeks', 'peas'],
+  ]);
+});
+
 test('after a rebuild, the next visit reuses every note and reads the same words as before', async () => {
   const backend = createMemoryCacheBackend();
   const remaining = withoutPaths(GARDEN, 'Projects/Shed.md', 'Daily/2026-01-05.md');

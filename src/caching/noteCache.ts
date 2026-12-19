@@ -15,11 +15,19 @@ const MIN_SHARED_PATH_FRACTION = 0.5;
 const BACKEND_TIME_LIMIT_MS = 3000;
 
 /**
- * A save rebuilds the folder's vocabulary once more than this share of its terms is in no stored
- * note. A rebuild rewrites every note in the folder, and it leaves no term unused, so the next one
- * waits for as much change again. Below the share, words of deleted and edited notes stay stored.
+ * A save rebuilds the folder's vocabulary once more than this share of its stored terms is in no
+ * stored note. A rebuild rewrites every note in the folder, and it leaves no term unused, so the
+ * next one waits for as much change again. Below the share, words of deleted and edited notes stay
+ * stored until `MAX_UNUSED_TERM_AGE_MS` passes.
  */
 const MAX_UNUSED_TERM_FRACTION = 0.25;
+
+/**
+ * A save rebuilds the folder's vocabulary when any stored term is unused and the last rebuild was
+ * longer ago than this, so words of deleted notes never stay for good in a folder that is opened
+ * often but changes little. Once a month costs one rewrite of the folder at most.
+ */
+const MAX_UNUSED_TERM_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** A folder not opened for longer than this is deleted when another is opened, notes and vocabulary included. */
 const MAX_UNOPENED_MS = 30 * 24 * 60 * 60 * 1000;
@@ -118,6 +126,8 @@ export class NoteCache {
           directoryHandle: source.directoryHandle ?? folder?.directoryHandle,
           parseSettingsKey: settingsKey,
           lastOpenedMs: openedMs,
+          // A new folder's vocabulary is built from this scan alone, so its notes use every term.
+          vocabularyRebuiltMs: folder?.vocabularyRebuiltMs ?? openedMs,
         },
         cachedPaths,
         reusedPaths: new Set(reusedNotes.map((note) => note.path)),
@@ -133,10 +143,12 @@ export class NoteCache {
 
   /**
    * Stores the finished scan: every note that was parsed, minus those that could not be read so
-   * they are tried again, and deletes the folder's notes that are no longer listed. When too many
-   * of the folder's terms are in no stored note, it stores the folder again with only the terms
-   * its notes use. Writes nothing when the cache was cleared since the plan, or when another tab
-   * saved the folder since. The records keep their ids either way: the next plan reads new ones.
+   * they are tried again, and deletes the folder's notes that are no longer listed. When more than
+   * a quarter of the folder's stored terms are in no stored note, or any is and the vocabulary was
+   * last rebuilt over 30 days before the plan, it stores the folder again with only the terms its
+   * notes use. Writes nothing when the cache was cleared since the plan, or when another tab saved
+   * the folder since; the next save checks again. The records keep their ids either way: the next
+   * plan reads new ones.
    * Then deletes the plan's `foldersToDelete`, as a call of its own, so a slow delete never costs
    * the save its time limit.
    */
@@ -146,10 +158,13 @@ export class NoteCache {
         return;
       }
       const storableRecords = records.filter((record) => record.readError === undefined);
-      const rebuild = rebuiltVocabulary(target.vocabulary, storableRecords);
+      const { folder } = target;
+      const isRebuildDue = folder.lastOpenedMs - folder.vocabularyRebuiltMs > MAX_UNUSED_TERM_AGE_MS;
+      const maxUnusedCount = isRebuildDue ? 0 : target.storedVocabularySize * MAX_UNUSED_TERM_FRACTION;
+      const rebuild = rebuiltVocabulary(target.vocabulary, storableRecords, target.storedVocabularySize, maxUnusedCount);
       if (rebuild) {
         await this.backend.replaceFolder({
-          folder: target.folder,
+          folder: { ...folder, vocabularyRebuiltMs: folder.lastOpenedMs },
           notes: storableRecords.map((record) => ({ ...withoutId(record), terms: remappedTerms(record.terms, rebuild.newIdByOldId) })),
           terms: rebuild.terms,
           expectedWriteCount: target.storedWriteCount,
@@ -314,23 +329,33 @@ interface RebuiltVocabulary {
 }
 
 /**
- * The vocabulary of only the terms the records use, or null when no more than
- * `MAX_UNUSED_TERM_FRACTION` of `vocabulary` is unused and the stored one should stay. Null for an
- * empty vocabulary. With no records every term is unused, so a non-empty vocabulary rebuilds empty.
+ * The vocabulary of only the terms the records use, or null when no more than `maxUnusedCount` of
+ * the first `storedSize` terms, the ones already stored, are unused and the stored vocabulary
+ * should stay. Terms the scan added are left out of the count because the scan's own notes use
+ * them. Null when nothing stored is unused, so null for an empty vocabulary. With no records every
+ * stored term is unused, so a non-empty stored vocabulary rebuilds empty.
  */
-function rebuiltVocabulary(vocabulary: Vocabulary, records: readonly NoteRecord[]): RebuiltVocabulary | null {
+function rebuiltVocabulary(
+  vocabulary: Vocabulary,
+  records: readonly NoteRecord[],
+  storedSize: number,
+  maxUnusedCount: number,
+): RebuiltVocabulary | null {
   const isUsed = new Uint8Array(vocabulary.size);
   for (const record of records) {
     for (let position = 0; position < record.terms.length; position += 2) {
       isUsed[record.terms[position] as number] = 1;
     }
   }
-  const allTerms = vocabulary.termsFrom(0);
-  const terms = allTerms.filter((_term, id) => isUsed[id] === 1);
-  const unusedCount = allTerms.length - terms.length;
-  if (unusedCount <= allTerms.length * MAX_UNUSED_TERM_FRACTION) {
+  let unusedStoredCount = 0;
+  for (let id = 0; id < storedSize; id++) {
+    unusedStoredCount += 1 - (isUsed[id] as number);
+  }
+  if (unusedStoredCount <= maxUnusedCount) {
     return null;
   }
+  const allTerms = vocabulary.termsFrom(0);
+  const terms = allTerms.filter((_term, id) => isUsed[id] === 1);
   terms.sort(compareStrings);
   const newIdByOldId = new Uint32Array(allTerms.length);
   terms.forEach((term, newId) => {
