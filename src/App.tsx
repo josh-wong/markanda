@@ -20,7 +20,7 @@ function reusedSentence(reusedCount: number): string {
   return ` ${unchanged} since the last scan, so ${reusedCount === 1 ? 'it came' : 'they came'} from the cache.`;
 }
 
-function ScanProgress({ scan }: { scan: ScanState }) {
+export function ScanProgress({ scan }: { scan: ScanState }) {
   if (scan.status === 'failed') {
     return <p role="alert">{scan.error}</p>;
   }
