@@ -6,12 +6,12 @@ import type { ParsedNote } from './parsedNote';
 import {
   FILES_PER_BATCH,
   chooseWorkerCount,
-  createBrowserBatchParser,
   createInProcessBatchParser,
   parseFiles,
   type BatchParser,
   type ScanProgress,
 } from './workerPool';
+import { createBrowserBatchParser } from './browserBatchParser';
 
 function sourceFile(path: string, content: string, overrides: Partial<SourceFile> = {}): SourceFile {
   const file = new File([content], path, { lastModified: 1_700_000_000_000 });

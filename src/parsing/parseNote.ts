@@ -5,24 +5,18 @@ import { splitLogseqProperties } from './logseqProperties';
 import { dedupeLinks, extractWikilinks, linkFromDestination, type NoteLink } from './links';
 import { walkMarkdown, type MarkdownStructure } from './markdownStructure';
 import {
-  createUnparsedNote,
   fileNameOf,
   folderOf,
   titleFromFileName,
   type FileDetails,
   type ParsedNote,
 } from './parsedNote';
+import { PARSER_VERSION } from './parserVersion';
 import { dedupeTags, extractInlineTags, tagsFromFrontmatter, wikilinksToDisplayText } from './tags';
 import { countPhrases, countWords } from './words';
 
-export const MAX_PARSED_FILE_BYTES = 2 * 1024 * 1024;
-
-/**
- * Part of the cache's parse settings key. Raise it whenever a parser change alters the records it
- * returns for the same file, so every cached record is parsed again. A change to the shape of the
- * record needs a cache schema bump instead.
- */
-export const PARSER_VERSION = 3;
+export { MAX_PARSED_FILE_BYTES, parseOversizedFile, parseUnreadableFile } from './parsedNote';
+export { PARSER_VERSION };
 
 export interface ParseOptions {
   dialect: Dialect;
@@ -37,15 +31,6 @@ export interface ParseOptions {
 
 const OBSIDIAN_COMMENT = /%%[\s\S]*?%%/g;
 const OBSIDIAN_CALLOUT_MARKER = /\[![\w-]+\][+-]?/g;
-
-/** For a file over the size limit: no read, no parse. */
-export function parseOversizedFile(file: FileDetails): ParsedNote {
-  return createUnparsedNote(file, { oversized: true });
-}
-
-export function parseUnreadableFile(file: FileDetails, reason: string): ParsedNote {
-  return createUnparsedNote(file, { readError: reason });
-}
 
 /** Frontmatter title first, then the first H1, then the file name. */
 function deriveTitle(
