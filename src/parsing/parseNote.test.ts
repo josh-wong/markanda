@@ -129,6 +129,25 @@ describe('Logseq properties', () => {
     expect(note.tags).toEqual(['Books', 'notes']);
   });
 
+  test('a second bullet of properties stays body text', () => {
+    const note = parseText('- project:: Alpha\n- project:: Beta\n- Meeting notes\n', logseq);
+
+    expect(note.fm).toEqual({ project: 'Alpha' });
+    expect(note.termCounts.get('beta')).toBe(1);
+  });
+
+  test('indented properties continue the first bullet', () => {
+    const note = parseText('- title:: A\n  status:: done\n- Body', logseq);
+
+    expect(note.fm).toEqual({ title: 'A', status: 'done' });
+  });
+
+  test('a comma inside a wikilink stays in the tag name', () => {
+    const note = parseText('tags:: [[Smith, John]], books\n', logseq);
+
+    expect(note.fm).toEqual({ tags: ['Smith, John', 'books'] });
+  });
+
   test('a property line after the first block is body text', () => {
     const note = parseText('- First block\n- key:: value\n', logseq);
 
