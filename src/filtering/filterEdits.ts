@@ -14,11 +14,12 @@ export function addTag(filter: FilterState, tag: string, mode: 'any' | 'all'): F
 }
 
 /**
- * Adds both tags of a pair. An empty tag filter becomes "all of", so the notes shown carry both tags;
- * a filter that already has tags keeps its mode, so the pair never turns an "any of" filter into a stricter one.
+ * Adds both tags of a pair. A filter with fewer than 2 tags becomes "all of", since one tag has no
+ * meaningful mode and the notes shown should carry both; a filter with 2 or more keeps its mode,
+ * so the pair never turns an "any of" filter into a stricter one.
  */
 export function addTagPair(filter: FilterState, firstTag: string, secondTag: string): FilterState {
-  const mode = filter.tags.values.length === 0 ? 'all' : filter.tags.mode;
+  const mode = filter.tags.values.length < 2 ? 'all' : filter.tags.mode;
   return addTag(addTag(filter, firstTag, mode), secondTag, mode);
 }
 
