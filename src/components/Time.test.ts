@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { createdMonthBars, describeCoverage, formatMonth, heatmapCells, monthDomain } from './Time';
+import { createdMonthBars, describeCoverage, formatMonth, heatmapCells, monthBounds, monthDomain } from './Time';
 
 describe('describeCoverage', () => {
   test('says how many notes have a reliable created date and that the rest are left out', () => {
@@ -74,4 +74,14 @@ describe('monthDomain', () => {
 
 test('formatMonth names the month in UTC, whatever the viewer time zone', () => {
   expect(formatMonth('2026-03')).toBe('March 2026');
+});
+
+describe('monthBounds', () => {
+  test.each([
+    ['2024-02', '2024-02-01', '2024-02-29'],
+    ['2025-02', '2025-02-01', '2025-02-28'],
+    ['2026-12', '2026-12-01', '2026-12-31'],
+  ])('spans the whole of %s', (period, first, last) => {
+    expect(monthBounds(new Date(`${period}-01T00:00:00Z`))).toEqual({ first, last });
+  });
 });

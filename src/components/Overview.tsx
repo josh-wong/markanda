@@ -1,11 +1,14 @@
 import * as Plot from '@observablehq/plot';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useAppStore } from '../appStore';
+import { addFolder } from '../filtering/filterEdits';
 import type { FolderCount } from '../filtering/filterEngine';
 import { formatBytes, formatCount } from '../formatting/formatNumbers';
 import { useMatchedNotes } from '../useMatchedNotes';
-import { Chart } from './Chart';
+import { Chart, CHART_CHOICE_CLASS } from './Chart';
 import type { ChartPalette } from './chartPalette';
+import { TreeRow } from './TreeRow';
+import { useAddToFilter } from './useAddToFilter';
 
 const WORDS_PER_MINUTE = 238;
 const TOP_FOLDER_LIMIT = 10;
@@ -50,6 +53,7 @@ function describeTopFolders(topFolders: FolderCount[], matchedCount: number): st
 }
 
 function TopFoldersChart({ folderCounts, matchedCount }: { folderCounts: FolderCount[]; matchedCount: number }) {
+  const addToFilter = useAddToFilter();
   const topFolders = useMemo(
     () =>
       folderCounts
@@ -67,10 +71,18 @@ function TopFoldersChart({ folderCounts, matchedCount }: { folderCounts: FolderC
       y: { label: null },
       marks: [
         Plot.ruleX([0], { stroke: palette.grid }),
-        Plot.barX(topFolders, { x: 'noteCount', y: 'folder', sort: { y: '-x' }, fill: palette.series[0] }),
+        Plot.barX(topFolders, { x: 'noteCount', y: 'folder', sort: { y: '-x' }, fill: palette.series[0], className: CHART_CHOICE_CLASS }),
       ],
     }),
     [topFolders],
+  );
+
+  const choices = useMemo(
+    () => ({
+      labels: topFolders.map(({ folder }) => `Add folder ${folder} to the filter`),
+      onChoose: (position: number) => addToFilter((filter) => addFolder(filter, topFolders[position]!.folder)),
+    }),
+    [topFolders, addToFilter],
   );
 
   return (
@@ -79,6 +91,7 @@ function TopFoldersChart({ folderCounts, matchedCount }: { folderCounts: FolderC
       description={describeTopFolders(topFolders, matchedCount)}
       table={{ columns: ['Folder', 'Notes'], rows: topFolders.map(({ folder, noteCount }) => [folder, noteCount]) }}
       plotOptions={plotOptions}
+      choices={choices}
     />
   );
 }
@@ -93,32 +106,32 @@ function StatCard({ label, value, detail }: { label: string; value: string; deta
   );
 }
 
+/** Mounts the children only while the branch is open, so a collapsed tree stays cheap to rebuild on every filter change. */
+function FolderItem({ node, largestCount }: { node: FolderNode; largestCount: number }) {
+  const addToFilter = useAddToFilter();
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <li>
+      <TreeRow
+        name={node.name}
+        path={node.path}
+        noteCount={node.noteCount}
+        share={node.noteCount / largestCount}
+        choiceLabel={`Add folder ${node.path} to the filter`}
+        onChoose={() => addToFilter((filter) => addFolder(filter, node.path))}
+        branch={node.children.length === 0 ? undefined : { isOpen, onToggle: () => setIsOpen(!isOpen) }}
+      />
+      {isOpen && <FolderBranch nodes={node.children} largestCount={largestCount} />}
+    </li>
+  );
+}
+
 function FolderBranch({ nodes, largestCount }: { nodes: FolderNode[]; largestCount: number }) {
   return (
     <ul className="folder-tree">
-      {nodes.map((node) => {
-        const row = (
-          <span className="folder-row">
-            <span className="folder-name-cell" title={node.name}>{node.name}</span>
-            <span className="folder-bar" aria-hidden="true">
-              <span style={{ width: `${(node.noteCount / largestCount) * 100}%` }} />
-            </span>
-            <span className="folder-count">{formatCount(node.noteCount)}</span>
-          </span>
-        );
-        return (
-          <li key={node.path}>
-            {node.children.length === 0 ? (
-              row
-            ) : (
-              <details>
-                <summary>{row}</summary>
-                <FolderBranch nodes={node.children} largestCount={largestCount} />
-              </details>
-            )}
-          </li>
-        );
-      })}
+      {nodes.map((node) => (
+        <FolderItem key={node.path} node={node} largestCount={largestCount} />
+      ))}
     </ul>
   );
 }

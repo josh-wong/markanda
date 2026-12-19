@@ -130,9 +130,21 @@ export class NoteIndex {
     });
   }
 
-  /** Expects a lowercased tag. */
+  /**
+   * Notes with the tag or any tag nested under it, so `project` matches `project/alpha` as the
+   * tag tree counts it. Expects a lowercased tag. Empty for an unknown tag.
+   */
   tagIds(lowerTag: string): IdSet {
-    return this.postingsIdSet(`tag\0${lowerTag}`, this.idsByTag.get(lowerTag));
+    return this.buildOnce(`tag\0${lowerTag}`, () => {
+      const nestedPrefix = `${lowerTag}/`;
+      const ids = new Set<number>();
+      for (const [tag, tagNoteIds] of this.idsByTag) {
+        if (tag === lowerTag || tag.startsWith(nestedPrefix)) {
+          tagNoteIds.forEach((id) => ids.add(id));
+        }
+      }
+      return idSetFromSortedIds([...ids].sort((first, second) => first - second), this.noteCount);
+    });
   }
 
   /** The spelling the tag had on the first note, in id order, that carries it. Undefined for an unknown tag. */

@@ -39,7 +39,8 @@ function matchesTags(note: ParsedNote, tags: FilterState['tags']): boolean {
     return true;
   }
   const noteTags = note.tags.map((tag) => tag.toLowerCase());
-  const hasTag = (tag: string) => noteTags.includes(tag.toLowerCase());
+  // A tag also matches the tags nested under it, as the tag tree counts them.
+  const hasTag = (tag: string) => noteTags.some((noteTag) => noteTag === tag.toLowerCase() || noteTag.startsWith(`${tag.toLowerCase()}/`));
   return tags.mode === 'all' ? tags.values.every(hasTag) : tags.values.some(hasTag);
 }
 

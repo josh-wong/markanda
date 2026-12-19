@@ -4,6 +4,7 @@ import {
   addFrontmatterPresence,
   addFrontmatterValue,
   addTag,
+  addTextWord,
   withDateRange,
   withWordRange,
 } from './filterEdits';
@@ -68,6 +69,22 @@ test('addFrontmatterPresence replaces the opposite presence condition on the sam
   const missing = addFrontmatterPresence(EMPTY_FILTER, 'status', 'missing');
 
   expect(addFrontmatterPresence(missing, 'status', 'exists').fm).toEqual([{ key: 'status', op: 'exists' }]);
+});
+
+describe('addTextWord', () => {
+  test('sets the text of a filter with none', () => {
+    expect(addTextWord(EMPTY_FILTER, 'onboarding').text).toBe('onboarding');
+  });
+
+  test('appends to the words already searched, so a note needs both', () => {
+    expect(addTextWord({ ...EMPTY_FILTER, text: ' plan ' }, 'budget').text).toBe('plan budget');
+  });
+
+  test('returns the same filter when the text already has the word, whatever its letter case', () => {
+    const filter = { ...EMPTY_FILTER, text: 'Budget plan' };
+
+    expect(addTextWord(filter, 'budget')).toBe(filter);
+  });
 });
 
 describe('withDateRange', () => {

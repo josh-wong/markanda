@@ -1,7 +1,7 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useMemo, useRef, useState } from 'react';
 import { useAppStore } from '../appStore';
-import { addFrontmatterPresence } from '../filtering/filterEdits';
+import { addFrontmatterPresence, addFrontmatterValue } from '../filtering/filterEdits';
 import {
   hasMostlyUniqueValues,
   type FrontmatterKeyStats,
@@ -10,6 +10,7 @@ import {
 import { formatCount } from '../formatting/formatNumbers';
 import { describeScalar, scalarKey } from '../indexing/frontmatterValues';
 import { useMatchedNotes } from '../useMatchedNotes';
+import { useAddToFilter } from './useAddToFilter';
 
 const ROW_HEIGHT_PX = 40;
 const OVERSCAN_ROWS = 10;
@@ -137,8 +138,7 @@ function KeyTable({ summary, matchedCount, selectedKey, onSelectKey }: KeyTableP
 
 function KeyDetail({ stats, matchedCount }: { stats: FrontmatterKeyStats; matchedCount: number }) {
   const filterEngine = useAppStore((state) => state.scan.filterEngine);
-  const filter = useAppStore((state) => state.filter);
-  const setFilter = useAppStore((state) => state.setFilter);
+  const addToFilter = useAddToFilter();
   const matched = useMatchedNotes();
   const missingCount = matchedCount - stats.noteCount;
   const hasListedValues = stats.distinctValueCount > 0 && !hasMostlyUniqueValues(stats);
@@ -159,7 +159,15 @@ function KeyDetail({ stats, matchedCount }: { stats: FrontmatterKeyStats; matche
         <ul className="value-bars">
           {valueCounts.slice(0, SHOWN_VALUE_LIMIT).map(({ value, noteCount }) => (
             <li key={scalarKey(value)}>
-              <span className="value-name" title={describeScalar(value)}>{describeScalar(value)}</span>
+              <button
+                type="button"
+                className="link-button value-name"
+                title={describeScalar(value)}
+                aria-label={`Add ${stats.key} ${describeScalar(value)} to the filter`}
+                onClick={() => addToFilter((current) => addFrontmatterValue(current, stats.key, value))}
+              >
+                {describeScalar(value)}
+              </button>
               <span className="folder-bar" aria-hidden="true">
                 <span style={{ width: `${(noteCount / largestCount) * 100}%` }} />
               </span>
@@ -184,10 +192,10 @@ function KeyDetail({ stats, matchedCount }: { stats: FrontmatterKeyStats; matche
         </>
       )}
       <div className="detail-actions">
-        <button type="button" disabled={missingCount === 0} onClick={() => setFilter(addFrontmatterPresence(filter, stats.key, 'exists'), 'chart')}>
+        <button type="button" disabled={missingCount === 0} onClick={() => addToFilter((current) => addFrontmatterPresence(current, stats.key, 'exists'))}>
           Show only notes with it
         </button>
-        <button type="button" disabled={missingCount === 0} onClick={() => setFilter(addFrontmatterPresence(filter, stats.key, 'missing'), 'chart')}>
+        <button type="button" disabled={missingCount === 0} onClick={() => addToFilter((current) => addFrontmatterPresence(current, stats.key, 'missing'))}>
           Show {formatCount(missingCount)} {missingCount === 1 ? 'note' : 'notes'} without it
         </button>
       </div>

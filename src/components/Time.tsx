@@ -1,11 +1,13 @@
 import * as Plot from '@observablehq/plot';
 import { useCallback, useMemo, useState } from 'react';
 import { useAppStore } from '../appStore';
+import { withDateRange } from '../filtering/filterEdits';
 import type { CreatedNote, CreatedPeriodCount, DatedNote, ModifiedPeriodCount, SharedFileTime } from '../filtering/timeSummary';
 import { formatCount, formatUtcDate } from '../formatting/formatNumbers';
 import { useMatchedNotes } from '../useMatchedNotes';
-import { Chart } from './Chart';
+import { Chart, CHART_CHOICE_CLASS, type ChartChoices } from './Chart';
 import type { ChartPalette } from './chartPalette';
+import { useAddToFilter } from './useAddToFilter';
 
 const MAX_COUNT_TICKS = 8;
 const MILLISECONDS_PER_DAY = 86_400_000;
@@ -53,6 +55,36 @@ export function monthDomain(ascendingPeriods: readonly string[]): [Date, Date] {
   const end = utcMidnight(last.getUTCFullYear(), last.getUTCMonth() + 1, 1);
   const earliestStart = utcMidnight(end.getUTCFullYear(), end.getUTCMonth() - MIN_SHOWN_MONTHS, 1);
   return [first < earliestStart ? first : earliestStart, end];
+}
+
+/** The first and last day of a UTC month as `YYYY-MM-DD`, for a date filter. Expects a month from `monthStartOf`. */
+export function monthBounds(monthStart: Date): { first: string; last: string } {
+  const lastDay = utcMidnight(monthStart.getUTCFullYear(), monthStart.getUTCMonth() + 1, 0);
+  return { first: monthStart.toISOString().slice(0, 10), last: lastDay.toISOString().slice(0, 10) };
+}
+
+/**
+ * Choices for the bars of a monthly chart, each of which sets the date filter to its month, replacing any
+ * date filter already set. Every segment of a stack sets the whole month, so labels do not name the segment.
+ * `bars` must be in the order of the mark.
+ */
+function useMonthChoices(bars: readonly { monthStart: Date; source?: CreatedSourceLabel }[], field: 'created' | 'modified'): ChartChoices {
+  const addToFilter = useAddToFilter();
+  return useMemo(() => {
+    const hasStackedSegments = new Set(bars.map((bar) => bar.source)).size > 1;
+    return {
+      labels: bars.map(({ monthStart, source }) => {
+        const month = monthStart.toLocaleString('en', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+        // Stacked segments of one month do the same thing, so only the name tells them apart.
+        const segment = hasStackedSegments ? ` (${source!.toLowerCase()} segment)` : '';
+        return `Set the ${field} date filter to ${month}${segment}`;
+      }),
+      onChoose: (position: number) => {
+        const { first, last } = monthBounds(bars[position]!.monthStart);
+        addToFilter((filter) => withDateRange(filter, field, first, last));
+      },
+    };
+  }, [bars, field, addToFilter]);
 }
 
 /** `2026-03` as `March 2026`. */
@@ -172,11 +204,13 @@ function CreatedChart({ createdByMonth, includeFileDates }: { createdByMonth: Cr
       color: { domain: CREATED_SOURCE_LABELS, range: [palette.series[0]!, palette.series[1]!], legend: includeFileDates },
       marks: [
         Plot.ruleY([0], { stroke: palette.grid }),
-        Plot.rectY(bars, { x: 'monthStart', y: 'noteCount', fill: 'source', interval: 'month', insetLeft: 1, insetRight: 1 }),
+        Plot.rectY(bars, { x: 'monthStart', y: 'noteCount', fill: 'source', interval: 'month', insetLeft: 1, insetRight: 1, className: CHART_CHOICE_CLASS }),
       ],
     }),
     [bars, largestMonth, domain, includeFileDates],
   );
+
+  const choices = useMonthChoices(bars, 'created');
 
   if (bars.length === 0) {
     return (
@@ -198,6 +232,7 @@ function CreatedChart({ createdByMonth, includeFileDates }: { createdByMonth: Cr
       description={describeCreatedChart(createdByMonth, includeFileDates)}
       table={{ columns, rows }}
       plotOptions={plotOptions}
+      choices={choices}
     />
   );
 }
@@ -229,11 +264,13 @@ function ModifiedChart({ modifiedByMonth }: { modifiedByMonth: ModifiedPeriodCou
       y: { label: 'Notes', grid: true, ticks: Math.min(largestMonth, MAX_COUNT_TICKS) },
       marks: [
         Plot.ruleY([0], { stroke: palette.grid }),
-        Plot.rectY(bars, { x: 'monthStart', y: 'noteCount', fill: palette.series[0], interval: 'month', insetLeft: 1, insetRight: 1 }),
+        Plot.rectY(bars, { x: 'monthStart', y: 'noteCount', fill: palette.series[0], interval: 'month', insetLeft: 1, insetRight: 1, className: CHART_CHOICE_CLASS }),
       ],
     }),
     [bars, largestMonth, domain],
   );
+
+  const choices = useMonthChoices(bars, 'modified');
 
   return (
     <Chart
@@ -241,6 +278,7 @@ function ModifiedChart({ modifiedByMonth }: { modifiedByMonth: ModifiedPeriodCou
       description={describeModifiedChart(modifiedByMonth)}
       table={{ columns: ['Month', 'Notes'], rows: modifiedByMonth.map((period) => [formatMonth(period.period), period.noteCount]) }}
       plotOptions={plotOptions}
+      choices={choices}
     />
   );
 }
@@ -308,6 +346,18 @@ function ActivityHeatmap({ createdByDay }: { createdByDay: CreatedPeriodCount[] 
   // A filter can remove the chosen year, and the heatmap then falls back to the latest one.
   const year = chosenYear !== null && years.includes(chosenYear) ? chosenYear : years[0];
   const cells = useMemo(() => (year === undefined ? [] : heatmapCells(year, countsByDay)), [year, countsByDay]);
+  const addToFilter = useAddToFilter();
+  const activeCells = useMemo(() => cells.filter((cell) => cell.noteCount > 0), [cells]);
+  const choices = useMemo(
+    () => ({
+      labels: activeCells.map((cell) => `Set the created date filter to ${cell.day}`),
+      onChoose: (position: number) => {
+        const { day } = activeCells[position]!;
+        addToFilter((filter) => withDateRange(filter, 'created', day, day));
+      },
+    }),
+    [activeCells, addToFilter],
+  );
 
   const plotOptions = useCallback(
     (palette: ChartPalette): Plot.PlotOptions => {
@@ -323,14 +373,11 @@ function ActivityHeatmap({ createdByDay }: { createdByDay: CreatedPeriodCount[] 
         opacity: { domain: [0, largestDay], range: [0.25, 1] },
         marks: [
           Plot.cell(cells, { x: 'week', y: 'weekday', fill: palette.grid, inset: 1 }),
-          Plot.cell(
-            cells.filter((cell) => cell.noteCount > 0),
-            { x: 'week', y: 'weekday', fill: palette.series[0], fillOpacity: 'noteCount', inset: 1 },
-          ),
+          Plot.cell(activeCells, { x: 'week', y: 'weekday', fill: palette.series[0], fillOpacity: 'noteCount', inset: 1, className: CHART_CHOICE_CLASS }),
         ],
       };
     },
-    [cells],
+    [cells, activeCells],
   );
 
   if (year === undefined) {
@@ -352,9 +399,10 @@ function ActivityHeatmap({ createdByDay }: { createdByDay: CreatedPeriodCount[] 
     <Chart
       title={`Notes created per day in ${year}`}
       description={describeHeatmap(cells, year)}
-      table={{ columns: ['Day', 'Notes'], rows: cells.filter((cell) => cell.noteCount > 0).map((cell) => [cell.day, cell.noteCount]) }}
+      table={{ columns: ['Day', 'Notes'], rows: activeCells.map((cell) => [cell.day, cell.noteCount]) }}
       plotOptions={plotOptions}
       heightPx={HEATMAP_HEIGHT_PX}
+      choices={choices}
       controls={yearPicker}
     />
   );

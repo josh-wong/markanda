@@ -40,6 +40,18 @@ export function addFrontmatterPresence(filter: FilterState, key: string, op: 'ex
   return { ...filter, fm: [...kept, { key, op }] };
 }
 
+/**
+ * Adds the word to the text search, which holds notes with every word of it. Returns the same
+ * filter when the text already has the word, whatever its letter case.
+ */
+export function addTextWord(filter: FilterState, word: string): FilterState {
+  const words = (filter.text ?? '').split(/\s+/).filter((existing) => existing !== '');
+  if (words.some((existing) => existing.toLowerCase() === word.toLowerCase())) {
+    return filter;
+  }
+  return { ...filter, text: [...words, word].join(' ') };
+}
+
 /** Blank bounds are open. Two blank bounds remove the date filter. Bounds given in the wrong order swap, as ISO dates sort as text. */
 export function withDateRange(filter: FilterState, field: 'created' | 'modified', from: string, to: string): FilterState {
   const rest = { ...filter };

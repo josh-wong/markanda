@@ -17,7 +17,7 @@ async function pickTheme(page: Page, themeName: 'Light' | 'Dark') {
 
 test('the Overview passes axe in the light and the dark theme', async ({ page }) => {
   await openObsidianFixture(page);
-  await expect(page.getByRole('img', { name: 'Notes per top-level folder' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Notes per top-level folder' })).toBeVisible();
 
   for (const themeName of ['Light', 'Dark'] as const) {
     await pickTheme(page, themeName);
@@ -44,7 +44,7 @@ test('the data table toggle swaps the chart for a table of the same numbers', as
   await expect(page.getByRole('table', { name: 'Notes per top-level folder' })).toBeVisible();
   await expect(page.getByRole('row', { name: 'Daily 1' })).toBeVisible();
   await page.getByRole('button', { name: 'Show chart' }).click();
-  await expect(page.getByRole('img', { name: 'Notes per top-level folder' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Notes per top-level folder' })).toBeVisible();
 });
 
 test('the theme button pins the colour scheme and keeps the choice after a reload', async ({ page }) => {

@@ -22,11 +22,11 @@ test('the Words tab hides English stopwords until the toggle is cleared', async 
   const wordTable = page.getByRole('table', { name: 'Most used words with their counts' });
 
   await expect(wordTable).toBeVisible();
-  await expect(wordTable.getByRole('rowheader', { name: 'the', exact: true })).toHaveCount(0);
+  await expect(wordTable.getByRole('button', { name: 'Add word the to the text search' })).toHaveCount(0);
 
   await page.getByLabel(/Hide common English words/).uncheck();
 
-  await expect(wordTable.getByRole('rowheader', { name: 'the', exact: true })).toBeVisible();
+  await expect(wordTable.getByRole('button', { name: 'Add word the to the text search' })).toBeVisible();
 });
 
 test('the Tags and Words tabs pass axe', async ({ page }) => {

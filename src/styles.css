@@ -196,6 +196,14 @@ main {
   font-size: 0.9375rem;
 }
 
+.chart-plot [role='button'] {
+  cursor: pointer;
+}
+
+.chart-plot [role='button']:hover {
+  filter: brightness(1.15);
+}
+
 .chart-description {
   margin: 0 0 0.75rem;
   font-size: 0.8125rem;
@@ -532,28 +540,22 @@ dialog textarea {
   padding-left: 1.25rem;
 }
 
-.folder-tree summary {
-  cursor: pointer;
-  list-style: none;
+.tree-toggle {
+  min-height: 2rem;
+  min-width: 1rem;
+  margin: 0;
+  padding: 0;
+  text-decoration: none;
 }
 
-.folder-tree summary::-webkit-details-marker {
-  display: none;
-}
-
-/* A parent row draws its own chevron, so leaf rows reserve the same width and siblings line up. */
-.folder-tree summary::before {
-  content: '▸';
-  display: inline-block;
-  width: 1rem;
-}
-
-.folder-tree details[open] > summary::before {
-  content: '▾';
-}
-
-.folder-tree li > .folder-row:first-child {
-  margin-left: 1rem;
+/* A name that is a button keeps the row's height and aligns with the plain names around it. */
+.link-button.folder-name-cell,
+.link-button.value-name {
+  min-height: 2rem;
+  margin: 0;
+  padding: 0;
+  font-size: inherit;
+  text-align: left;
 }
 
 .folder-name-cell {
@@ -564,7 +566,7 @@ dialog textarea {
 
 .folder-row {
   display: inline-grid;
-  grid-template-columns: 10rem minmax(6rem, 20rem) 4rem;
+  grid-template-columns: 1rem 10rem minmax(6rem, 20rem) 4rem;
   align-items: center;
   gap: 0.75rem;
   min-height: 2rem;
@@ -949,11 +951,18 @@ dialog .consent-panel {
   font-variant-numeric: tabular-nums;
 }
 
-.word-table th.value-name {
+.word-table tbody th {
   width: 40%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.word-table tbody th .link-button {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .word-table td:nth-child(2) {

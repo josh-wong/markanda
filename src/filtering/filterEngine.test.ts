@@ -131,6 +131,17 @@ describe('tags', () => {
 
     expect(matchedPaths(index, engine, { ...EMPTY_FILTER, tags: { mode: 'all', values: ['project', 'idea'] } })).toEqual(['a.md']);
   });
+
+  test('a parent tag matches notes that carry only a nested tag, but not a tag that merely starts with its name', () => {
+    const { index, engine } = buildEngine([
+      note('nested.md', { tags: ['Project/Alpha'] }),
+      note('similar.md', { tags: ['projects'] }),
+    ]);
+    const filter: FilterState = { ...EMPTY_FILTER, tags: { mode: 'any', values: ['project'] } };
+
+    expect(matchedPaths(index, engine, filter)).toEqual(['nested.md']);
+    expect(matchedPaths(index, engine, filter)).toEqual(naiveMatchPaths([note('nested.md', { tags: ['Project/Alpha'] }), note('similar.md', { tags: ['projects'] })], filter));
+  });
 });
 
 describe('faceted counts', () => {
