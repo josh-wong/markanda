@@ -1,12 +1,13 @@
 import { scalarKey, scalarsOf, type FrontmatterScalar } from '../indexing/frontmatterValues';
 import type { NoteIndex } from '../indexing/noteIndex';
 import { countWords } from '../parsing/words';
-import { canonicalFilterKey, compareStrings, normalizeFilter, type FilterState, type NormalizedCondition, type NormalizedFilter } from './filterState';
+import { canonicalFilterKey, compareStrings, isOnlySeparators, normalizeFilter, type FilterState, type NormalizedCondition, type NormalizedFilter } from './filterState';
 import { summarizeFrontmatter } from './frontmatterKeyStats';
 import { complement, emptyIdSet, intersect, union, type IdSet } from './idSet';
 import { summarizeContent } from './contentSummary';
 import { summarizeHygiene } from './hygieneSummary';
 import { summarizeLinks } from './linkSummary';
+import { summarizeTagPairs } from './tagPairs';
 import { summarizeTagTree } from './tagTree';
 import { summarizeTime } from './timeSummary';
 import { summarizeWords } from './wordCounts';
@@ -59,11 +60,6 @@ export interface FrontmatterKeyCount {
 export interface FrontmatterValueCount {
   value: FrontmatterScalar;
   noteCount: number;
-}
-
-/** A tag such as `/` has no name to show, and the tag tree leaves it out too. */
-function isOnlySeparators(tag: string): boolean {
-  return tag.replaceAll('/', '') === '';
 }
 
 /**
@@ -141,6 +137,8 @@ const AGGREGATES = {
   frontmatterSummary: summarizeFrontmatter,
   /** Created and modified dates by month and day, the oldest, newest and stalest notes, and the copy detector (F9). */
   timeSummary: summarizeTime,
+  /** Pairs of tags that share notes, most shared first. */
+  tagPairs: summarizeTagPairs,
   /** Tags nested on `/`, each with the notes that have it or a tag below it. */
   tagTree: summarizeTagTree,
   /** The most used words with their occurrences and notes, with and without English stopwords. */

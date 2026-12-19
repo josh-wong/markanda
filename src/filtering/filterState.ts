@@ -230,3 +230,8 @@ function sortedUnique(values: string[]): string[] {
 export function compareStrings(first: string, second: string): number {
   return first < second ? -1 : first > second ? 1 : 0;
 }
+
+/** A tag such as `/` has no name to show, so the tag counts, tag tree and tag pairs leave it out. */
+export function isOnlySeparators(tag: string): boolean {
+  return tag.replaceAll('/', '') === '';
+}
