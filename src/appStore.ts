@@ -483,7 +483,8 @@ function setPhrases(noteIndex: NoteIndex, phrases: PhraseState): void {
 /** Does nothing unless phrases are switched on, the scan is done and no phrases were built for it yet or the last build failed. */
 function startPhraseBuildWhenWanted(): void {
   const { showPhrases, scan, openedFolder } = useAppStore.getState();
-  if (showPhrases && scan.status === 'done' && (scan.phrases.status === 'off' || scan.phrases.status === 'failed') && openedFolder) {
+  const needsPhraseBuild = scan.phrases.status === 'off' || scan.phrases.status === 'failed';
+  if (showPhrases && scan.status === 'done' && needsPhraseBuild && openedFolder) {
     void buildPhrases(scan.noteIndex, openedFolder);
   }
 }
