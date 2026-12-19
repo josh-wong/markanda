@@ -1,3 +1,4 @@
+import type { Dialect } from './dialect';
 import type { CreatedSource } from './parsedNote';
 
 const DEFAULT_CREATED_KEYS = ['created', 'date', 'created_at', 'published'];
@@ -7,7 +8,10 @@ const DEFAULT_MODIFIED_KEYS = ['updated', 'modified', 'last_modified'];
 // The zone may follow a space and may omit its colon (`2026-01-05 10:00:00 +0100`), as Jekyll and Hugo write it.
 const ISO_DATE_TIME =
   /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(?: ?(Z|[+-]\d{2}(?::?\d{2})?))?)?$/;
-const DATE_IN_FILE_NAME = /(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)/;
+const DATE_IN_FILE_NAME = /(?<!\d)(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})(?!\d)/;
+// Logseq names journal files `2026_01_05.md`, but a Logseq folder can also hold dashed names.
+// The backreference keeps a mixed name such as `2026-01_05` from reading as a date.
+const DATE_IN_LOGSEQ_FILE_NAME = /(?<!\d)(?<year>\d{4})(?<separator>[-_])(?<month>\d{2})\k<separator>(?<day>\d{2})(?!\d)/;
 
 export interface DateKeys {
   createdDateKey: string;
@@ -28,12 +32,13 @@ export function deriveCreated(
   fileName: string,
   lastModified: number,
   keys: DateKeys,
+  dialect: Dialect,
 ): CreatedDate {
   const frontmatterDate = firstDateInFrontmatter(fm, [keys.createdDateKey, ...DEFAULT_CREATED_KEYS]);
   if (frontmatterDate !== null) {
     return { created: frontmatterDate, createdSource: 'frontmatter' };
   }
-  const fileNameDate = dateFromFileName(fileName);
+  const fileNameDate = dateFromFileName(fileName, fileNamePatternFor(dialect));
   if (fileNameDate !== null) {
     return { created: fileNameDate, createdSource: 'filename' };
   }
@@ -98,16 +103,23 @@ function isRealCalendarDate(isoDate: string): boolean {
   return !Number.isNaN(midnightUtc) && new Date(midnightUtc).toISOString().startsWith(isoDate);
 }
 
-function dateFromFileName(fileName: string): number | null {
-  const match = DATE_IN_FILE_NAME.exec(fileName);
+function fileNamePatternFor(dialect: Dialect): RegExp {
+  return dialect === 'logseq' ? DATE_IN_LOGSEQ_FILE_NAME : DATE_IN_FILE_NAME;
+}
+
+function dateFromFileName(fileName: string, datePattern: RegExp): number | null {
+  const match = datePattern.exec(fileName);
   if (!match) {
     return null;
   }
-  const [, year, month, day] = match.map(Number);
-  const milliseconds = Date.UTC(year as number, (month as number) - 1, day);
+  const groups = match.groups as Record<'year' | 'month' | 'day', string>;
+  const year = Number(groups.year);
+  const month = Number(groups.month);
+  const day = Number(groups.day);
+  const milliseconds = Date.UTC(year, month - 1, day);
   // Date.UTC rolls 2026-02-31 over to March and 2026-13-05 into the next year, so a round trip tells a real date from a look-alike.
   const roundTrip = new Date(milliseconds);
   const isRealDate =
-    roundTrip.getUTCFullYear() === year && roundTrip.getUTCMonth() === (month as number) - 1 && roundTrip.getUTCDate() === day;
+    roundTrip.getUTCFullYear() === year && roundTrip.getUTCMonth() === month - 1 && roundTrip.getUTCDate() === day;
   return isRealDate ? milliseconds : null;
 }
