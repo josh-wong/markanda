@@ -2,10 +2,6 @@
 
 Markanda (Markdown Analytics Dashboard) is a local, browser-based dashboard that reads any folder of Markdown files and shows filterable statistics about it: note counts, frontmatter fields, tags, common words and phrases, links and activity over time. It works with Obsidian vaults, VS Code folders, Logseq graphs, docs repos and plain folders.
 
-> [!NOTE]
->
-> Markanda is under development and has not had its v1.0 release yet. The v1.0 requirements, design and GUI mockup are in [`docs/_planning`](docs/_planning).
-
 ## Privacy
 
 Markanda is designed so that your notes never leave your browser. It parses them locally, has no backend and no accounts, and only reads your folder. A copy you build yourself makes no network requests after it loads, and its Content Security Policy blocks them. The hosted site at markanda.080f53.com can count anonymous usage with Google Analytics, but only if you allow it, and it never collects note content. The [source is public](https://github.com/josh-wong/markanda) so you can check what you run, or [run Markanda locally](#run-markanda-locally) instead of using the hosted site.
@@ -25,7 +21,7 @@ The hosted site always runs the latest version from the `main` branch. To update
 
 ## Documentation
 
-The planning documents describe what Markanda will do and how it will be built.
+The planning documents set out what Markanda is meant to do and how it is built.
 
 - [Product requirements](docs/_planning/v1.0-product-requirements-doc.md) cover goals, requirements, analytics and release phasing.
 - [Design](docs/_planning/v1.0-design-doc.md) covers the architecture, data model, performance budget and tech stack.
