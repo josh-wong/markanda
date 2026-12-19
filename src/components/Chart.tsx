@@ -72,6 +72,7 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
   const plotBoxRef = useRef<HTMLDivElement>(null);
   const [widthPx, setWidthPx] = useState(0);
   const activeChoiceRef = useRef(0);
+  const plotHadFocusRef = useRef(false);
   const ids = useId();
   const titleId = `${ids}-title`;
   const descriptionId = `${ids}-description`;
@@ -89,6 +90,8 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
 
   useEffect(() => {
     const plotBox = plotBoxRef.current;
+    const hadFocus = plotHadFocusRef.current;
+    plotHadFocusRef.current = false;
     if (!plotBox || isTableShown || widthPx === 0) {
       return;
     }
@@ -104,7 +107,6 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
     for (const labelled of [plot, ...plot.querySelectorAll('[aria-label]')]) {
       labelled.removeAttribute('aria-label');
     }
-    const hadFocus = plotBox.contains(document.activeElement);
     plotBox.replaceChildren(plot);
     if (choiceLabels) {
       const shapes = choiceShapes(plotBox);
@@ -119,7 +121,11 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
         shapes[activePosition].focus();
       }
     }
-    return () => plot.remove();
+    return () => {
+      // React runs this before the next draw, and removing the plot is what drops focus to the page.
+      plotHadFocusRef.current = plotBox.contains(document.activeElement);
+      plot.remove();
+    };
   }, [palette, plotOptions, heightPx, widthPx, isTableShown, choiceLabels]);
 
   function choicePositionOf(target: EventTarget): number {

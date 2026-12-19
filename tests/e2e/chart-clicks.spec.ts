@@ -50,6 +50,7 @@ test('a bar of the folders chart is a button that Enter and Space activate from 
 
   await expect(appliedFilters(page)).toHaveCount(1);
   await expect(appliedFilters(page).first()).toContainText('Folder:');
+  await expect(page.getByRole('group', { name: 'Notes per top-level folder' }).locator('[role="button"]:focus')).toHaveCount(1);
 
   await page.getByRole('button', { name: /Remove filter/ }).click();
   await expect(appliedFilters(page)).toHaveCount(0);
