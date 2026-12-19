@@ -63,9 +63,11 @@ export function countPhrases(proseText: string): Map<string, number> {
   return phraseCounts;
 }
 
+const DIGITS_ONLY = /^\p{N}+$/u;
+
 /** Dates and versions split into number words ("2024-01-15"), and those pairs would crowd out real phrases. */
-function isNumber(word: string): boolean {
-  return /^\p{N}+$/u.test(word);
+function isDigitsOnly(word: string): boolean {
+  return DIGITS_ONLY.test(word);
 }
 
 function countPhrasesEndingAtLastWord(run: string[], phraseCounts: Map<string, number>): void {
@@ -75,7 +77,7 @@ function countPhrasesEndingAtLastWord(run: string[], phraseCounts: Map<string, n
   }
   for (let wordCount = 2; wordCount <= run.length; wordCount++) {
     const phraseWords = run.slice(run.length - wordCount);
-    if (!isEnglishStopword(phraseWords[0] as string) && !phraseWords.every(isNumber)) {
+    if (!isEnglishStopword(phraseWords[0] as string) && !phraseWords.every(isDigitsOnly)) {
       const phrase = phraseWords.join(' ');
       phraseCounts.set(phrase, (phraseCounts.get(phrase) ?? 0) + 1);
     }
