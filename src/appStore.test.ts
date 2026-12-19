@@ -524,6 +524,15 @@ test.each([
   expect(useAppStore.getState().savedViews).toEqual([]);
 });
 
+test('saving a view under a name with spaces around it stores the trimmed name', async () => {
+  await useAppStore.getState().openSource(createPickerSource(asPickerHandle('Vault', SAMPLE_TREE)));
+  useAppStore.setState({ filter: LINKED_FILTER });
+
+  useAppStore.getState().saveCurrentView('  Drafts ');
+
+  expect(useAppStore.getState().savedViews.map((view) => view.name)).toEqual(['Drafts']);
+});
+
 test('saving a view with no folder open stores nothing', () => {
   expect(useAppStore.getState().saveCurrentView('Drafts')).toBe(false);
   expect(useAppStore.getState().savedViews).toEqual([]);

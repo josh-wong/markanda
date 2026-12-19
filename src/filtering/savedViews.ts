@@ -23,28 +23,45 @@ export function loadSavedViews(storage: SavedViewStorage | undefined, folderName
 }
 
 /**
+ * The views in storage, then any shown views that storage does not hold. Those are views saved
+ * while storage was blocked or full, which would be lost if the list came from storage alone.
+ */
+function storedViewsAndShownViews(
+  storage: SavedViewStorage | undefined,
+  folderName: string,
+  shownViews: SavedView[],
+): SavedView[] {
+  const stored = loadSavedViews(storage, folderName);
+  const unstored = shownViews.filter((shown) => !stored.some((saved) => saved.name === shown.name));
+  return [...stored, ...unstored];
+}
+
+/**
  * Saves the filter under the name, replacing a view of that name in the same folder. Returns
  * the folder's views, and whether they were stored: storage can be blocked or full, and the
- * views then last for this visit only.
+ * views then last for this visit only. Pass the views on screen as `shownViews` so those
+ * kept for this visit only survive the save.
  */
 export function saveSavedView(
   storage: SavedViewStorage | undefined,
   folderName: string,
   view: SavedView,
+  shownViews: SavedView[] = [],
 ): { views: SavedView[]; isStored: boolean } {
-  const existing = loadSavedViews(storage, folderName);
+  const existing = storedViewsAndShownViews(storage, folderName, shownViews);
   const isReplacement = existing.some((saved) => saved.name === view.name);
   const views = isReplacement ? existing.map((saved) => (saved.name === view.name ? view : saved)) : [...existing, view];
   return { views, isStored: writeFolderViews(storage, folderName, views) };
 }
 
-/** Removes the view of that name. Does nothing for a name that is not saved. */
+/** Removes the view of that name. Does nothing for a name that is not saved. `shownViews` is as for `saveSavedView`. */
 export function deleteSavedView(
   storage: SavedViewStorage | undefined,
   folderName: string,
   name: string,
+  shownViews: SavedView[] = [],
 ): { views: SavedView[]; isStored: boolean } {
-  const views = loadSavedViews(storage, folderName).filter((saved) => saved.name !== name);
+  const views = storedViewsAndShownViews(storage, folderName, shownViews).filter((saved) => saved.name !== name);
   return { views, isStored: writeFolderViews(storage, folderName, views) };
 }
 

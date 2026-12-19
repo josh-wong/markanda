@@ -209,22 +209,23 @@ export const useAppStore = create<AppState>((set, get) => ({
   dismissLinkNotice: () => set({ linkNotice: null }),
   savedViews: [],
   saveCurrentView: (name) => {
-    const { openedFolder, filter } = get();
-    if (!openedFolder || name.trim() === '' || isDefaultFilter(filter)) {
+    const { openedFolder, filter, savedViews } = get();
+    const viewName = name.trim();
+    if (!openedFolder || viewName === '' || isDefaultFilter(filter)) {
       return false;
     }
-    const { views, isStored } = saveSavedView(browserLocalStorage(), openedFolder.source.rootName, { name, filter });
+    const { views, isStored } = saveSavedView(browserLocalStorage(), openedFolder.source.rootName, { name: viewName, filter }, savedViews);
     track({ name: 'feature_used', feature: 'save_view' });
     set({ savedViews: views });
     return isStored;
   },
   applySavedView: (view) => set({ filter: view.filter }),
   deleteView: (name) => {
-    const { openedFolder } = get();
+    const { openedFolder, savedViews } = get();
     if (!openedFolder) {
       return false;
     }
-    const { views, isStored } = deleteSavedView(browserLocalStorage(), openedFolder.source.rootName, name);
+    const { views, isStored } = deleteSavedView(browserLocalStorage(), openedFolder.source.rootName, name, savedViews);
     set({ savedViews: views });
     return isStored;
   },
