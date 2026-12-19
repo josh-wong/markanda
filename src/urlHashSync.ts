@@ -75,8 +75,9 @@ export function syncFilterWithUrlHash(): void {
     if (!openedFolder || !hasChanged) {
       return;
     }
-    if (state.filterLink !== null && !isDefaultFilter(filter)) {
-      // The notice names the waiting link, so it goes with it.
+    const hasFilterChanged = filter !== previous.filter;
+    if (hasFilterChanged && state.filterLink !== null && !isDefaultFilter(filter)) {
+      // The notice names the waiting link, so it goes with it. A rescan changes the folder but not the filter, so the link keeps waiting.
       useAppStore.setState({ filterLink: null, linkNotice: null });
     }
     void writeHashFor(openedFolder.source.rootName, filter);
