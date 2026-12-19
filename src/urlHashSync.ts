@@ -16,9 +16,12 @@ let latestWriteId = 0;
 async function writeHashFor(folderName: string, filter: FilterState): Promise<void> {
   const writeId = ++latestWriteId;
   const { pathname, search, hash } = window.location;
-  if (isDefaultFilter(filter) && (useAppStore.getState().filterLink !== null || (await decodeFilterLink(hash)) === null)) {
-    // The hash holds a link still waiting for its folder, or something that is not a link this build wrote.
-    return;
+  if (isDefaultFilter(filter)) {
+    // A default filter has no link of its own, so the hash stays unless it is a link that was already applied.
+    const hasWaitingLink = useAppStore.getState().filterLink !== null;
+    if (hasWaitingLink || (await decodeFilterLink(hash)) === null) {
+      return;
+    }
   }
   let fragment: string | null = null;
   if (!isDefaultFilter(filter)) {
