@@ -491,11 +491,13 @@ test('a link received for another folder than the open one waits with a notice a
 
 test('a rescan keeps the filter and leaves a waiting link alone', async () => {
   await useAppStore.getState().openSource(createPickerSource(asPickerHandle('Vault', SAMPLE_TREE)));
-  useAppStore.setState({ filter: LINKED_FILTER });
+  const journalLink = { folderName: 'Journal', filter: LINKED_FILTER };
+  useAppStore.setState({ filter: LINKED_FILTER, filterLink: journalLink });
 
   await useAppStore.getState().openSource(createPickerSource(asPickerHandle('Vault', SAMPLE_TREE)));
 
   expect(useAppStore.getState().filter).toEqual(LINKED_FILTER);
+  expect(useAppStore.getState().filterLink).toEqual(journalLink);
 });
 
 test('opening a folder without a link starts it unfiltered', async () => {
