@@ -26,3 +26,10 @@ const ENGLISH_STOPWORD_LIST = [
 ];
 
 export const ENGLISH_STOPWORDS: ReadonlySet<string> = new Set(ENGLISH_STOPWORD_LIST);
+
+const TYPOGRAPHIC_APOSTROPHE = /\u2019/g;
+
+/** True for a lowercase word on the list, including a contraction written with a curly apostrophe. */
+export function isEnglishStopword(word: string): boolean {
+  return ENGLISH_STOPWORDS.has(word.replace(TYPOGRAPHIC_APOSTROPHE, "'"));
+}

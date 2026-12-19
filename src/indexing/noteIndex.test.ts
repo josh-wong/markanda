@@ -183,3 +183,11 @@ test('the vocabulary size covers every term id and termOf returns the interned t
   expect([index.termOf(0), index.termOf(1)]).toEqual(['garden', 'plan']);
   expect(index.termOf(2)).toBeUndefined();
 });
+
+test('a record keeps no phrase counts, so none can reach the cache', () => {
+  const index = new NoteIndex(new Vocabulary());
+
+  index.addBatch([note('a.md', { phraseCounts: new Map([['open source', 3]]) })]);
+
+  expect(index.notes[0]).not.toHaveProperty('phraseCounts');
+});

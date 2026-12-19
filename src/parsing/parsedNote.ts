@@ -48,6 +48,11 @@ export interface ParsedNote {
   /** Distinct links in the body, as written. Resolving them needs the other notes, so the main thread does it. */
   links: NoteLink[];
   termCounts: Map<string, number>;
+  /**
+   * Set only when the parse asked for phrases (`ParseOptions.collectPhrases`), as plain strings
+   * like `termCounts`. It never reaches the index or the cache, because pruning needs the whole folder.
+   */
+  phraseCounts?: Map<string, number>;
 }
 
 export interface FileDetails {

@@ -12,7 +12,7 @@ import {
   type ParsedNote,
 } from './parsedNote';
 import { dedupeTags, extractInlineTags, tagsFromFrontmatter, wikilinksToDisplayText } from './tags';
-import { countWords } from './words';
+import { countPhrases, countWords } from './words';
 
 export const MAX_PARSED_FILE_BYTES = 2 * 1024 * 1024;
 
@@ -30,6 +30,8 @@ export interface ParseOptions {
   /** Frontmatter keys that mean created and modified; '' falls back to the defaults. */
   createdDateKey: string;
   modifiedDateKey: string;
+  /** Also count 2 and 3 word phrases. Left out of the cache's settings key, since phrases are never cached. */
+  collectPhrases?: boolean;
 }
 
 const OBSIDIAN_COMMENT = /%%[\s\S]*?%%/g;
@@ -70,7 +72,8 @@ export function parseNoteText(rawText: string, file: FileDetails, options: Parse
 
   const structure = walkMarkdown(split.body, { singleDollarMath: options.dialect === 'obsidian' });
   const proseText = options.dialect === 'obsidian' ? withoutObsidianSyntax(structure.proseText) : structure.proseText;
-  const { words, chars, termCounts } = countWords(wikilinksToDisplayText(proseText));
+  const readableText = wikilinksToDisplayText(proseText);
+  const { words, chars, termCounts } = countWords(readableText);
 
   const fileName = fileNameOf(file.path);
   const title = deriveTitle(yaml.fm?.title, structure.firstHeadingOneText, file.path);
@@ -101,6 +104,7 @@ export function parseNoteText(rawText: string, file: FileDetails, options: Parse
       ...markdownLinksOf(options.dialect === 'obsidian' ? destinationsOutsideComments(structure, split.body) : structure.linkDestinations),
     ]),
     termCounts,
+    ...(options.collectPhrases ? { phraseCounts: countPhrases(readableText) } : {}),
   };
 }
 

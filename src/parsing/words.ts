@@ -1,3 +1,5 @@
+import { isEnglishStopword } from '../indexing/englishStopwords';
+
 // 'en' pins the result: the host locale must not change a golden test. Japanese and
 // Chinese still segment by dictionary, because that comes from the word-break rules.
 const wordSegmenter = new Intl.Segmenter('en', { granularity: 'word' });
@@ -22,4 +24,43 @@ export function countWords(proseText: string): WordStatistics {
     termCounts.set(term, (termCounts.get(term) ?? 0) + 1);
   }
   return { words, chars: [...proseText.replace(WHITESPACE, '')].length, termCounts };
+}
+
+const LONGEST_PHRASE_WORDS = 3;
+const SPACES_WITHIN_LINE = /^[^\S\n]+$/u;
+
+/**
+ * Counts every run of 2 or 3 consecutive words that neither starts nor ends with an English
+ * stopword, so "bag of words" counts and "bag of" does not. Punctuation and line breaks end a run,
+ * so a phrase never reads across a sentence or a line. Returns an empty map for text with no such run.
+ */
+export function countPhrases(proseText: string): Map<string, number> {
+  const phraseCounts = new Map<string, number>();
+  let run: string[] = [];
+  for (const { segment, isWordLike } of wordSegmenter.segment(proseText)) {
+    if (isWordLike) {
+      run.push(segment.toLowerCase());
+      if (run.length > LONGEST_PHRASE_WORDS) {
+        run.shift();
+      }
+      countPhrasesEndingAtLastWord(run, phraseCounts);
+    } else if (!SPACES_WITHIN_LINE.test(segment)) {
+      run = [];
+    }
+  }
+  return phraseCounts;
+}
+
+function countPhrasesEndingAtLastWord(run: string[], phraseCounts: Map<string, number>): void {
+  const lastWord = run[run.length - 1] as string;
+  if (isEnglishStopword(lastWord)) {
+    return;
+  }
+  for (let wordCount = 2; wordCount <= run.length; wordCount++) {
+    const phraseWords = run.slice(run.length - wordCount);
+    if (!isEnglishStopword(phraseWords[0] as string)) {
+      const phrase = phraseWords.join(' ');
+      phraseCounts.set(phrase, (phraseCounts.get(phrase) ?? 0) + 1);
+    }
+  }
 }

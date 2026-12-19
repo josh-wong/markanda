@@ -304,3 +304,16 @@ describe('syntax that is not prose', () => {
     expect([...note.termCounts.keys()].sort()).toEqual(['and', 'other', 'see', 'shown']);
   });
 });
+
+describe('phrases', () => {
+  test('are counted from the prose only when the parse asks for them', () => {
+    const markdown = '# Notes\n\nGraph database design.\n\n```\nsecret code block\n```\n';
+
+    expect(parseText(markdown).phraseCounts).toBeUndefined();
+    expect([...(parseText(markdown, { collectPhrases: true }).phraseCounts ?? [])]).toEqual([
+      ['graph database', 1],
+      ['database design', 1],
+      ['graph database design', 1],
+    ]);
+  });
+});
