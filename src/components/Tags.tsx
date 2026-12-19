@@ -34,7 +34,6 @@ function TagPairButton({ pair: { tags } }: { pair: TagPair }) {
     <button
       type="button"
       className="link-button value-name"
-      title={`${tags[0]} and ${tags[1]}`}
       aria-label={`${tags[0]} + ${tags[1]}, add both tags to the filter`}
       onClick={() => addToFilter((filter) => addTagPair(filter, tags[0], tags[1]))}
     >
@@ -115,9 +114,9 @@ export function Tags() {
       </section>
       <section className="panel" aria-labelledby="tag-pairs-title">
         <h2 id="tag-pairs-title">Tags used together</h2>
-        <p className="hint">Pairs of tags that appear together on at least {MIN_NOTES_PER_PAIR} notes, with the number of notes that carry both.</p>
+        <p className="hint">Pairs of tags that appear together on at least {MIN_NOTES_PER_PAIR} notes, with the number of notes that carry both. A note with more than 20 shared tags counts only the 20 carried by the most notes, so a pair of rarer tags can show a lower count or be missing.</p>
         {tagPairs.length === 0 ? (
-          <p>No two tags appear together on more than one note.</p>
+          <p>No two tags appear together on at least {MIN_NOTES_PER_PAIR} notes.</p>
         ) : (
           <>
             <ul className="value-bars">
