@@ -70,6 +70,14 @@ function withOptionalFacets(filter: FilterState, record: Record<string, unknown>
     }
     filter.text = record.text;
   }
+  if (record.phrases !== undefined) {
+    if (!isStringArray(record.phrases)) {
+      return null;
+    }
+    if (record.phrases.length > 0) {
+      filter.phrases = record.phrases;
+    }
+  }
   return filter;
 }
 

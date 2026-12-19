@@ -612,4 +612,61 @@ describe('phrases', () => {
     await vi.waitFor(() => expect(useAppStore.getState().scan.phrases.status).toBe('ready'));
     expect((useAppStore.getState().scan.phrases as { index: unknown }).index).not.toBe(firstIndex);
   });
+
+  const GRAPH_DATABASE_FILTER = { ...EMPTY_FILTER, phrases: ['graph database'] };
+
+  function matchedPaths(): string[] {
+    const { scan, filter } = useAppStore.getState();
+    return [...scan.filterEngine.match(filter).ids.toArray()].map((id) => scan.noteIndex.notes[id]?.path as string);
+  }
+
+  test('a phrase filter matches no note until its phrases are built, then the notes that use the phrase', async () => {
+    await openRepeatedPhraseFolder();
+
+    useAppStore.getState().setFilter(GRAPH_DATABASE_FILTER, 'chart');
+
+    expect(matchedPaths()).toEqual([]);
+    await vi.waitFor(() => expect(useAppStore.getState().scan.phrases.status).toBe('ready'));
+    expect(matchedPaths()).toEqual(['a.md', 'b.md']);
+  });
+
+  test('switching phrases off keeps them while a phrase filter needs them', async () => {
+    await openRepeatedPhraseFolder();
+    useAppStore.getState().setShowPhrases(true);
+    useAppStore.getState().setFilter(GRAPH_DATABASE_FILTER, 'chart');
+    await vi.waitFor(() => expect(useAppStore.getState().scan.phrases.status).toBe('ready'));
+
+    useAppStore.getState().setShowPhrases(false);
+
+    expect(useAppStore.getState().scan.phrases.status).toBe('ready');
+    expect(matchedPaths()).toEqual(['a.md', 'b.md']);
+  });
+
+  test('removing the last phrase filter frees the phrases when they are switched off', async () => {
+    await openRepeatedPhraseFolder();
+    useAppStore.getState().setFilter(GRAPH_DATABASE_FILTER, 'chart');
+    await vi.waitFor(() => expect(useAppStore.getState().scan.phrases.status).toBe('ready'));
+
+    useAppStore.getState().setFilter(EMPTY_FILTER, 'bar');
+
+    expect(useAppStore.getState().scan.phrases).toEqual({ status: 'off' });
+  });
+
+  test('a link with a phrase filter builds the phrases once the folder scan finishes', async () => {
+    useAppStore.getState().receiveFilterLink({ folderName: 'Vault', filter: GRAPH_DATABASE_FILTER });
+
+    await openRepeatedPhraseFolder();
+
+    await vi.waitFor(() => expect(useAppStore.getState().scan.phrases.status).toBe('ready'));
+    expect(matchedPaths()).toEqual(['a.md', 'b.md']);
+  });
+
+  test('a saved view with a phrase filter builds the phrases', async () => {
+    await openRepeatedPhraseFolder();
+
+    useAppStore.getState().applySavedView({ name: 'Graphs', filter: GRAPH_DATABASE_FILTER });
+
+    await vi.waitFor(() => expect(useAppStore.getState().scan.phrases.status).toBe('ready'));
+    expect(matchedPaths()).toEqual(['a.md', 'b.md']);
+  });
 });

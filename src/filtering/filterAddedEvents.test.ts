@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { filterAddedEvents } from './filterAddedEvents';
-import { addFolder, addFrontmatterValue, addTag, withDateRange, withWordRange } from './filterEdits';
+import { addFolder, addFrontmatterValue, addPhrase, addTag, withDateRange, withWordRange } from './filterEdits';
 import { EMPTY_FILTER, type FilterState } from './filterState';
 
 const ONE_FOLDER: FilterState = addFolder(EMPTY_FILTER, 'Daily');
@@ -14,6 +14,7 @@ describe('filterAddedEvents', () => {
     ['length', withWordRange(EMPTY_FILTER, '100', '')],
     ['text', { ...EMPTY_FILTER, text: 'garden' }],
     ['hygiene', { ...EMPTY_FILTER, hygiene: 'stub' as const }],
+    ['phrase', addPhrase(EMPTY_FILTER, 'graph database')],
   ])('adding a %s filter reports one event of that type', (type, after) => {
     expect(filterAddedEvents(EMPTY_FILTER, after, 'bar')).toEqual([{ name: 'filter_added', type, source: 'bar', active: '1' }]);
   });

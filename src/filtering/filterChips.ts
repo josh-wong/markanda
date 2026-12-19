@@ -1,12 +1,12 @@
 import type { FrontmatterScalar } from '../indexing/frontmatterValues';
 import { HYGIENE_LABELS } from './hygiene';
-import type { FilterState, FrontmatterCondition } from './filterState';
+import { normalizePhrase, type FilterState, type FrontmatterCondition } from './filterState';
 
 export interface FilterChip {
   /** Stable while the chip stays in the filter, so React can key on it. */
   id: string;
   /** Which part of the filter the chip comes from. */
-  facet: 'folder' | 'tag' | 'frontmatter' | 'date' | 'words' | 'hygiene';
+  facet: 'folder' | 'tag' | 'frontmatter' | 'date' | 'words' | 'hygiene' | 'phrase';
   label: string;
   /** The filter with only this chip's choice taken out. */
   removeFrom(filter: FilterState): FilterState;
@@ -55,6 +55,14 @@ export function describeFilterChips(filter: FilterState): FilterChip[] {
   if (filter.hygiene) {
     chips.push({ id: `hygiene:${filter.hygiene}`, facet: 'hygiene', label: HYGIENE_LABELS[filter.hygiene], removeFrom: removeHygiene });
   }
+  for (const phrase of filter.phrases ?? []) {
+    chips.push({
+      id: `phrase:${normalizePhrase(phrase)}`,
+      facet: 'phrase',
+      label: `Phrase: ${phrase}`,
+      removeFrom: (current) => removePhrase(current, phrase),
+    });
+  }
   return chips;
 }
 
@@ -78,6 +86,14 @@ function removeHygiene(filter: FilterState): FilterState {
   const rest = { ...filter };
   delete rest.hygiene;
   return rest;
+}
+
+/** Drops the `phrases` property with its last phrase, so the filter compares equal to one that never had any. */
+function removePhrase(filter: FilterState, phrase: string): FilterState {
+  const rest = { ...filter };
+  delete rest.phrases;
+  const kept = (filter.phrases ?? []).filter((candidate) => normalizePhrase(candidate) !== normalizePhrase(phrase));
+  return kept.length > 0 ? { ...rest, phrases: kept } : rest;
 }
 
 function removeWords(filter: FilterState): FilterState {

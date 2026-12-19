@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
-import { useAppStore } from '../appStore';
+import { selectReadyPhraseIndex, useAppStore } from '../appStore';
 import {
   addFolder,
   addFrontmatterPresence,
@@ -86,11 +86,12 @@ function useFacetMatch(facet: Facet) {
   const filterEngine = useAppStore((state) => state.scan.filterEngine);
   const indexGeneration = useAppStore((state) => state.scan.indexGeneration);
   const filter = useAppStore((state) => state.filter);
+  const phraseIndex = useAppStore(selectReadyPhraseIndex);
   // A `{ fmKey }` facet is a new object every render, so the memo keys on its text.
   const facetId = typeof facet === 'object' ? `fm:${facet.fmKey}` : facet;
   // The index changes in place during a scan, so only the generation tells the dialog to count again.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  return useMemo(() => ({ filterEngine, matched: filterEngine.match(withoutFacet(filter, facet)) }), [filterEngine, indexGeneration, filter, facetId]);
+  return useMemo(() => ({ filterEngine, matched: filterEngine.match(withoutFacet(filter, facet)) }), [filterEngine, indexGeneration, phraseIndex, filter, facetId]);
 }
 
 function useApplyFilter(onDone: () => void): (change: (filter: FilterState) => FilterState) => void {
@@ -148,13 +149,14 @@ function FrontmatterKeyChoice({ onChooseKey }: { onChooseKey: (key: string) => v
   const filterEngine = useAppStore((state) => state.scan.filterEngine);
   const indexGeneration = useAppStore((state) => state.scan.indexGeneration);
   const filter = useAppStore((state) => state.filter);
+  const phraseIndex = useAppStore(selectReadyPhraseIndex);
   const options = useMemo(
     () =>
       filterEngine
         .aggregate('frontmatterKeyCounts', filterEngine.match(filter))
         .map(({ key, noteCount }) => ({ id: key, label: key, noteCount })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [filterEngine, indexGeneration, filter],
+    [filterEngine, indexGeneration, phraseIndex, filter],
   );
   return <FacetList searchLabel="Search frontmatter keys" options={options} onChoose={onChooseKey} />;
 }

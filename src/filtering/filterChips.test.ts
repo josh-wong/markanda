@@ -103,3 +103,28 @@ describe('the hygiene chip', () => {
     expect(chip?.removeFrom(filter)).toEqual({ ...EMPTY_FILTER, folders: ['Daily'] });
   });
 });
+
+describe('phrase chips', () => {
+  test('each phrase gets its own chip that names it', () => {
+    const filter = { ...EMPTY_FILTER, phrases: ['graph database', 'open question'] };
+
+    expect(describeFilterChips(filter).map(({ facet, label }) => [facet, label])).toEqual([
+      ['phrase', 'Phrase: graph database'],
+      ['phrase', 'Phrase: open question'],
+    ]);
+  });
+
+  test('removing a phrase keeps the other phrases', () => {
+    const filter = { ...EMPTY_FILTER, phrases: ['graph database', 'open question'] };
+    const chip = describeFilterChips(filter).find(({ label }) => label === 'Phrase: graph database');
+
+    expect(chip?.removeFrom(filter).phrases).toEqual(['open question']);
+  });
+
+  test('removing the last phrase leaves a filter equal to one that never had a phrase', () => {
+    const filter = { ...EMPTY_FILTER, folders: ['Daily'], phrases: ['graph database'] };
+    const chip = describeFilterChips(filter).find(({ facet }) => facet === 'phrase');
+
+    expect(chip?.removeFrom(filter)).toEqual({ ...EMPTY_FILTER, folders: ['Daily'] });
+  });
+});

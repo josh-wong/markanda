@@ -7,6 +7,9 @@ export const MIN_PHRASE_OCCURRENCES = 3;
 
 /** The phrases that survived pruning, with each note's counts of them. It lives in memory only and is never cached. */
 export class PhraseIndex {
+  // Built on the first lookup, since only a phrase filter needs it.
+  private phraseIdsByPhrase: Map<string, number> | null = null;
+
   constructor(
     private readonly phrases: readonly string[],
     /** Per note id, pairs of `[phraseId, count, ...]` in phrase id order. Undefined for a note with no surviving phrase. */
@@ -25,9 +28,47 @@ export class PhraseIndex {
   vectorOf(noteId: number): Uint32Array {
     return this.vectors[noteId] ?? EMPTY_VECTOR;
   }
+
+  /**
+   * Ids of the notes whose vector holds the phrase, ascending. The phrase is compared as stored:
+   * lowercase words joined by single spaces. Empty for a phrase that did not survive pruning.
+   */
+  noteIdsUsing(phrase: string): number[] {
+    this.phraseIdsByPhrase ??= new Map(this.phrases.map((candidate, phraseId) => [candidate, phraseId]));
+    const phraseId = this.phraseIdsByPhrase.get(phrase);
+    if (phraseId === undefined) {
+      return [];
+    }
+    const noteIds: number[] = [];
+    this.vectors.forEach((vector, noteId) => {
+      if (vector && vectorHolds(vector, phraseId)) {
+        noteIds.push(noteId);
+      }
+    });
+    return noteIds;
+  }
 }
 
 const EMPTY_VECTOR = new Uint32Array(0);
+
+/** Binary search over the even positions, which hold phrase ids in ascending order. */
+function vectorHolds(vector: Uint32Array, phraseId: number): boolean {
+  let low = 0;
+  let high = vector.length / 2 - 1;
+  while (low <= high) {
+    const middle = (low + high) >> 1;
+    const middleId = vector[middle * 2] as number;
+    if (middleId === phraseId) {
+      return true;
+    }
+    if (middleId < phraseId) {
+      low = middle + 1;
+    } else {
+      high = middle - 1;
+    }
+  }
+  return false;
+}
 
 /** How many distinct phrases the builder holds before it drops the ones seen only once (about 100 MB). */
 const MAX_PHRASES_BEFORE_COMPACTION = 500_000;

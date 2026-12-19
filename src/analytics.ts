@@ -20,7 +20,7 @@ export const EVENT_LABELS = {
     tab: ['overview', 'time', 'frontmatter', 'tags', 'words', 'links', 'content', 'hygiene', 'notes'],
   },
   filter_added: {
-    type: ['folder', 'tag', 'frontmatter', 'date', 'length', 'hygiene', 'text'],
+    type: ['folder', 'tag', 'frontmatter', 'date', 'length', 'hygiene', 'text', 'phrase'],
     source: ['bar', 'chart'],
     // Text, not numbers: gtag.js sends a number as a separate parameter type, which would split the dimension.
     active: ['1', '2', '3', '4', '5+'],

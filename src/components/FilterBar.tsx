@@ -14,6 +14,9 @@ export function FilterBar() {
   // Counts follow `indexGeneration` through the match, so they grow as batches arrive.
   const matchedCount = useMatchedNotes().ids.size;
   const chips = describeFilterChips(filter);
+  const phraseStatus = useAppStore((state) => state.scan.phrases.status);
+  // A phrase filter matches no note until its phrases are built, so the count would read as a real 0.
+  const isWaitingForPhrases = (filter.phrases?.length ?? 0) > 0 && (phraseStatus === 'off' || phraseStatus === 'building');
 
   return (
     <section aria-label="Filters" className="filter-bar">
@@ -40,7 +43,13 @@ export function FilterBar() {
       <span className="filter-spacer" />
       {/* The count changes on every parsed batch, so a scan would otherwise be announced over and over. */}
       <span role="status" aria-live={isScanning ? 'off' : 'polite'} className="match-count">
-        <strong>{matchedCount.toLocaleString('en')}</strong> of {totalCount.toLocaleString('en')} notes match
+        {isWaitingForPhrases ? (
+          'Reading notes for the phrase filter'
+        ) : (
+          <>
+            <strong>{matchedCount.toLocaleString('en')}</strong> of {totalCount.toLocaleString('en')} notes match
+          </>
+        )}
       </span>
       {isFilterApplied(filter) && (
         // The file-dates toggle lives on the Time tab and has no chip, so clearing the chips leaves it as it is.

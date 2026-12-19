@@ -37,7 +37,10 @@ export interface OpenedFolder {
   dialect: Dialect;
 }
 
-/** Phrases of the finished scan. They are built on request and live in memory only, so a new scan starts with none. */
+/**
+ * Phrases of the finished scan. They are built while the Words view shows them or a phrase filter needs
+ * them, and live in memory only, so a new scan starts with none.
+ */
 export type PhraseState =
   | { status: 'off' }
   | { status: 'building'; filesParsed: number; filesTotal: number }
@@ -68,6 +71,11 @@ export interface ScanState {
   oversizedCount: number;
   error: string | null;
   phrases: PhraseState;
+}
+
+/** The phrase index the filter engine matches phrases against, for hooks that memoise a match on it. */
+export function selectReadyPhraseIndex(state: { scan: ScanState }): PhraseIndex | null {
+  return state.scan.phrases.status === 'ready' ? state.scan.phrases.index : null;
 }
 
 /** A scan state with a new, empty index that interns into the vocabulary. */
@@ -132,7 +140,8 @@ interface AppState {
   setHideStopwords: (hideStopwords: boolean) => void;
   /**
    * The Words view's phrase switch, off until asked because phrases cost a second read of every file and memory
-   * for the whole folder. Turning it on builds them once the scan is done; turning it off frees them.
+   * for the whole folder. Turning it on builds them once the scan is done; turning it off frees them unless a
+   * phrase filter still needs them.
    */
   showPhrases: boolean;
   setShowPhrases: (showPhrases: boolean) => void;
@@ -205,6 +214,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   setFilter: (filter, source) => {
     filterAddedEvents(get().filter, filter, source).forEach(track);
     set({ filter });
+    updatePhraseBuild();
   },
   setIncludeFileDates: (includeFileDates) => {
     // Turning it off is a return to the default, not a use of the feature.
@@ -221,6 +231,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       set({ filterLink, linkNotice: null });
     } else if (filterLink.folderName === openedFolder.source.rootName) {
       set({ filter: filterLink.filter, filterLink: null, linkNotice: null });
+      updatePhraseBuild();
     } else {
       set({ filterLink, linkNotice: noticeForOtherFolder(filterLink, openedFolder.source.rootName) });
     }
@@ -239,7 +250,10 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ savedViews: views });
     return isStored;
   },
-  applySavedView: (view) => set({ filter: view.filter }),
+  applySavedView: (view) => {
+    set({ filter: view.filter });
+    updatePhraseBuild();
+  },
   deleteView: (name) => {
     const { openedFolder, savedViews } = get();
     if (!openedFolder) {
@@ -254,12 +268,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   showPhrases: false,
   setShowPhrases: (showPhrases) => {
     set({ showPhrases });
-    if (showPhrases) {
-      startPhraseBuildWhenWanted();
-    } else {
-      runningPhraseBuild?.abort();
-      setPhrases(get().scan.noteIndex, { status: 'off' });
-    }
+    updatePhraseBuild();
   },
   themePreference: loadThemePreference(browserLocalStorage()),
   setThemePreference: (preference) => {
@@ -439,7 +448,7 @@ async function scanFolder({ source, files, dialect }: OpenedFolder): Promise<voi
       if (plan.target) {
         void noteCache.saveScan(plan.target, noteIndex.notes);
       }
-      startPhraseBuildWhenWanted();
+      updatePhraseBuild();
       if (unreportedSources.delete(source)) {
         track({
           name: 'folder_opened',
@@ -472,19 +481,34 @@ function parseOptionsFor(dialect: Dialect, scanSettings: ScanSettings): ParseOpt
   };
 }
 
-/** Publishes phrase state only while `noteIndex` still belongs to the scan on screen, so a build that lost its scan changes nothing. */
+/**
+ * Publishes phrase state, and hands a ready index to the filter engine, only while `noteIndex` still
+ * belongs to the scan on screen, so a build that lost its scan changes nothing.
+ */
 function setPhrases(noteIndex: NoteIndex, phrases: PhraseState): void {
   const { scan } = useAppStore.getState();
   if (scan.noteIndex === noteIndex) {
+    scan.filterEngine.setPhraseIndex(phrases.status === 'ready' ? phrases.index : null);
     useAppStore.setState({ scan: { ...scan, phrases } });
   }
 }
 
-/** Does nothing unless phrases are switched on, the scan is done and no phrases were built for it yet or the last build failed. */
-function startPhraseBuildWhenWanted(): void {
-  const { showPhrases, scan, openedFolder } = useAppStore.getState();
+/**
+ * Starts a phrase build when the Words view shows phrases or the filter has one, the scan is done and
+ * no phrases were built for it yet or the last build failed. Frees the phrases when neither wants them.
+ */
+function updatePhraseBuild(): void {
+  const { showPhrases, filter, scan, openedFolder } = useAppStore.getState();
+  const isWanted = showPhrases || (filter.phrases?.length ?? 0) > 0;
+  if (!isWanted) {
+    if (scan.phrases.status !== 'off') {
+      runningPhraseBuild?.abort();
+      setPhrases(scan.noteIndex, { status: 'off' });
+    }
+    return;
+  }
   const needsPhraseBuild = scan.phrases.status === 'off' || scan.phrases.status === 'failed';
-  if (showPhrases && scan.status === 'done' && needsPhraseBuild && openedFolder) {
+  if (scan.status === 'done' && needsPhraseBuild && openedFolder) {
     void buildPhrases(scan.noteIndex, openedFolder);
   }
 }

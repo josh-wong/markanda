@@ -1,5 +1,5 @@
 import { scalarKey, type FrontmatterScalar } from '../indexing/frontmatterValues';
-import type { FilterState } from './filterState';
+import { normalizePhrase, type FilterState } from './filterState';
 
 /** Each function returns a new filter and leaves its argument untouched. */
 
@@ -69,6 +69,16 @@ export function addTextWord(filter: FilterState, word: string): FilterState {
     return filter;
   }
   return { ...filter, text: [...words, ...newWords].join(' ') };
+}
+
+/** Narrows the filter to notes that use the phrase. The same filter comes back when it already has the phrase, whatever its letter case or spacing. */
+export function addPhrase(filter: FilterState, phrase: string): FilterState {
+  const phrases = filter.phrases ?? [];
+  const normalized = normalizePhrase(phrase);
+  if (normalized === '' || phrases.some((existing) => normalizePhrase(existing) === normalized)) {
+    return filter;
+  }
+  return { ...filter, phrases: [...phrases, phrase] };
 }
 
 /** Blank bounds are open. Two blank bounds remove the date filter. Bounds given in the wrong order swap, as ISO dates sort as text. */
