@@ -99,6 +99,8 @@ test('with analytics allowed, Google receives only fixed labels and the fixed pa
 
   await page.goto(PAGE_WITH_QUERY_AND_HASH);
   await useTrackedControls(page);
+  // The app has replaced the marker hash with its own link of the filter, so the page really carries one while Google is checked.
+  await expect.poll(() => new URL(page.url()).hash).toMatch(/^#v1\./);
 
   // gtag.js batches events and sends them about five seconds after the first one.
   await expect
@@ -112,6 +114,7 @@ test('with analytics allowed, Google receives only fixed labels and the fixed pa
   for (const request of requests.filter((candidate) => COLLECTION_HOST.test(new URL(candidate.url).hostname))) {
     const query = new URL(request.url).searchParams;
     expect(query.get('dl'), 'page location').toBe('https://markanda.080f53.com/');
+    expect(request.url, 'no hash in the request').not.toContain('v1.');
     expect(query.get('dt'), 'page title').toBe('Markanda');
   }
   expect(policyViolations).toEqual([]);

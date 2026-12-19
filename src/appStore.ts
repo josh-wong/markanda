@@ -12,7 +12,9 @@ import {
 } from './ingestion/scanSettings';
 import { filterAddedEvents, type FilterSource } from './filtering/filterAddedEvents';
 import { createFilterEngine, type FilterEngine } from './filtering/filterEngine';
+import type { FilterLink } from './filtering/filterLink';
 import { EMPTY_FILTER, type FilterState } from './filtering/filterState';
+import { deleteSavedView, loadSavedViews, saveSavedView, type SavedView } from './filtering/savedViews';
 import { NoteIndex } from './indexing/noteIndex';
 import { Vocabulary } from './indexing/vocabulary';
 import { detectDialect, type Dialect } from './parsing/dialect';
@@ -89,6 +91,22 @@ interface AppState {
   setFilter: (filter: FilterState, source: FilterSource) => void;
   /** The file-dates toggle (F9): when on, file dates stand in for missing created dates in the Time view and the date filter. */
   setIncludeFileDates: (includeFileDates: boolean) => void;
+  /**
+   * The filter a link carried in the URL hash, waiting for a folder to be opened. The first
+   * folder opened takes it, whether or not its name matches.
+   */
+  filterLink: FilterLink | null;
+  /** Says why the link's filter was not applied. Null when there is nothing to say. */
+  linkNotice: string | null;
+  dismissLinkNotice: () => void;
+  /** The open folder's views, which are saved in local storage under the folder name. */
+  savedViews: SavedView[];
+  /** Saves the filter as a view of the open folder. Returns false when storage could not keep it, so it lasts for this visit only. */
+  saveCurrentView: (name: string) => boolean;
+  /** Replaces the filter with the view's. Reports no filter_added event: the choices were made earlier. */
+  applySavedView: (view: SavedView) => void;
+  /** Returns false when storage could not keep the removal, so the view comes back next visit. */
+  deleteView: (name: string) => boolean;
   /** The Words view's stopword toggle. Kept here, not in the view, so it survives a switch to another tab. */
   hideStopwords: boolean;
   setHideStopwords: (hideStopwords: boolean) => void;
@@ -166,6 +184,30 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
     set({ filter: { ...get().filter, includeFileDates } });
   },
+  filterLink: null,
+  linkNotice: null,
+  dismissLinkNotice: () => set({ linkNotice: null }),
+  savedViews: [],
+  saveCurrentView: (name) => {
+    const { openedFolder, filter } = get();
+    if (!openedFolder) {
+      return false;
+    }
+    const { views, isStored } = saveSavedView(browserLocalStorage(), openedFolder.source.rootName, { name, filter });
+    track({ name: 'feature_used', feature: 'save_view' });
+    set({ savedViews: views });
+    return isStored;
+  },
+  applySavedView: (view) => set({ filter: view.filter }),
+  deleteView: (name) => {
+    const { openedFolder } = get();
+    if (!openedFolder) {
+      return false;
+    }
+    const { views, isStored } = deleteSavedView(browserLocalStorage(), openedFolder.source.rootName, name);
+    set({ savedViews: views });
+    return isStored;
+  },
   hideStopwords: true,
   setHideStopwords: (hideStopwords) => set({ hideStopwords }),
   themePreference: loadThemePreference(browserLocalStorage()),
@@ -223,8 +265,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         if (isOpenUnreported) {
           unreportedSources.add(source);
         }
-        // A filter names folders, tags and keys of one folder, so another folder starts unfiltered.
-        set({ openedFolder, isOpenedFolderStale: false, ...(isRescan ? {} : { filter: EMPTY_FILTER, openNotePath: null }) });
+        set({ openedFolder, isOpenedFolderStale: false, ...(isRescan ? {} : stateForNewFolder(source.rootName, get().filterLink)) });
         void scanFolder(openedFolder);
       }
     } catch (error) {
@@ -243,6 +284,31 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
   reportOpenFolderError: (message) => set({ openFolderError: message }),
 }));
+
+/**
+ * A filter names folders, tags and keys of one folder, so another folder starts unfiltered,
+ * unless a link made for a folder of this name is waiting. A link for another folder is
+ * dropped with a notice, since its filters would match nothing here.
+ */
+function stateForNewFolder(folderName: string, filterLink: FilterLink | null): Partial<AppState> {
+  const fresh = {
+    filter: EMPTY_FILTER,
+    openNotePath: null,
+    filterLink: null,
+    linkNotice: null,
+    savedViews: loadSavedViews(browserLocalStorage(), folderName),
+  };
+  if (filterLink === null) {
+    return fresh;
+  }
+  if (filterLink.folderName === folderName) {
+    return { ...fresh, filter: filterLink.filter };
+  }
+  return {
+    ...fresh,
+    linkNotice: `That link was made for the folder "${filterLink.folderName}", so its filters were not applied to "${folderName}". Open "${filterLink.folderName}" and use the link again.`,
+  };
+}
 
 const SOURCE_KIND_LABELS: Record<FileSourceKind, EventLabel<'folder_opened', 'method'>> = {
   picker: 'picker',

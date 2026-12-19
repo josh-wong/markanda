@@ -1,0 +1,120 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { openFixtureThroughFolderInput } from './openFolder';
+
+async function openObsidianFixture(page: Page, url = '/') {
+  await page.goto(url);
+  await openFixtureThroughFolderInput(page, 'obsidian');
+  await expect(page.getByText('Parsed 4 notes.')).toBeVisible();
+}
+
+function appliedFilters(page: Page) {
+  return page.getByRole('list', { name: 'Applied filters' }).getByRole('listitem');
+}
+
+async function addDailyFolderFilter(page: Page) {
+  await page.getByRole('button', { name: 'Add folder Daily to the filter' }).first().click();
+  await expect(appliedFilters(page)).toHaveText([/Folder: Daily/]);
+}
+
+function viewsDialog(page: Page) {
+  return page.getByRole('dialog', { name: 'Views' });
+}
+
+test('the hash holds a versioned copy of the filter while a filter is applied and goes away when it is cleared', async ({ page }) => {
+  await openObsidianFixture(page);
+
+  await addDailyFolderFilter(page);
+  await expect.poll(() => new URL(page.url()).hash).toMatch(/^#v1\.[A-Za-z0-9_-]+$/);
+  expect(page.url()).not.toContain('Daily');
+
+  await page.getByRole('button', { name: 'Clear all' }).click();
+  await expect.poll(() => new URL(page.url()).hash).toBe('');
+});
+
+test('opening a copied link in a new tab and loading the same folder restores the filters', async ({ page, context }) => {
+  await openObsidianFixture(page);
+  await addDailyFolderFilter(page);
+  await expect.poll(() => new URL(page.url()).hash).not.toBe('');
+  const link = page.url();
+
+  const newTab = await context.newPage();
+  await openObsidianFixture(newTab, link);
+
+  await expect(appliedFilters(newTab)).toHaveText([/Folder: Daily/]);
+});
+
+test('opening a link and loading another folder shows a notice and applies no filters', async ({ page, context }) => {
+  await openObsidianFixture(page);
+  await addDailyFolderFilter(page);
+  await expect.poll(() => new URL(page.url()).hash).not.toBe('');
+  const link = page.url();
+
+  const newTab = await context.newPage();
+  await newTab.goto(link);
+  await openFixtureThroughFolderInput(newTab, 'plain');
+
+  await expect(newTab.getByRole('status').filter({ hasText: 'That link was made for the folder "obsidian"' })).toBeVisible();
+  await expect(appliedFilters(newTab)).toHaveCount(0);
+});
+
+test('Copy view link puts a link that restores the filter on the clipboard', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await openObsidianFixture(page);
+  await addDailyFolderFilter(page);
+
+  await page.getByRole('button', { name: 'Views' }).click();
+  await viewsDialog(page).getByRole('button', { name: 'Copy view link' }).click();
+  await expect(viewsDialog(page).getByRole('status')).toContainText('Link copied');
+  const copiedLink = await page.evaluate(() => navigator.clipboard.readText());
+
+  const newTab = await context.newPage();
+  await openObsidianFixture(newTab, copiedLink);
+  await expect(appliedFilters(newTab)).toHaveText([/Folder: Daily/]);
+});
+
+test('a saved view survives a reload and applies its filter', async ({ page }) => {
+  await openObsidianFixture(page);
+  await addDailyFolderFilter(page);
+  await page.getByRole('button', { name: 'Views' }).click();
+  await viewsDialog(page).getByLabel('Name for this view').fill('Daily only');
+  await viewsDialog(page).getByRole('button', { name: 'Save view' }).click();
+  await expect(viewsDialog(page).getByRole('status')).toHaveText('Saved "Daily only".');
+
+  await page.goto('/');
+  await openFixtureThroughFolderInput(page, 'obsidian');
+  await expect(page.getByText('Parsed 4 notes.')).toBeVisible();
+  await expect(appliedFilters(page)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Views' }).click();
+  await viewsDialog(page).getByRole('button', { name: 'Apply view: Daily only' }).click();
+
+  await expect(appliedFilters(page)).toHaveText([/Folder: Daily/]);
+});
+
+test('a deleted view is gone after a reload', async ({ page }) => {
+  await openObsidianFixture(page);
+  await addDailyFolderFilter(page);
+  await page.getByRole('button', { name: 'Views' }).click();
+  await viewsDialog(page).getByLabel('Name for this view').fill('Daily only');
+  await viewsDialog(page).getByRole('button', { name: 'Save view' }).click();
+  await viewsDialog(page).getByRole('button', { name: 'Delete view: Daily only' }).click();
+
+  await page.goto('/');
+  await openFixtureThroughFolderInput(page, 'obsidian');
+  await expect(page.getByText('Parsed 4 notes.')).toBeVisible();
+  await page.getByRole('button', { name: 'Views' }).click();
+
+  await expect(viewsDialog(page).getByText('No saved views for this folder yet.')).toBeVisible();
+});
+
+test('the open Views dialog passes axe', async ({ page }) => {
+  await openObsidianFixture(page);
+  await addDailyFolderFilter(page);
+  await page.getByRole('button', { name: 'Views' }).click();
+  await viewsDialog(page).getByLabel('Name for this view').fill('Daily only');
+  await viewsDialog(page).getByRole('button', { name: 'Save view' }).click();
+
+  const results = await new AxeBuilder({ page }).analyze();
+
+  expect(results.violations).toEqual([]);
+});

@@ -1004,3 +1004,17 @@ dialog .consent-panel {
 .link-table th.heading-level-row {
   padding-left: 1rem;
 }
+
+.saved-views {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.saved-views li {
+  display: contents;
+}

@@ -61,6 +61,8 @@ export function App() {
   const openFolderError = useAppStore((state) => state.openFolderError);
   const dismissOpenFolderError = useAppStore((state) => state.dismissOpenFolderError);
   const isStale = useAppStore((state) => state.isOpenedFolderStale);
+  const linkNotice = useAppStore((state) => state.linkNotice);
+  const dismissLinkNotice = useAppStore((state) => state.dismissLinkNotice);
   const scan = useAppStore((state) => state.scan);
   // Read once, so the panel stays to show the result after the visitor chooses.
   const [asksForConsent] = useState(shouldAskForConsent);
@@ -77,6 +79,14 @@ export function App() {
             {isStale && ' The notes shown are from the last scan that worked.'}
           </span>
           <button type="button" onClick={dismissOpenFolderError}>
+            Dismiss
+          </button>
+        </div>
+      )}
+      {linkNotice && (
+        <div role="status" className="error-banner">
+          <span>{linkNotice}</span>
+          <button type="button" onClick={dismissLinkNotice}>
             Dismiss
           </button>
         </div>

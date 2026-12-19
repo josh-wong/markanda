@@ -4,6 +4,7 @@ import { startAnalyticsIfAllowed } from './analytics';
 import { App } from './App';
 import { useAppStore } from './appStore';
 import { applyThemePreference } from './theme';
+import { syncFilterWithUrlHash } from './urlHashSync';
 import './styles.css';
 
 const rootElement = document.getElementById('root');
@@ -13,6 +14,7 @@ if (!rootElement) {
 
 applyThemePreference(useAppStore.getState().themePreference);
 startAnalyticsIfAllowed();
+syncFilterWithUrlHash();
 
 createRoot(rootElement).render(
   <StrictMode>

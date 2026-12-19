@@ -27,10 +27,17 @@
         browser. They aren't sent to this site, to Google or to anyone else, and Markanda never changes your notes.
       </p>
       <p>
-        The site stores three settings in your browser's local storage: your theme, your scan settings (the folders to
-        ignore and the frontmatter keys for dates) and your analytics choice with the date you made it. These settings
-        never leave your device. If your browser blocks storage, Markanda still works, and your choices last for the
-        current visit only.
+        The site stores four things in your browser's local storage: your theme, your scan settings (the folders to
+        ignore and the frontmatter keys for dates), your analytics choice with the date you made it, and the views you
+        save. A saved view holds a name you chose and its filters, such as folder names, tags and search text, under the
+        name of the folder. These settings never leave your device. If your browser blocks storage, Markanda still
+        works, and your choices last for the current visit only.
+      </p>
+      <p>
+        While a filter is applied, the page address ends in a hash that holds a compressed copy of the filter and the
+        folder name, so you can copy the address as a link. The hash never contains note text, and the browser doesn't
+        send it to any server. Anyone you share a link with can read the filter values and folder name in it, so
+        share it with care. Analytics never receives the hash.
       </p>
       <p>
         So that a folder you open again loads faster, Markanda keeps a cache in your browser's IndexedDB storage. For
