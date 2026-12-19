@@ -83,17 +83,17 @@ describe('saved views', () => {
   });
 
   test('blocked storage keeps the view for this visit and says it was not stored', () => {
-    const result = saveSavedView(undefined, 'Notes', { name: 'Drafts', filter: DRAFTS });
+    const blockedStorageSave = saveSavedView(undefined, 'Notes', { name: 'Drafts', filter: DRAFTS });
 
-    expect(result).toEqual({ views: [{ name: 'Drafts', filter: DRAFTS }], isStored: false });
+    expect(blockedStorageSave).toEqual({ views: [{ name: 'Drafts', filter: DRAFTS }], isStored: false });
   });
 
   test('a view kept for this visit only survives the next save', () => {
     const drafts = { name: 'Drafts', filter: DRAFTS };
 
-    const result = saveSavedView(undefined, 'Notes', { name: 'Short', filter: SHORT }, [drafts]);
+    const saveWithDraftsKept = saveSavedView(undefined, 'Notes', { name: 'Short', filter: SHORT }, [drafts]);
 
-    expect(result.views).toEqual([drafts, { name: 'Short', filter: SHORT }]);
+    expect(saveWithDraftsKept.views).toEqual([drafts, { name: 'Short', filter: SHORT }]);
   });
 
   test('a view kept for this visit only survives deleting another view', () => {
@@ -107,9 +107,9 @@ describe('saved views', () => {
     const storage = createStorage();
     saveSavedView(storage, 'Notes', { name: 'Drafts', filter: DRAFTS });
 
-    const result = saveSavedView(storage, 'Notes', { name: 'Short', filter: SHORT }, [{ name: 'Drafts', filter: DRAFTS }]);
+    const saveWithDraftsShown = saveSavedView(storage, 'Notes', { name: 'Short', filter: SHORT }, [{ name: 'Drafts', filter: DRAFTS }]);
 
-    expect(result.views.map((view) => view.name)).toEqual(['Drafts', 'Short']);
+    expect(saveWithDraftsShown.views.map((view) => view.name)).toEqual(['Drafts', 'Short']);
   });
 
   test('full storage says the view was not stored', () => {
