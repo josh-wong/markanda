@@ -51,7 +51,9 @@ function withOptionalFacets(filter: FilterState, record: Record<string, unknown>
     }
     const min = typeof words.min === 'number' && Number.isFinite(words.min) ? words.min : undefined;
     const max = typeof words.max === 'number' && Number.isFinite(words.max) ? words.max : undefined;
-    filter.words = { ...(min !== undefined && { min }), ...(max !== undefined && { max }) };
+    if (min !== undefined || max !== undefined) {
+      filter.words = { ...(min !== undefined && { min }), ...(max !== undefined && { max }) };
+    }
   }
   if (record.hygiene !== undefined) {
     const flag = HYGIENE_FLAGS.find((candidate) => candidate === record.hygiene);

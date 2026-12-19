@@ -121,4 +121,11 @@ describe('a hash that is not a usable link', () => {
 
     expect((await decodeFilterLink(fragment))?.filter.words).toEqual({ max: 40 });
   });
+
+  test('a word range with no usable bound is left out, so it shows no empty chip', async () => {
+    const filter = { ...EMPTY_FILTER, words: { min: Number.NaN, max: Number.POSITIVE_INFINITY } };
+    const fragment = await encodeLink({ folderName: 'n', filter });
+
+    expect((await decodeFilterLink(fragment))?.filter).toEqual(EMPTY_FILTER);
+  });
 });
