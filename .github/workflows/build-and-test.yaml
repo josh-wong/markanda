@@ -1,8 +1,9 @@
 # build-and-test.yaml
 #
-# Builds the Vite app and runs the Vitest suite through the `build` and
-# `test` scripts, then runs the Playwright suite through `test:e2e`. A third
-# job checks the note index and filter engine against the performance budget.
+# Builds the Vite app and runs the Vitest unit tests through the `build` and
+# `test` scripts, then runs the component tests and the Playwright suite, which
+# both need Chromium, through `test:components` and `test:e2e`. A third job
+# checks the note index and filter engine against the performance budget.
 name: Build and test
 
 on:
@@ -68,6 +69,9 @@ jobs:
 
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
+
+      - name: Run component tests
+        run: npm run test:components
 
       - name: Run end-to-end tests
         run: npm run test:e2e
