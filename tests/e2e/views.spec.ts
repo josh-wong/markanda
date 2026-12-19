@@ -114,6 +114,20 @@ test('a saved view survives a reload and applies its filter', async ({ page }) =
   await expect(appliedFilters(page)).toHaveText([/Folder: Daily/]);
 });
 
+test('saving under a name that is already saved says it replaced that view', async ({ page }) => {
+  await openObsidianFixture(page);
+  await addDailyFolderFilter(page);
+  await page.getByRole('button', { name: 'Views' }).click();
+  await viewsDialog(page).getByLabel('Name for this view').fill('Daily only');
+  await viewsDialog(page).getByRole('button', { name: 'Save view' }).click();
+
+  await viewsDialog(page).getByLabel('Name for this view').fill('Daily only');
+  await viewsDialog(page).getByRole('button', { name: 'Save view' }).click();
+
+  await expect(viewsDialog(page).getByRole('status')).toHaveText('Replaced the view "Daily only" with the filters on screen.');
+  await expect(viewsDialog(page).getByRole('button', { name: 'Apply view: Daily only' })).toHaveCount(1);
+});
+
 test('a deleted view is gone after a reload', async ({ page }) => {
   await openObsidianFixture(page);
   await addDailyFolderFilter(page);

@@ -25,13 +25,11 @@ export function ViewsDialog() {
 
   function saveView(event: FormEvent) {
     event.preventDefault();
+    const isReplacement = savedViews.some((view) => view.name === trimmedName);
     const isStored = saveCurrentView(trimmedName);
+    const savedMessage = isReplacement ? `Replaced the view "${trimmedName}" with the filters on screen` : `Saved "${trimmedName}"`;
     setViewName('');
-    setStatus(
-      isStored
-        ? `Saved "${trimmedName}".`
-        : `Saved "${trimmedName}" for this visit only: this browser would not store it.`,
-    );
+    setStatus(isStored ? `${savedMessage}.` : `${savedMessage} for this visit only: this browser would not store it.`);
   }
 
   function removeView(name: string) {
