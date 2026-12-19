@@ -72,7 +72,7 @@ export function ViewsDialog() {
         <h2 id="views-title">Views</h2>
         <p className="hint">
           A view is the set of filters on screen. Saved views stay in this browser, under the folder name. A link holds the
-          filter and the folder name only, never note text.
+          filters and the folder name, which can include tags and other words from your notes, so share it with care.
         </p>
 
         <form onSubmit={saveView}>

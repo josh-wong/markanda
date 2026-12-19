@@ -35,9 +35,11 @@
       </p>
       <p>
         While a filter is applied, the page address ends in a hash that holds a compressed copy of the filter and the
-        folder name, so you can copy the address as a link. The hash never contains note text, and the browser doesn't
-        send it to any server. Anyone you share a link with can read the filter values and folder name in it, so
-        share it with care. Analytics never receives the hash.
+        folder name, so you can copy the address as a link. The filter values can come from your notes, such as tags,
+        frontmatter values and search text, but the hash never holds the text of a note. Markanda doesn't send the hash
+        to any server, but your browser keeps the address in its history and may sync it if you use browser sync.
+        Anyone you share a link with can read the filter values and folder name in it, so share it with care.
+        Analytics never receives the hash.
       </p>
       <p>
         So that a folder you open again loads faster, Markanda keeps a cache in your browser's IndexedDB storage. For
