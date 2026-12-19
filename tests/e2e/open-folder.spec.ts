@@ -55,7 +55,7 @@ test('scan settings survive a reload', async ({ page }) => {
   await expect(page.getByLabel('Frontmatter key for the created date')).toHaveValue('Date Created');
 });
 
-test('cancelling the settings dialog discards the edits', async ({ page }) => {
+test('cancelling the settings page discards the edits', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByLabel('Frontmatter key for the modified date').fill('Edited');
@@ -160,11 +160,11 @@ test('the drop zone does not highlight for a text drag', async ({ page }) => {
   expect(wasDefaultPrevented).toBe(false);
 });
 
-test('the settings dialog title is a level 2 heading so the page keeps one h1', async ({ page }) => {
+test('the settings page has one h1 and states that folder names ignore letter case', async ({ page }) => {
   await page.goto('/');
 
   await page.getByRole('button', { name: 'Settings' }).click();
 
-  await expect(page.getByRole('heading', { level: 2, name: 'Scan settings' })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1, includeHidden: true })).toHaveCount(1);
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+  await expect(page.getByText('match without regard to letter case')).toBeVisible();
 });

@@ -1,6 +1,5 @@
 import { useAppStore, type ScanState } from '../appStore';
 import { nextThemePreference } from '../theme';
-import { ScanSettingsDialog } from './ScanSettingsDialog';
 import { useFolderChooser } from './useFolderChooser';
 
 const THEME_LABELS = { system: 'System', light: 'Light', dark: 'Dark' } as const;
@@ -29,6 +28,8 @@ export function TopBar() {
   const openSource = useAppStore((state) => state.openSource);
   const themePreference = useAppStore((state) => state.themePreference);
   const setThemePreference = useAppStore((state) => state.setThemePreference);
+  const isSettingsOpen = useAppStore((state) => state.isSettingsOpen);
+  const setSettingsOpen = useAppStore((state) => state.setSettingsOpen);
   const { chooseFolder, folderInput } = useFolderChooser();
 
   function rescan() {
@@ -66,7 +67,9 @@ export function TopBar() {
           {folderInput}
         </>
       )}
-      <ScanSettingsDialog />
+      <button type="button" aria-pressed={isSettingsOpen} onClick={() => setSettingsOpen(!isSettingsOpen)}>
+        Settings
+      </button>
       <button
         type="button"
         onClick={() => setThemePreference(nextThemePreference(themePreference))}

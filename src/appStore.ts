@@ -149,6 +149,9 @@ interface AppState {
   retryPhraseBuild: () => void;
   themePreference: ThemePreference;
   setThemePreference: (preference: ThemePreference) => void;
+  /** True while the settings page replaces the views. */
+  isSettingsOpen: boolean;
+  setSettingsOpen: (isSettingsOpen: boolean) => void;
   scanSettings: ScanSettings;
   /** Saves the settings and, if a folder is open, lists it again under the new rules. */
   updateScanSettings: (settings: ScanSettings) => Promise<void>;
@@ -282,6 +285,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     applyThemePreference(preference);
   },
 
+  isSettingsOpen: false,
+  setSettingsOpen: (isSettingsOpen) => set({ isSettingsOpen }),
   scanSettings: loadScanSettings(browserLocalStorage()),
   updateScanSettings: async (settings) => {
     saveScanSettings(browserLocalStorage(), settings);

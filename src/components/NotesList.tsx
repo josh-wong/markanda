@@ -1,6 +1,8 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { track } from '../analytics';
 import { useAppStore } from '../appStore';
+import { downloadText, notesToCsv, notesToJson } from '../export/exportNotes';
 import { useMatchedNotes } from '../useMatchedNotes';
 import {
   DEFAULT_NOTE_COLUMN_IDS,
@@ -20,6 +22,7 @@ export function NotesList() {
   const setOpenNotePath = useAppStore((state) => state.setOpenNotePath);
   const matched = useMatchedNotes();
   const filter = useAppStore((state) => state.filter);
+  const openedFolderName = useAppStore((state) => state.openedFolder?.source.rootName);
   const [sort, setSort] = useState<NoteSort>({ columnId: 'path', direction: 'ascending' });
   const [shownColumnIds, setShownColumnIds] = useState<readonly NoteColumnId[]>(DEFAULT_NOTE_COLUMN_IDS);
   const scrollBoxRef = useRef<HTMLDivElement>(null);
@@ -44,6 +47,18 @@ export function NotesList() {
     estimateSize: () => ROW_HEIGHT_PX,
     overscan: OVERSCAN_ROWS,
   });
+
+  function exportAs(format: 'csv' | 'json') {
+    const folderName = openedFolderName || 'notes';
+    if (format === 'csv') {
+      // The byte order mark makes Excel read the file as UTF-8.
+      downloadText(`${folderName}-notes.csv`, 'text/csv', `\uFEFF${notesToCsv(sortedNotes, NOTE_COLUMNS)}`);
+      track({ name: 'feature_used', feature: 'export_csv' });
+    } else {
+      downloadText(`${folderName}-notes.json`, 'application/json', notesToJson(sortedNotes, folderName));
+      track({ name: 'feature_used', feature: 'export_json' });
+    }
+  }
 
   function sortBy(columnId: NoteColumnId) {
     setSort((current) => ({
@@ -76,6 +91,14 @@ export function NotesList() {
       </fieldset>
       <p role="status">
         {sortedNotes.length.toLocaleString('en')} {sortedNotes.length === 1 ? 'note matches' : 'notes match'} the filter.
+      </p>
+      <p>
+        <button type="button" onClick={() => exportAs('csv')}>
+          Export CSV
+        </button>{' '}
+        <button type="button" onClick={() => exportAs('json')}>
+          Export JSON
+        </button>
       </p>
       <div ref={scrollBoxRef} role="table" aria-label="Notes" aria-rowcount={sortedNotes.length + 1} className="notes-table notes-scroll" tabIndex={0}>
         <div role="row" aria-rowindex={1} className="notes-row notes-header" style={{ gridTemplateColumns: gridTemplate, height: ROW_HEIGHT_PX }}>
