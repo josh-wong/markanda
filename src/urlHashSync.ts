@@ -34,7 +34,11 @@ async function writeHashFor(folderName: string, filter: FilterState): Promise<vo
   }
   if (writeId === latestWriteId) {
     // A filter too large for a link leaves no fragment, so the hash of an older filter does not stay behind.
-    window.history.replaceState(null, '', fragment === null ? `${pathname}${search}` : `${pathname}${search}#${fragment}`);
+    try {
+      window.history.replaceState(null, '', fragment === null ? `${pathname}${search}` : `${pathname}${search}#${fragment}`);
+    } catch {
+      // Safari throws once a page calls replaceState too often. The hash then lags the filter until the next change.
+    }
   }
 }
 
