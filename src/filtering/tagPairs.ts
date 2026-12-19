@@ -19,7 +19,7 @@ export const MIN_NOTES_PER_PAIR = 2;
  * A note's pairs grow with the square of its shared tags, so only its most widely shared tags are paired.
  * 20 tags make 190 pairs per note, which keeps 5,000 notes inside the filter time budget.
  */
-const MAX_PAIRED_TAGS_PER_NOTE = 20;
+export const MAX_PAIRED_TAGS_PER_NOTE = 20;
 
 /**
  * Counts each pair of different tags once per matching note that carries both, most shared first,

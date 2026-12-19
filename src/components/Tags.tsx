@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useAppStore } from '../appStore';
 import { addTag, addTagPair } from '../filtering/filterEdits';
-import { MIN_NOTES_PER_PAIR, type TagPair } from '../filtering/tagPairs';
+import { MAX_PAIRED_TAGS_PER_NOTE, MIN_NOTES_PER_PAIR, type TagPair } from '../filtering/tagPairs';
 import type { TagTreeNode } from '../filtering/tagTree';
 import { formatCount } from '../formatting/formatNumbers';
 import { useMatchedNotes } from '../useMatchedNotes';
@@ -114,7 +114,7 @@ export function Tags() {
       </section>
       <section className="panel" aria-labelledby="tag-pairs-title">
         <h2 id="tag-pairs-title">Tags used together</h2>
-        <p className="hint">Pairs of tags that appear together on at least {MIN_NOTES_PER_PAIR} notes, with the number of notes that carry both. A note with more than 20 shared tags counts only the 20 carried by the most notes, so a pair of rarer tags can show a lower count or be missing.</p>
+        <p className="hint">Pairs of tags that appear together on at least {MIN_NOTES_PER_PAIR} notes, with the number of notes that carry both. A note with more than {MAX_PAIRED_TAGS_PER_NOTE} shared tags counts only the {MAX_PAIRED_TAGS_PER_NOTE} carried by the most notes, so a pair of rarer tags can show a lower count or be missing.</p>
         {tagPairs.length === 0 ? (
           <p>No two tags appear together on at least {MIN_NOTES_PER_PAIR} notes.</p>
         ) : (
