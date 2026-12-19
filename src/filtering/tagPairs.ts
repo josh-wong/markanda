@@ -95,7 +95,8 @@ function distinctLowerTags(tags: readonly string[], parentSpellings: Map<string,
     for (let slash = tag.indexOf('/', 1); slash !== -1; slash = tag.indexOf('/', slash + 1)) {
       const parent = tag.slice(0, slash);
       const lowerParent = parent.toLowerCase();
-      if (isOnlySeparators(lowerParent)) {
+      // An empty segment (`a//b`) cuts a parent that ends in a slash, which no one wrote.
+      if (isOnlySeparators(lowerParent) || lowerParent.endsWith('/')) {
         continue;
       }
       lowerTags.add(lowerParent);

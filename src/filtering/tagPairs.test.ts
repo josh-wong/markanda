@@ -121,4 +121,10 @@ describe('tagPairs', () => {
 
     expect(pairs.flatMap((pair) => pair.tags)).not.toContain('/');
   });
+
+  test('leaves out the trailing-slash parent of a tag with an empty segment', () => {
+    const pairs = tagPairsOf([note('a.md', ['a//b', 'c']), note('b.md', ['a//b', 'c'])]);
+
+    expect(pairs.flatMap((pair) => pair.tags)).not.toContain('a/');
+  });
 });
