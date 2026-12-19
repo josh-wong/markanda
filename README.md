@@ -36,7 +36,8 @@ The planning documents describe what Markanda will do and how it will be built.
 Install dependencies with `npm ci`, then use these scripts.
 
 - `npm run dev` starts the Vite dev server.
-- `npm run lint`, `npm run build` and `npm test` are the checks that CI runs.
+- `npm run lint`, `npm run build` and `npm test` are the checks that CI runs. `npm test` runs the unit tests in Node.
+- `npm run test:components` renders React components in Chromium and tests them through the page, for screen states that the end-to-end tests cannot reach easily. Component test files end in `.component.test.tsx`. CI runs them too. Run `npx playwright install chromium` once first.
 - `npm run test:e2e` runs the Playwright tests in Chromium. Run `npx playwright install chromium` once first. The analytics tests also build the hosted variant and download Google's gtag.js script, so they need network access. Their collection requests are answered locally and never reach Google.
 - `npm run bench:generate` writes synthetic folders of 1,000, 5,000 and 20,000 notes to `bench-output/`, which git ignores.
 - `npm run bench:index` builds the note index from those folders and applies filters to it, and fails when either step is over the performance budget. CI runs it too.
