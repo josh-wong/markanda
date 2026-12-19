@@ -30,4 +30,3 @@ export function LinkPanel({ id, title, hint, children }: { id: string; title: st
     </section>
   );
 }
-
