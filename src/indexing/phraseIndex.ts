@@ -29,14 +29,27 @@ export class PhraseIndex {
 
 const EMPTY_VECTOR = new Uint32Array(0);
 
+/** How many distinct phrases the builder holds before it drops the ones seen only once (about 100 MB). */
+const MAX_PHRASES_BEFORE_COMPACTION = 500_000;
+
 /**
  * Collects the phrases of every batch, then prunes by global count. Phrases are interned as ids on
  * arrival, so the raw per-note string maps are freed batch by batch instead of all being held at once.
+ *
+ * Most distinct phrases of real prose are used once, so keeping them all until `finish` would hold
+ * several times what survives. Past `maxPhrasesBeforeCompaction` distinct phrases, a batch ends by
+ * dropping every phrase seen once so far. A phrase dropped that way and seen again later restarts
+ * its count, so a phrase near the threshold can be undercounted by one drop per compaction.
  */
 export class PhraseIndexBuilder {
   private vocabulary = new Vocabulary();
   private occurrencesByPhraseId: number[] = [];
   private readonly rawVectorsByPath = new Map<string, Uint32Array>();
+  private compactionThreshold: number;
+
+  constructor(private readonly maxPhrasesBeforeCompaction = MAX_PHRASES_BEFORE_COMPACTION) {
+    this.compactionThreshold = maxPhrasesBeforeCompaction;
+  }
 
   /** Notes without `phraseCounts` add nothing. */
   addBatch(parsedNotes: readonly ParsedNote[]): void {
@@ -54,6 +67,11 @@ export class PhraseIndexBuilder {
       }
       this.rawVectorsByPath.set(path, vector);
     }
+    if (this.vocabulary.size > this.compactionThreshold) {
+      this.dropPhrasesBelow(2);
+      // Without this, a folder whose phrases mostly repeat would compact after every batch.
+      this.compactionThreshold = Math.max(this.maxPhrasesBeforeCompaction, this.vocabulary.size * 2);
+    }
   }
 
   /**
@@ -62,25 +80,43 @@ export class PhraseIndexBuilder {
    * scan, is skipped. The builder is empty afterwards, so it can start a new folder.
    */
   finish(noteIndex: NoteIndex): PhraseIndex {
-    const survivingPhrases: string[] = [];
-    const newIdsByOldId = new Map<number, number>();
-    this.occurrencesByPhraseId.forEach((occurrences, oldId) => {
-      if (occurrences >= MIN_PHRASE_OCCURRENCES) {
-        newIdsByOldId.set(oldId, survivingPhrases.length);
-        survivingPhrases.push(this.vocabulary.termOf(oldId) as string);
-      }
-    });
+    this.dropPhrasesBelow(MIN_PHRASE_OCCURRENCES);
     const vectors: (Uint32Array | undefined)[] = new Array(noteIndex.noteCount);
-    for (const [path, rawVector] of this.rawVectorsByPath) {
+    for (const [path, vector] of this.rawVectorsByPath) {
       const note = noteIndex.noteAtPath(path);
       if (note) {
-        vectors[note.id] = prunedVector(rawVector, newIdsByOldId);
+        vectors[note.id] = vector;
       }
     }
+    const survivingPhrases = this.vocabulary.termsFrom(0);
     this.vocabulary = new Vocabulary();
     this.occurrencesByPhraseId = [];
     this.rawVectorsByPath.clear();
+    this.compactionThreshold = this.maxPhrasesBeforeCompaction;
     return new PhraseIndex(survivingPhrases, vectors);
+  }
+
+  /** Renumbers the surviving phrases from 0 and rewrites every vector to match, dropping vectors left empty. */
+  private dropPhrasesBelow(minOccurrences: number): void {
+    const survivingVocabulary = new Vocabulary();
+    const survivingOccurrences: number[] = [];
+    const newIdsByOldId = new Map<number, number>();
+    this.occurrencesByPhraseId.forEach((occurrences, oldId) => {
+      if (occurrences >= minOccurrences) {
+        newIdsByOldId.set(oldId, survivingVocabulary.intern(this.vocabulary.termOf(oldId) as string));
+        survivingOccurrences.push(occurrences);
+      }
+    });
+    for (const [path, rawVector] of this.rawVectorsByPath) {
+      const vector = prunedVector(rawVector, newIdsByOldId);
+      if (vector) {
+        this.rawVectorsByPath.set(path, vector);
+      } else {
+        this.rawVectorsByPath.delete(path);
+      }
+    }
+    this.vocabulary = survivingVocabulary;
+    this.occurrencesByPhraseId = survivingOccurrences;
   }
 }
 
