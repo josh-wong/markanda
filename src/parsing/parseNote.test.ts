@@ -316,4 +316,16 @@ describe('phrases', () => {
       ['graph database design', 1],
     ]);
   });
+
+  test('run across a link in the middle of a sentence', () => {
+    const phraseCounts = parseText('see [open source](https://example.com) tools', { collectPhrases: true }).phraseCounts;
+
+    expect([...(phraseCounts ?? [])]).toEqual([
+      ['see open', 1],
+      ['open source', 1],
+      ['see open source', 1],
+      ['source tools', 1],
+      ['open source tools', 1],
+    ]);
+  });
 });

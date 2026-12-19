@@ -54,8 +54,12 @@ describe('words around inline markup', () => {
     expect(proseOf(body)).toBe(`\n${expected}`);
   });
 
-  test('a link between two words still separates them', () => {
-    expect(proseOf('see[a link](https://example.com)here')).toBe('\nsee\na link\nhere');
+  test('a link between two words still separates them, on the same line', () => {
+    expect(proseOf('see[a link](https://example.com)here')).toBe('\nsee a link here');
+  });
+
+  test('a heading marker or a line ending between words still starts a new line', () => {
+    expect(proseOf('one\n\n# two')).toBe('\none\ntwo');
   });
 
   test('a line ending between emphasised words still separates them', () => {
