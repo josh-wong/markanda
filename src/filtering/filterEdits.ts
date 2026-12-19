@@ -13,6 +13,15 @@ export function addTag(filter: FilterState, tag: string, mode: 'any' | 'all'): F
   return { ...filter, tags: { mode, values: isPresent ? filter.tags.values : [...filter.tags.values, tag] } };
 }
 
+/**
+ * Adds both tags of a pair. An empty tag filter becomes "all of", so the notes shown carry both tags;
+ * a filter that already has tags keeps its mode, so the pair never turns an "any of" filter into a stricter one.
+ */
+export function addTagPair(filter: FilterState, firstTag: string, secondTag: string): FilterState {
+  const mode = filter.tags.values.length === 0 ? 'all' : filter.tags.mode;
+  return addTag(addTag(filter, firstTag, mode), secondTag, mode);
+}
+
 /** A second value of a key joins the first as one either-or choice, instead of becoming a condition no note can meet. */
 export function addFrontmatterValue(filter: FilterState, key: string, value: FrontmatterScalar): FilterState {
   const position = filter.fm.findIndex((condition) => condition.key === key && (condition.op === 'eq' || condition.op === 'in'));

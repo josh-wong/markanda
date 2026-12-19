@@ -4,6 +4,7 @@ import {
   addFrontmatterPresence,
   addFrontmatterValue,
   addTag,
+  addTagPair,
   addTextWord,
   withDateRange,
   withWordRange,
@@ -127,5 +128,17 @@ describe('withWordRange', () => {
 
   test('keeps a bound of zero', () => {
     expect(withWordRange(EMPTY_FILTER, '0', '').words).toEqual({ min: 0 });
+  });
+});
+
+describe('addTagPair', () => {
+  test('requires both tags when the filter has no tags yet', () => {
+    expect(addTagPair(EMPTY_FILTER, 'x', 'y').tags).toEqual({ mode: 'all', values: ['x', 'y'] });
+  });
+
+  test('keeps the "any of" mode of a filter that already has tags', () => {
+    const filter = addTag(addTag(EMPTY_FILTER, 'a', 'any'), 'b', 'any');
+
+    expect(addTagPair(filter, 'x', 'y').tags).toEqual({ mode: 'any', values: ['a', 'b', 'x', 'y'] });
   });
 });

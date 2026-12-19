@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useAppStore } from '../appStore';
-import { addTag } from '../filtering/filterEdits';
+import { addTag, addTagPair } from '../filtering/filterEdits';
 import type { TagPair } from '../filtering/tagPairs';
 import type { TagTreeNode } from '../filtering/tagTree';
 import { formatCount } from '../formatting/formatNumbers';
@@ -27,7 +27,7 @@ function TagButton({ tag }: { tag: string }) {
   );
 }
 
-/** Both tags are added in "all of" mode, because a pair is shown for the notes that carry both. */
+/** Both tags are added together; see `addTagPair` for which mode they get. */
 function TagPairButton({ pair: { tags } }: { pair: TagPair }) {
   const addToFilter = useAddToFilter();
   return (
@@ -36,7 +36,7 @@ function TagPairButton({ pair: { tags } }: { pair: TagPair }) {
       className="link-button value-name"
       title={`${tags[0]} and ${tags[1]}`}
       aria-label={`Add tags ${tags[0]} and ${tags[1]} to the filter`}
-      onClick={() => addToFilter((filter) => addTag(addTag(filter, tags[0], 'all'), tags[1], 'all'))}
+      onClick={() => addToFilter((filter) => addTagPair(filter, tags[0], tags[1]))}
     >
       {tags[0]} + {tags[1]}
     </button>
