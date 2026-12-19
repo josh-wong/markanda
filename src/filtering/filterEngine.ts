@@ -1,7 +1,7 @@
 import { scalarKey, scalarsOf, type FrontmatterScalar } from '../indexing/frontmatterValues';
 import type { NoteIndex } from '../indexing/noteIndex';
 import { countWords } from '../parsing/words';
-import { canonicalFilterKey, compareStrings, normalizeFilter, type FilterState, type NormalizedCondition, type NormalizedFilter } from './filterState';
+import { canonicalFilterKey, compareStrings, isOnlySeparators, normalizeFilter, type FilterState, type NormalizedCondition, type NormalizedFilter } from './filterState';
 import { summarizeFrontmatter } from './frontmatterKeyStats';
 import { complement, emptyIdSet, intersect, union, type IdSet } from './idSet';
 import { summarizeContent } from './contentSummary';
@@ -60,11 +60,6 @@ export interface FrontmatterKeyCount {
 export interface FrontmatterValueCount {
   value: FrontmatterScalar;
   noteCount: number;
-}
-
-/** A tag such as `/` has no name to show, and the tag tree leaves it out too. */
-function isOnlySeparators(tag: string): boolean {
-  return tag.replaceAll('/', '') === '';
 }
 
 /**

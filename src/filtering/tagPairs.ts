@@ -1,5 +1,5 @@
 import type { NoteIndex } from '../indexing/noteIndex';
-import { compareStrings } from './filterState';
+import { compareStrings, isOnlySeparators } from './filterState';
 import type { IdSet } from './idSet';
 
 export interface TagPair {
@@ -9,7 +9,7 @@ export interface TagPair {
   noteCount: number;
 }
 
-// A tag never contains a NUL, so it cannot blur where one tag ends and the next begins.
+// Tags containing this character are left out, so a tag cannot blur where one tag ends and the next begins.
 const PAIR_SEPARATOR = '\0';
 
 /** A pair on one note only repeats that note's tag list, so it is not listed. */
@@ -21,16 +21,27 @@ const MIN_NOTES_PER_PAIR = 2;
  * made only of separators are left out as in the tag counts. Returns [] when no two matching notes share a pair.
  */
 export function summarizeTagPairs(index: NoteIndex, ids: IdSet): TagPair[] {
-  const noteCountsByPair = new Map<string, number>();
+  const tagsByNote: string[][] = [];
+  const noteCountsByTag = new Map<string, number>();
   ids.forEach((id) => {
     const lowerTags = distinctLowerTags(index.notes[id]?.tags ?? []);
-    for (let first = 0; first < lowerTags.length; first++) {
-      for (let second = first + 1; second < lowerTags.length; second++) {
-        const pairKey = `${lowerTags[first]}${PAIR_SEPARATOR}${lowerTags[second]}`;
+    tagsByNote.push(lowerTags);
+    for (const lowerTag of lowerTags) {
+      noteCountsByTag.set(lowerTag, (noteCountsByTag.get(lowerTag) ?? 0) + 1);
+    }
+  });
+
+  // A pair cannot reach the minimum if either tag is rarer, so rare tags never become pair keys.
+  const noteCountsByPair = new Map<string, number>();
+  for (const lowerTags of tagsByNote) {
+    const sharedTags = lowerTags.filter((lowerTag) => (noteCountsByTag.get(lowerTag) ?? 0) >= MIN_NOTES_PER_PAIR);
+    for (let first = 0; first < sharedTags.length; first++) {
+      for (let second = first + 1; second < sharedTags.length; second++) {
+        const pairKey = `${sharedTags[first]}${PAIR_SEPARATOR}${sharedTags[second]}`;
         noteCountsByPair.set(pairKey, (noteCountsByPair.get(pairKey) ?? 0) + 1);
       }
     }
-  });
+  }
   return [...noteCountsByPair]
     .filter(([, noteCount]) => noteCount >= MIN_NOTES_PER_PAIR)
     .map(([pairKey, noteCount]): TagPair => {
@@ -47,6 +58,6 @@ export function summarizeTagPairs(index: NoteIndex, ids: IdSet): TagPair[] {
 
 /** Sorted, so a pair has one key whichever tag a note lists first. */
 function distinctLowerTags(tags: readonly string[]): string[] {
-  const lowerTags = new Set(tags.map((tag) => tag.toLowerCase()).filter((lowerTag) => lowerTag.replaceAll('/', '') !== ''));
+  const lowerTags = new Set(tags.map((tag) => tag.toLowerCase()).filter((lowerTag) => !isOnlySeparators(lowerTag) && !lowerTag.includes(PAIR_SEPARATOR)));
   return [...lowerTags].sort(compareStrings);
 }

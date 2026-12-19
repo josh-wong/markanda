@@ -62,6 +62,18 @@ describe('tagPairs', () => {
     expect(tagPairsOf([note('a.md', ['/', 'project']), note('b.md', ['/', 'project'])])).toEqual([]);
   });
 
+  test('leaves out a tag that contains the pair separator', () => {
+    const notes = [note('a.md', ['a\0b', 'c']), note('b.md', ['a\0b', 'c'])];
+
+    expect(tagPairsOf(notes)).toEqual([]);
+  });
+
+  test('still counts a shared pair when a note also carries tags no other note has', () => {
+    const rareTags = Array.from({ length: 50 }, (_, position) => `rare${position}`);
+
+    expect(tagPairsOf([note('a.md', ['a', 'b', ...rareTags]), note('b.md', ['a', 'b'])])).toEqual([{ tags: ['a', 'b'], noteCount: 2 }]);
+  });
+
   test('counts only the notes in the filter', () => {
     const notes = [note('Work/a.md', ['a', 'b']), note('Work/b.md', ['a', 'b']), note('Home/c.md', ['a', 'b'])];
 
