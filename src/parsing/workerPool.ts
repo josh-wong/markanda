@@ -1,13 +1,7 @@
 import type { SourceFile } from '../ingestion/fileSource';
-import { parseBatch, type BatchFile } from './parseBatch';
-import { MAX_PARSED_FILE_BYTES, parseOversizedFile, parseUnreadableFile, type ParseOptions } from './parseNote';
-import type { ParsedNote } from './parsedNote';
-import type { ParseBatchReply, ParseBatchRequest } from './parser.worker';
-// Inline, so the built worker starts from a blob: URL. A worker loaded from its own file
-// takes its Content Security Policy from that file's HTTP response, which static hosts
-// send without one, so the parsers could reach any server. A blob: worker inherits the
-// page's policy instead.
-import ParserWorker from './parser.worker.ts?worker&inline';
+import type { BatchFile } from './parseBatch';
+import type { ParseOptions } from './parseNote';
+import { MAX_PARSED_FILE_BYTES, parseOversizedFile, parseUnreadableFile, type ParsedNote } from './parsedNote';
 
 export const FILES_PER_BATCH = 64;
 const MAX_WORKERS = 4;
@@ -28,7 +22,8 @@ export interface ScanProgress {
 export interface ParseFilesRequest {
   files: SourceFile[];
   options: ParseOptions;
-  createParser: () => BatchParser;
+  /** May be async, so the browser parser's bundle can load when a scan starts. A rejection fails the scan. */
+  createParser: () => BatchParser | Promise<BatchParser>;
   workerCount: number;
   /** Batches arrive in completion order, not file order. */
   onBatch: (notes: ParsedNote[], progress: ScanProgress) => void;
@@ -44,51 +39,33 @@ export function chooseWorkerCount(hardwareConcurrency: number): number {
   return Math.max(1, Math.min(hardwareConcurrency - 1, MAX_WORKERS));
 }
 
-export function createBrowserBatchParser(): BatchParser {
-  const worker = new ParserWorker();
-  let pendingRequest: { resolve: (notes: ParsedNote[]) => void; reject: (reason: Error) => void } | null = null;
-  // The worker can fail before the first `parse()` call, so a failure is kept until one asks.
-  let failure: Error | null = null;
-
-  function fail(reason: Error) {
-    failure ??= reason;
-    pendingRequest?.reject(reason);
-    pendingRequest = null;
+/**
+ * Loads the parser bundle on first use, so the inlined worker is a separate file that arrives
+ * when a scan begins, not with the first screen.
+ *
+ * Rejects with an Error that asks for a page reload when the parser chunk cannot be fetched, as
+ * happens in a tab left open across a deploy. Errors from creating the worker pass through as is.
+ */
+export async function createLazyBrowserBatchParser(): Promise<BatchParser> {
+  let parserModule: typeof import('./browserBatchParser');
+  try {
+    parserModule = await import('./browserBatchParser');
+  } catch (error) {
+    // A tab left open across a deploy asks for a chunk that no longer exists.
+    throw new Error('The parser could not load. Reload the page to get the latest version.', { cause: error });
   }
-
-  worker.onmessage = (event: MessageEvent<ParseBatchReply>) => {
-    const request = pendingRequest;
-    pendingRequest = null;
-    if ('error' in event.data) {
-      request?.reject(new Error(event.data.error));
-    } else {
-      request?.resolve(event.data.notes);
-    }
-  };
-  worker.onerror = (event) => fail(new Error(event.message || 'The parser worker stopped'));
-  worker.onmessageerror = () => fail(new Error('The parser worker sent a reply that could not be read'));
-
-  return {
-    parse: (files, options) => {
-      if (failure) {
-        return Promise.reject(failure);
-      }
-      return new Promise<ParsedNote[]>((resolve, reject) => {
-        pendingRequest = { resolve, reject };
-        const request: ParseBatchRequest = { files, options };
-        worker.postMessage(request);
-      });
-    },
-    terminate: () => {
-      fail(new Error('The parser worker was terminated'));
-      worker.terminate();
-    },
-  };
+  return parserModule.createBrowserBatchParser();
 }
 
-/** Runs on the calling thread, for tests and for environments without module workers. */
+/**
+ * Runs on the calling thread, for tests and for environments without module workers. The
+ * parser loads on first use, so the main bundle does not carry it when workers exist.
+ */
 export function createInProcessBatchParser(): BatchParser {
-  return { parse: parseBatch, terminate: () => {} };
+  return {
+    parse: async (files, options) => (await import('./parseBatch')).parseBatch(files, options),
+    terminate: () => {},
+  };
 }
 
 /**
@@ -113,7 +90,7 @@ export async function parseFiles(request: ParseFilesRequest): Promise<void> {
     const terminateOnAbort = () => parser?.terminate();
     signal.addEventListener('abort', terminateOnAbort);
     try {
-      parser = createParser();
+      parser = await createParser();
       while (!signal.aborted && nextBatchIndex < batches.length) {
         const batch = batches[nextBatchIndex++] as SourceFile[];
         const batchFiles = await openFiles(batch);
@@ -130,7 +107,7 @@ export async function parseFiles(request: ParseFilesRequest): Promise<void> {
             throw new Error(`The parser failed ${consecutiveBatchFailures} batches in a row: ${reason}`, { cause: error });
           }
           parser.terminate();
-          parser = createParser();
+          parser = await createParser();
           // Oversized files were never going to be read, so a crash is not why they have no words.
           notes = batch.map((file) =>
             file.size > MAX_PARSED_FILE_BYTES ? parseOversizedFile(file) : parseUnreadableFile(file, reason),

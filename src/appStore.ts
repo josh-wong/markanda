@@ -24,7 +24,7 @@ import type { ParseOptions } from './parsing/parseNote';
 import { DEFAULT_TAG_KEYS } from './parsing/tags';
 import {
   chooseWorkerCount,
-  createBrowserBatchParser,
+  createLazyBrowserBatchParser,
   parseFiles,
   type BatchParser,
 } from './parsing/workerPool';
@@ -167,7 +167,7 @@ interface AppState {
   dismissOpenFolderError: () => void;
   scan: ScanState;
   /** Swapped in by tests, which have no module workers. */
-  createBatchParser: () => BatchParser;
+  createBatchParser: () => BatchParser | Promise<BatchParser>;
   /** Swapped in by tests, which have no IndexedDB. */
   noteCache: NoteCache;
   /** Deletes every cached record, the kept folder handle included. Rejects when the browser fails to delete them. */
@@ -304,7 +304,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   isOpenedFolderStale: false,
   dismissOpenFolderError: () => set({ openFolderError: null }),
   scan: createIdleScan(),
-  createBatchParser: createBrowserBatchParser,
+  createBatchParser: createLazyBrowserBatchParser,
   noteCache: new NoteCache(createIndexedDbBackend()),
   clearCache: async () => {
     await get().noteCache.clear();

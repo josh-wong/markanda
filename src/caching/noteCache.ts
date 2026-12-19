@@ -2,7 +2,8 @@ import { compareStrings } from '../filtering/filterState';
 import type { FileSource, SourceFile } from '../ingestion/fileSource';
 import type { NoteRecord } from '../indexing/noteIndex';
 import { Vocabulary } from '../indexing/vocabulary';
-import { PARSER_VERSION, type ParseOptions } from '../parsing/parseNote';
+import type { ParseOptions } from '../parsing/parseNote';
+import { PARSER_VERSION } from '../parsing/parserVersion';
 import type { CacheBackend, CachedFolder, CachedNote } from './cacheBackend';
 
 /** A cached folder that shares the scanned folder's name counts as the same folder when at least this share of its paths are listed. */

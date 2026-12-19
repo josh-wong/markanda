@@ -99,3 +99,14 @@ export function fileNameOf(path: string): string {
 export function titleFromFileName(path: string): string {
   return fileNameOf(path).replace(/\.(md|markdown)$/i, '');
 }
+
+export const MAX_PARSED_FILE_BYTES = 2 * 1024 * 1024;
+
+/** For a file over the size limit: no read, no parse. */
+export function parseOversizedFile(file: FileDetails): ParsedNote {
+  return createUnparsedNote(file, { oversized: true });
+}
+
+export function parseUnreadableFile(file: FileDetails, reason: string): ParsedNote {
+  return createUnparsedNote(file, { readError: reason });
+}

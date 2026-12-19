@@ -6,19 +6,23 @@ import type { ParsedNote } from './parsedNote';
 import {
   FILES_PER_BATCH,
   chooseWorkerCount,
-  createBrowserBatchParser,
   createInProcessBatchParser,
   parseFiles,
   type BatchParser,
   type ScanProgress,
 } from './workerPool';
+import { createBrowserBatchParser } from './browserBatchParser';
 
 function sourceFile(path: string, content: string, overrides: Partial<SourceFile> = {}): SourceFile {
   const file = new File([content], path, { lastModified: 1_700_000_000_000 });
   return { path, size: file.size, lastModified: file.lastModified, file: () => Promise.resolve(file), ...overrides };
 }
 
-async function scan(files: SourceFile[], createParser = createInProcessBatchParser, workerCount = 2) {
+async function scan(
+  files: SourceFile[],
+  createParser: () => BatchParser | Promise<BatchParser> = createInProcessBatchParser,
+  workerCount = 2,
+) {
   const notes: ParsedNote[] = [];
   const progressReports: ScanProgress[] = [];
   await parseFiles({
@@ -79,6 +83,18 @@ describe('parseFiles', () => {
     }, 4);
 
     expect(parsersCreated).toBe(1);
+  });
+
+  test('a parser that cannot be created rejects the scan', async () => {
+    const files = [sourceFile('a.md', 'a')];
+
+    await expect(scan(files, () => Promise.reject(new Error('bundle blocked')))).rejects.toThrow('bundle blocked');
+  });
+
+  test('a parser that resolves asynchronously parses the files', async () => {
+    const { notes } = await scan([sourceFile('a.md', 'two words')], () => Promise.resolve(createInProcessBatchParser()));
+
+    expect(notes[0]?.words).toBe(2);
   });
 
   test('a file over the size limit is recorded by name and size, flagged, and its content never read', async () => {
@@ -327,5 +343,19 @@ describe('createBrowserBatchParser', () => {
 
     await expect(pending).rejects.toThrow('terminated');
     expect(FakeWorker.latest.terminated).toBe(true);
+  });
+});
+
+describe('createLazyBrowserBatchParser', () => {
+  afterEach(() => vi.doUnmock('./browserBatchParser'));
+
+  test('a parser chunk that fails to load rejects with a message that says to reload', async () => {
+    vi.resetModules();
+    vi.doMock('./browserBatchParser', () => {
+      throw new Error('Failed to fetch dynamically imported module');
+    });
+    const { createLazyBrowserBatchParser } = await import('./workerPool');
+
+    await expect(createLazyBrowserBatchParser()).rejects.toThrow('Reload the page');
   });
 });
