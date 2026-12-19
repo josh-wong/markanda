@@ -149,6 +149,9 @@ interface AppState {
   retryPhraseBuild: () => void;
   themePreference: ThemePreference;
   setThemePreference: (preference: ThemePreference) => void;
+  /** True while the settings page replaces the views. */
+  isSettingsOpen: boolean;
+  setSettingsOpen: (isSettingsOpen: boolean) => void;
   scanSettings: ScanSettings;
   /** Saves the settings and, if a folder is open, lists it again under the new rules. */
   updateScanSettings: (settings: ScanSettings) => Promise<void>;
@@ -282,6 +285,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     applyThemePreference(preference);
   },
 
+  isSettingsOpen: false,
+  setSettingsOpen: (isSettingsOpen) => set({ isSettingsOpen }),
   scanSettings: loadScanSettings(browserLocalStorage()),
   updateScanSettings: async (settings) => {
     saveScanSettings(browserLocalStorage(), settings);
@@ -312,7 +317,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   openSource: async (source) => {
     const openRequestId = ++latestOpenRequestId;
     sourceBeingListed = source;
-    set({ openFolderError: null, isOpeningFolder: true });
+    // The result of a scan is shown by the views, which the settings page covers.
+    set({ openFolderError: null, isOpeningFolder: true, isSettingsOpen: false });
     try {
       // Dialect detection reads the top-level names before the ignore rules drop any of them.
       const [files, topLevelNames] = await Promise.all([

@@ -26,7 +26,7 @@ export const EVENT_LABELS = {
     active: ['1', '2', '3', '4', '5+'],
   },
   feature_used: {
-    feature: ['file_dates', 'theme', 'copy_link', 'save_view'],
+    feature: ['file_dates', 'theme', 'copy_link', 'save_view', 'export_csv', 'export_json'],
   },
   problem_seen: {
     problem: ['picker_unavailable', 'scan_failed', 'unsupported_file'],
