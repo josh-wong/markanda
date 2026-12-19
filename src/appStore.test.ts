@@ -1,4 +1,4 @@
-import { beforeEach, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { createIdleScan, useAppStore } from './appStore';
 import { createMemoryCacheBackend } from './caching/cacheBackend';
 import { NoteCache } from './caching/noteCache';
@@ -15,6 +15,7 @@ beforeEach(() => {
   useAppStore.setState({
     activeTab: 'Overview',
     hideStopwords: true,
+    showPhrases: false,
     scanSettings: DEFAULT_SCAN_SETTINGS,
     openedFolder: null,
     isOpeningFolder: false,
@@ -538,4 +539,77 @@ test('saving a view under a name with spaces around it stores the trimmed name',
 test('saving a view with no folder open stores nothing', () => {
   expect(useAppStore.getState().saveCurrentView('Drafts')).toBe(false);
   expect(useAppStore.getState().savedViews).toEqual([]);
+});
+
+describe('phrases', () => {
+  const REPEATED_PHRASE_TREE = {
+    'a.md': 'graph database notes. graph database again.',
+    'b.md': 'a graph database appears here.',
+    'c.md': 'nothing shared',
+  };
+
+  async function openRepeatedPhraseFolder(): Promise<void> {
+    await useAppStore.getState().openSource(createPickerSource(asPickerHandle('Vault', REPEATED_PHRASE_TREE)));
+    await waitForScan();
+  }
+
+  test('a finished scan has no phrases until they are switched on', async () => {
+    await openRepeatedPhraseFolder();
+
+    expect(useAppStore.getState().scan.phrases).toEqual({ status: 'off' });
+  });
+
+  test('switching phrases on after the scan builds them and prunes by folder count', async () => {
+    await openRepeatedPhraseFolder();
+
+    useAppStore.getState().setShowPhrases(true);
+
+    await vi.waitFor(() => expect(useAppStore.getState().scan.phrases.status).toBe('ready'));
+    const { phrases } = useAppStore.getState().scan;
+    expect(phrases.status === 'ready' && phrases.index.phraseOf(0)).toBe('graph database');
+    expect(phrases.status === 'ready' && phrases.index.phraseCount).toBe(1);
+  });
+
+  test('switching phrases on before a scan builds them when it finishes', async () => {
+    useAppStore.getState().setShowPhrases(true);
+
+    await openRepeatedPhraseFolder();
+
+    await vi.waitFor(() => expect(useAppStore.getState().scan.phrases.status).toBe('ready'));
+  });
+
+  test('switching phrases on again after a failed build builds them', async () => {
+    await openRepeatedPhraseFolder();
+    useAppStore.getState().setShowPhrases(true);
+    await vi.waitFor(() => expect(useAppStore.getState().scan.phrases.status).toBe('ready'));
+    const { scan } = useAppStore.getState();
+    useAppStore.setState({ scan: { ...scan, phrases: { status: 'failed', error: 'Could not read a file' } } });
+
+    useAppStore.getState().setShowPhrases(true);
+
+    await vi.waitFor(() => expect(useAppStore.getState().scan.phrases.status).toBe('ready'));
+  });
+
+  test('switching phrases off frees them', async () => {
+    await openRepeatedPhraseFolder();
+    useAppStore.getState().setShowPhrases(true);
+    await vi.waitFor(() => expect(useAppStore.getState().scan.phrases.status).toBe('ready'));
+
+    useAppStore.getState().setShowPhrases(false);
+
+    expect(useAppStore.getState().scan.phrases).toEqual({ status: 'off' });
+  });
+
+  test('a new scan starts without the earlier scan phrases and builds them again', async () => {
+    await openRepeatedPhraseFolder();
+    useAppStore.getState().setShowPhrases(true);
+    await vi.waitFor(() => expect(useAppStore.getState().scan.phrases.status).toBe('ready'));
+    const firstIndex = (useAppStore.getState().scan.phrases as { index: unknown }).index;
+
+    await useAppStore.getState().updateScanSettings({ ...DEFAULT_SCAN_SETTINGS, ignoredFolders: ['other'] });
+    await waitForScan();
+
+    await vi.waitFor(() => expect(useAppStore.getState().scan.phrases.status).toBe('ready'));
+    expect((useAppStore.getState().scan.phrases as { index: unknown }).index).not.toBe(firstIndex);
+  });
 });

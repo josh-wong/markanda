@@ -344,9 +344,19 @@ function withoutRanges(sortedPieces: TextPiece[], mergedRanges: OffsetRange[]): 
 // Emphasis, strikethrough and code-span markers sit inside a word without ending it: `**bold**ed`, `un*frigging*believable`.
 const WORD_INTERNAL_MARKUP = /^[*_~`]+$/;
 
+// The source between a link's text and its neighbours: `[` before the text, `](url "title")` or `][ref]` after it. A destination may hold one level of parentheses, as in a Wikipedia address.
+// A link sits in the middle of a sentence, so it separates words without ending the line.
+const LINK_PUNCTUATION = /^(?:\[|\](?:\((?:[^\n()]|\([^\n()]*\))*\)|\[[^\n\]]*\])\[?)$/;
+
+/** A link's own punctuation lets a phrase run on; any other gap ends the line. */
+function separatorAcross(gap: string): string {
+  return LINK_PUNCTUATION.test(gap) ? ' ' : '\n';
+}
+
 /**
  * Pieces that touch in the source, or that only emphasis or code-span markers separate, join
- * directly; any other gap (a line ending, a link, a heading marker) becomes a newline. With
+ * directly; a link's punctuation becomes a space; any other gap (a line ending, a heading marker)
+ * becomes a newline. With
  * `splitAfterLiteralHash`, an escaped `#` is followed by a newline so that `\#word` is not read as a tag.
  */
 function joinPieces(
@@ -362,7 +372,9 @@ function joinPieces(
       previousEnd !== -1 &&
       !(splitAfterLiteralHash && previousWasLiteralHash) &&
       (piece.start === previousEnd || WORD_INTERNAL_MARKUP.test(body.slice(previousEnd, piece.start)));
-    parts.push(isContinuation ? '' : '\n', piece.text);
+    const gap = previousEnd === -1 ? '' : body.slice(previousEnd, piece.start);
+    const separator = isContinuation ? '' : separatorAcross(gap);
+    parts.push(separator, piece.text);
     previousEnd = piece.end;
     previousWasLiteralHash = piece.isLiteralHash === true;
   }

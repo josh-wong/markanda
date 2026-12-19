@@ -1,4 +1,4 @@
-import { ENGLISH_STOPWORDS } from '../indexing/englishStopwords';
+import { isEnglishStopword } from '../indexing/englishStopwords';
 import type { NoteIndex } from '../indexing/noteIndex';
 import { compareStrings } from './filterState';
 import type { IdSet } from './idSet';
@@ -21,12 +21,6 @@ export interface WordSummary {
   topWords: WordCount[];
   /** The same ranking with English stopwords removed before the limit applies. */
   topWordsWithoutStopwords: WordCount[];
-}
-
-const TYPOGRAPHIC_APOSTROPHE = /\u2019/g;
-
-function isEnglishStopword(word: string): boolean {
-  return ENGLISH_STOPWORDS.has(word.replace(TYPOGRAPHIC_APOSTROPHE, "'"));
 }
 
 function ranksBefore(first: WordCount, second: WordCount): boolean {

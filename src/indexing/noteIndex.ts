@@ -10,7 +10,7 @@ import type { Vocabulary } from './vocabulary';
  * The design doc's `NoteRecord`: a parsed note once the main thread has given it an id and
  * turned its term counts into ids. `links` are as written; `NoteIndex.linkGraph` resolves them.
  */
-export interface NoteRecord extends Omit<ParsedNote, 'termCounts'> {
+export interface NoteRecord extends Omit<ParsedNote, 'termCounts' | 'phraseCounts'> {
   /** Position in every id set. Valid only for the generation it was read in, so never store it. */
   id: number;
   /** Pairs of `[termId, count, termId, count, ...]`, with ids from the index's vocabulary. */
@@ -235,7 +235,9 @@ export class NoteIndex {
    * cache stores both, so together they would spell out the note's text.
    */
   private toRecord(parsedNote: ParsedNote, id: number): NoteRecord {
+    // Phrases are dropped here so no path can put them in a record, and from there in the cache.
     const { termCounts, ...fields } = parsedNote;
+    delete fields.phraseCounts;
     const idCountPairs = [...termCounts]
       .sort(([firstTerm], [secondTerm]) => (firstTerm < secondTerm ? -1 : 1))
       .map(([term, count]) => [this.vocabulary.intern(term), count] as const)

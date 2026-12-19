@@ -17,8 +17,10 @@ import type { FilterLink } from './filtering/filterLink';
 import { EMPTY_FILTER, type FilterState } from './filtering/filterState';
 import { deleteSavedView, loadSavedViews, saveSavedView, type SavedView } from './filtering/savedViews';
 import { NoteIndex } from './indexing/noteIndex';
+import { PhraseIndexBuilder, type PhraseIndex } from './indexing/phraseIndex';
 import { Vocabulary } from './indexing/vocabulary';
 import { detectDialect, type Dialect } from './parsing/dialect';
+import type { ParseOptions } from './parsing/parseNote';
 import { DEFAULT_TAG_KEYS } from './parsing/tags';
 import {
   chooseWorkerCount,
@@ -34,6 +36,13 @@ export interface OpenedFolder {
   files: SourceFile[];
   dialect: Dialect;
 }
+
+/** Phrases of the finished scan. They are built on request and live in memory only, so a new scan starts with none. */
+export type PhraseState =
+  | { status: 'off' }
+  | { status: 'building'; filesParsed: number; filesTotal: number }
+  | { status: 'ready'; index: PhraseIndex }
+  | { status: 'failed'; error: string };
 
 export interface ScanState {
   status: 'idle' | 'scanning' | 'done' | 'failed';
@@ -58,6 +67,7 @@ export interface ScanState {
   /** Notes over the size limit, which are listed by name and size but never read. */
   oversizedCount: number;
   error: string | null;
+  phrases: PhraseState;
 }
 
 /** A scan state with a new, empty index that interns into the vocabulary. */
@@ -74,6 +84,7 @@ export function createIdleScan(vocabulary = new Vocabulary()): ScanState {
     unreadableCount: 0,
     oversizedCount: 0,
     error: null,
+    phrases: { status: 'off' },
   };
 }
 
@@ -119,6 +130,12 @@ interface AppState {
   /** The Words view's stopword toggle. Kept here, not in the view, so it survives a switch to another tab. */
   hideStopwords: boolean;
   setHideStopwords: (hideStopwords: boolean) => void;
+  /**
+   * The Words view's phrase switch, off until asked because phrases cost a second read of every file and memory
+   * for the whole folder. Turning it on builds them once the scan is done; turning it off frees them.
+   */
+  showPhrases: boolean;
+  setShowPhrases: (showPhrases: boolean) => void;
   themePreference: ThemePreference;
   setThemePreference: (preference: ThemePreference) => void;
   scanSettings: ScanSettings;
@@ -151,6 +168,9 @@ interface AppState {
 
 // A new scan, or a new folder, abandons the scan still running.
 let runningScan: AbortController | null = null;
+
+// The second read that builds phrases. A new scan, or turning phrases off, abandons it.
+let runningPhraseBuild: AbortController | null = null;
 
 // Listing a large folder can outlast a newer request, so only the latest one may publish.
 let latestOpenRequestId = 0;
@@ -231,6 +251,16 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
   hideStopwords: true,
   setHideStopwords: (hideStopwords) => set({ hideStopwords }),
+  showPhrases: false,
+  setShowPhrases: (showPhrases) => {
+    set({ showPhrases });
+    if (showPhrases) {
+      startPhraseBuildWhenWanted();
+    } else {
+      runningPhraseBuild?.abort();
+      setPhrases(get().scan.noteIndex, { status: 'off' });
+    }
+  },
   themePreference: loadThemePreference(browserLocalStorage()),
   setThemePreference: (preference) => {
     saveThemePreference(browserLocalStorage(), preference);
@@ -352,16 +382,12 @@ const DIALECT_LABELS: Record<Dialect, EventLabel<'folder_opened', 'dialect'>> = 
 async function scanFolder({ source, files, dialect }: OpenedFolder): Promise<void> {
   const startedAtMs = performance.now();
   runningScan?.abort();
+  runningPhraseBuild?.abort();
   const thisScan = new AbortController();
   runningScan = thisScan;
   const { scanSettings, createBatchParser, noteCache } = useAppStore.getState();
   useAppStore.setState({ scan: { ...createIdleScan(), status: 'scanning', filesTotal: files.length } });
-  const options = {
-    dialect,
-    tagKeys: DEFAULT_TAG_KEYS,
-    createdDateKey: scanSettings.createdDateKey,
-    modifiedDateKey: scanSettings.modifiedDateKey,
-  };
+  const options = parseOptionsFor(dialect, scanSettings);
   try {
     const plan = await noteCache.planScan(source, files, parseSettingsKey(options));
     if (thisScan.signal.aborted) {
@@ -413,6 +439,7 @@ async function scanFolder({ source, files, dialect }: OpenedFolder): Promise<voi
       if (plan.target) {
         void noteCache.saveScan(plan.target, noteIndex.notes);
       }
+      startPhraseBuildWhenWanted();
       if (unreportedSources.delete(source)) {
         track({
           name: 'folder_opened',
@@ -432,6 +459,67 @@ async function scanFolder({ source, files, dialect }: OpenedFolder): Promise<voi
       track({ name: 'problem_seen', problem: 'scan_failed' });
       const reason = error instanceof Error ? error.message : 'Unknown error';
       useAppStore.setState({ scan: { ...createIdleScan(), status: 'failed', error: `Could not parse the notes: ${reason}` } });
+    }
+  }
+}
+
+function parseOptionsFor(dialect: Dialect, scanSettings: ScanSettings): ParseOptions {
+  return {
+    dialect,
+    tagKeys: DEFAULT_TAG_KEYS,
+    createdDateKey: scanSettings.createdDateKey,
+    modifiedDateKey: scanSettings.modifiedDateKey,
+  };
+}
+
+/** Publishes phrase state only while `noteIndex` still belongs to the scan on screen, so a build that lost its scan changes nothing. */
+function setPhrases(noteIndex: NoteIndex, phrases: PhraseState): void {
+  const { scan } = useAppStore.getState();
+  if (scan.noteIndex === noteIndex) {
+    useAppStore.setState({ scan: { ...scan, phrases } });
+  }
+}
+
+/** Does nothing unless phrases are switched on, the scan is done and no phrases were built for it yet or the last build failed. */
+function startPhraseBuildWhenWanted(): void {
+  const { showPhrases, scan, openedFolder } = useAppStore.getState();
+  const needsPhraseBuild = scan.phrases.status === 'off' || scan.phrases.status === 'failed';
+  if (showPhrases && scan.status === 'done' && needsPhraseBuild && openedFolder) {
+    void buildPhrases(scan.noteIndex, openedFolder);
+  }
+}
+
+/**
+ * Reads every file of the finished scan again with phrase counting on, merges the batches, prunes
+ * phrases used fewer than 3 times in the folder, and publishes the result. Never rejects: a failure
+ * lands in `phrases`. Phrases are not written to the cache, because pruning depends on the whole folder.
+ */
+async function buildPhrases(noteIndex: NoteIndex, { files, dialect }: OpenedFolder): Promise<void> {
+  runningPhraseBuild?.abort();
+  const thisBuild = new AbortController();
+  runningPhraseBuild = thisBuild;
+  const { scanSettings, createBatchParser } = useAppStore.getState();
+  const builder = new PhraseIndexBuilder();
+  setPhrases(noteIndex, { status: 'building', filesParsed: 0, filesTotal: files.length });
+  try {
+    await parseFiles({
+      files,
+      options: { ...parseOptionsFor(dialect, scanSettings), collectPhrases: true },
+      createParser: createBatchParser,
+      workerCount: chooseWorkerCount(navigator.hardwareConcurrency),
+      signal: thisBuild.signal,
+      onBatch: (batchNotes, progress) => {
+        builder.addBatch(batchNotes);
+        setPhrases(noteIndex, { status: 'building', filesParsed: progress.filesParsed, filesTotal: progress.filesTotal });
+      },
+    });
+    if (!thisBuild.signal.aborted) {
+      setPhrases(noteIndex, { status: 'ready', index: builder.finish(noteIndex) });
+    }
+  } catch (error) {
+    if (!thisBuild.signal.aborted) {
+      const reason = error instanceof Error ? error.message : 'Unknown error';
+      setPhrases(noteIndex, { status: 'failed', error: `Could not read the notes for phrases: ${reason}` });
     }
   }
 }

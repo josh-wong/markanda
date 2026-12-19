@@ -73,6 +73,10 @@ test('addFrontmatterPresence replaces the opposite presence condition on the sam
 });
 
 describe('addTextWord', () => {
+  test('adds a word repeated inside a phrase once', () => {
+    expect(addTextWord(EMPTY_FILTER, 'data Data lake').text).toBe('data lake');
+  });
+
   test('sets the text of a filter with none', () => {
     expect(addTextWord(EMPTY_FILTER, 'onboarding').text).toBe('onboarding');
   });
@@ -85,6 +89,24 @@ describe('addTextWord', () => {
     const filter = { ...EMPTY_FILTER, text: 'Budget plan' };
 
     expect(addTextWord(filter, 'budget')).toBe(filter);
+  });
+
+  test('adds each word of a phrase as its own word', () => {
+    expect(addTextWord({ ...EMPTY_FILTER, text: 'plan' }, 'graph database').text).toBe('plan graph database');
+  });
+
+  test('adds only the words of a phrase that the text lacks', () => {
+    expect(addTextWord({ ...EMPTY_FILTER, text: 'Graph' }, 'graph database').text).toBe('Graph database');
+  });
+
+  test('returns the same filter when the text already has every word of the phrase', () => {
+    const filter = { ...EMPTY_FILTER, text: 'graph database' };
+
+    expect(addTextWord(filter, 'graph database')).toBe(filter);
+  });
+
+  test('returns the same filter for a blank addition', () => {
+    expect(addTextWord(EMPTY_FILTER, '  ')).toBe(EMPTY_FILTER);
   });
 });
 
