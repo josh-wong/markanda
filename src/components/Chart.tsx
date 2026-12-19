@@ -131,7 +131,9 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
 
   function choicePositionOf(target: EventTarget): number {
     const plotBox = plotBoxRef.current;
-    return plotBox && target instanceof Element ? choiceShapes(plotBox).indexOf(target.closest('[role="button"]') ?? target) : -1;
+    const shape = target instanceof Element ? target.closest('[role="button"]') : null;
+    // Shapes only get the button role when the drawing matched the labels, so a bare shape is never a choice.
+    return plotBox && shape ? choiceShapes(plotBox).indexOf(shape) : -1;
   }
 
   function handleChoiceKeyDown(event: KeyboardEvent<HTMLDivElement>) {
