@@ -95,6 +95,15 @@ export function SettingsPage() {
           />
         </label>
 
+        <h2>Stopwords</h2>
+        <label>
+          Stopword language
+          <select value="en" onChange={() => undefined}>
+            <option value="en">English</option>
+          </select>
+        </label>
+        <p className="hint">English is the only bundled list for now. More languages will appear here.</p>
+
         <h2>Cache</h2>
         <p className="hint">
           Summaries of parsed notes are kept in this browser so an unchanged folder reopens faster. They never include
