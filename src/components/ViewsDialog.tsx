@@ -47,6 +47,9 @@ export function ViewsDialog() {
       }
       return new Blob([url], { type: 'text/plain' });
     });
+    // The clipboard call reports a failure of this promise itself. This keeps the failure from also
+    // logging as unhandled when that call throws before it reads the promise.
+    linkBlob.catch(() => undefined);
     try {
       await navigator.clipboard.write([new ClipboardItem({ 'text/plain': linkBlob })]);
       track({ name: 'feature_used', feature: 'copy_link' });
