@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useAppStore } from '../appStore';
 import { SHOWN_LINK_ROWS, domainOf } from '../filtering/linkSummary';
-import { MoreRows } from './Links';
+import { MoreRows } from './LinkParts';
 import type { NoteRecord } from '../indexing/noteIndex';
 import type { CreatedSource } from '../parsing/parsedNote';
 import { formatBytes, formatCount, formatDate, formatUtcDate } from '../formatting/formatNumbers';

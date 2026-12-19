@@ -3,7 +3,7 @@ import { HYGIENE_LABELS, LONG_FROM_WORDS, STUB_BELOW_WORDS, type HygieneFlag } f
 import { SHOWN_HYGIENE_NOTES, type HygieneGroup } from '../filtering/hygieneSummary';
 import { formatCount } from '../formatting/formatNumbers';
 import { useMatchedNotes } from '../useMatchedNotes';
-import { LinkPanel, MoreRows, NoteButton, pluralize } from './Links';
+import { LinkPanel, MoreRows, NoteButton, pluralize } from './LinkParts';
 
 const HYGIENE_HINTS: Record<HygieneFlag, string> = {
   stub: `Notes with fewer than ${formatCount(STUB_BELOW_WORDS)} words of prose (code blocks don't count), empty notes included.`,
