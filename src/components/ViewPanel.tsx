@@ -43,7 +43,8 @@ export function ViewPanel({ tab }: { tab: TabName }) {
     return <PhraseFilterWait display={phraseFilterDisplay} />;
   }
   return (
-    <ViewErrorBoundary onRetry={() => (lazyViews = createLazyViews())}>
+    // Keyed by tab so a failure in one view doesn't block the others.
+    <ViewErrorBoundary key={tab} onRetry={() => (lazyViews = createLazyViews())}>
       <Suspense fallback={<p role="status">Loading the {tab} view…</p>}>
         <ActiveView tab={tab} />
       </Suspense>
