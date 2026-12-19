@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useAppStore, type PhraseState } from '../appStore';
+import { useAppStore, type PhraseState, type ScanState } from '../appStore';
 import { addTextWord } from '../filtering/filterEdits';
 import { summarizePhrases } from '../filtering/phraseCounts';
 import type { MatchedNotes } from '../filtering/filterEngine';
@@ -54,11 +54,23 @@ function PhrasePanel({ phrases, matched }: { phrases: Extract<PhraseState, { sta
   );
 }
 
+/** Empty when no phrase build is coming or running, such as before a folder is open or after a failed scan. */
+function phraseProgressMessage(scanStatus: ScanState['status'], phrases: PhraseState): string {
+  if (scanStatus === 'scanning') {
+    return 'Phrases are built once the scan finishes.';
+  }
+  if (phrases.status === 'building') {
+    return `Reading notes for phrases: ${formatCount(phrases.filesParsed)} of ${formatCount(phrases.filesTotal)}`;
+  }
+  return '';
+}
+
 function PhraseSection({ matched }: { matched: MatchedNotes }) {
   const showPhrases = useAppStore((state) => state.showPhrases);
   const setShowPhrases = useAppStore((state) => state.setShowPhrases);
   const scanStatus = useAppStore((state) => state.scan.status);
   const phrases = useAppStore((state) => state.scan.phrases);
+  const progressMessage = showPhrases ? phraseProgressMessage(scanStatus, phrases) : '';
   return (
     <section className="panel" aria-labelledby="top-phrases-title">
       <h2 id="top-phrases-title">Top phrases</h2>
@@ -69,12 +81,9 @@ function PhraseSection({ matched }: { matched: MatchedNotes }) {
         <input type="checkbox" checked={showPhrases} onChange={(event) => setShowPhrases(event.target.checked)} />
         Show 2 and 3 word phrases
       </label>
-      {showPhrases && scanStatus !== 'done' && <p role="status">Phrases are built once the scan finishes.</p>}
-      {showPhrases && phrases.status === 'building' && (
-        <p role="status">
-          Reading notes for phrases: {formatCount(phrases.filesParsed)} of {formatCount(phrases.filesTotal)}
-        </p>
-      )}
+      <p role="status" className={progressMessage === '' ? 'visually-hidden' : undefined}>
+        {progressMessage}
+      </p>
       {phrases.status === 'failed' && <p role="alert">{phrases.error}</p>}
       {showPhrases && phrases.status === 'ready' && <PhrasePanel phrases={phrases} matched={matched} />}
     </section>
