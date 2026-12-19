@@ -6,7 +6,7 @@ import { formatCount } from '../formatting/formatNumbers';
 import { useMatchedNotes } from '../useMatchedNotes';
 import { Chart } from './Chart';
 import type { ChartPalette } from './chartPalette';
-import { LinkPanel, MoreRows, pluralize } from './Links';
+import { LinkPanel, MoreRows, pluralize } from './LinkParts';
 
 const MAX_COUNT_TICKS = 8;
 const LANGUAGE_BAR_HEIGHT_PX = 22;
