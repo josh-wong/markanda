@@ -317,6 +317,13 @@ describe('phrases', () => {
     ]);
   });
 
+  test('still reads a tag and a wikilink that sit next to links', () => {
+    const note = parseText('see [a](u)#tag and [a](u) [[Other]] x');
+
+    expect(note.tags).toEqual(['tag']);
+    expect(note.links).toContainEqual({ target: 'Other', kind: 'wiki' });
+  });
+
   test('run across a link whose address holds parentheses', () => {
     const phraseCounts = parseText('see [open source](https://en.wikipedia.org/wiki/Foo_(bar)) tools', { collectPhrases: true }).phraseCounts;
 

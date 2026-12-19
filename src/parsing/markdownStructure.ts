@@ -348,6 +348,11 @@ const WORD_INTERNAL_MARKUP = /^[*_~`]+$/;
 // A link sits in the middle of a sentence, so it separates words without ending the line.
 const LINK_PUNCTUATION = /^(?:\[|\](?:\((?:[^\n()]|\([^\n()]*\))*\)|\[[^\n\]]*\])\[?)$/;
 
+/** A link's own punctuation lets a phrase run on; any other gap ends the line. */
+function separatorAcross(gap: string): string {
+  return LINK_PUNCTUATION.test(gap) ? ' ' : '\n';
+}
+
 /**
  * Pieces that touch in the source, or that only emphasis or code-span markers separate, join
  * directly; a link's punctuation becomes a space; any other gap (a line ending, a heading marker)
@@ -368,7 +373,7 @@ function joinPieces(
       !(splitAfterLiteralHash && previousWasLiteralHash) &&
       (piece.start === previousEnd || WORD_INTERNAL_MARKUP.test(body.slice(previousEnd, piece.start)));
     const gap = previousEnd === -1 ? '' : body.slice(previousEnd, piece.start);
-    const separator = isContinuation ? '' : LINK_PUNCTUATION.test(gap) ? ' ' : '\n';
+    const separator = isContinuation ? '' : separatorAcross(gap);
     parts.push(separator, piece.text);
     previousEnd = piece.end;
     previousWasLiteralHash = piece.isLiteralHash === true;
