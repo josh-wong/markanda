@@ -13,6 +13,10 @@ export async function buildViewLinkUrl(folderName: string, filter: FilterState):
 // Compressing is asynchronous, so a slow write must not land after a newer one.
 let latestWriteId = 0;
 
+// Typing in the search box changes the filter on every key. Safari throttles replaceState, so the hash waits for a pause.
+const TEXT_WRITE_DELAY_MS = 300;
+let pendingTextWrite: ReturnType<typeof setTimeout> | undefined;
+
 async function writeHashFor(folderName: string, filter: FilterState): Promise<void> {
   const writeId = ++latestWriteId;
   const { pathname, search, hash } = window.location;
@@ -86,6 +90,17 @@ export function syncFilterWithUrlHash(): void {
     if (hasFilterChanged && state.filterLink !== null && !isDefaultFilter(filter)) {
       // The notice names the waiting link, so it goes with it. A rescan changes the folder but not the filter, so the link keeps waiting.
       useAppStore.setState({ filterLink: null, linkNotice: null });
+    }
+    clearTimeout(pendingTextWrite);
+    const isTyping = filter.text !== previous.filter.text && openedFolder === previous.openedFolder;
+    if (isTyping) {
+      pendingTextWrite = setTimeout(() => {
+        const latest = useAppStore.getState();
+        if (latest.openedFolder) {
+          void writeHashFor(latest.openedFolder.source.rootName, latest.filter);
+        }
+      }, TEXT_WRITE_DELAY_MS);
+      return;
     }
     void writeHashFor(openedFolder.source.rootName, filter);
   });
