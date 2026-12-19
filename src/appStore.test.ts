@@ -578,6 +578,18 @@ describe('phrases', () => {
     await vi.waitFor(() => expect(useAppStore.getState().scan.phrases.status).toBe('ready'));
   });
 
+  test('switching phrases on again after a failed build builds them', async () => {
+    await openRepeatedPhraseFolder();
+    useAppStore.getState().setShowPhrases(true);
+    await vi.waitFor(() => expect(useAppStore.getState().scan.phrases.status).toBe('ready'));
+    const { scan } = useAppStore.getState();
+    useAppStore.setState({ scan: { ...scan, phrases: { status: 'failed', error: 'Could not read a file' } } });
+
+    useAppStore.getState().setShowPhrases(true);
+
+    await vi.waitFor(() => expect(useAppStore.getState().scan.phrases.status).toBe('ready'));
+  });
+
   test('switching phrases off frees them', async () => {
     await openRepeatedPhraseFolder();
     useAppStore.getState().setShowPhrases(true);

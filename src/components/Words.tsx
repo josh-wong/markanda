@@ -84,7 +84,11 @@ function PhraseSection({ matched }: { matched: MatchedNotes }) {
       <p role="status" className={progressMessage === '' ? 'visually-hidden' : undefined}>
         {progressMessage}
       </p>
-      {phrases.status === 'failed' && <p role="alert">{phrases.error}</p>}
+      {phrases.status === 'failed' && (
+        <p role="alert">
+          {phrases.error} <button type="button" onClick={() => setShowPhrases(true)}>Try again</button>
+        </p>
+      )}
       {showPhrases && phrases.status === 'ready' && <PhrasePanel phrases={phrases} matched={matched} />}
     </section>
   );
