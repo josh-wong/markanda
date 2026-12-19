@@ -13,7 +13,7 @@ export interface TagPair {
 const PAIR_SEPARATOR = '\0';
 
 /** A pair on one note only repeats that note's tag list, so it is not listed. */
-const MIN_NOTES_PER_PAIR = 2;
+export const MIN_NOTES_PER_PAIR = 2;
 
 /**
  * A note's pairs grow with the square of its shared tags, so only its most widely shared tags are paired.
@@ -23,9 +23,11 @@ const MAX_PAIRED_TAGS_PER_NOTE = 20;
 
 /**
  * Counts each pair of different tags once per matching note that carries both, most shared first,
- * then by tag names, for pairs shared by at least 2 notes. Case variants of a tag are one tag, and tags
- * made only of separators are left out as in the tag counts. A note with more than 20 shared tags pairs only
- * the 20 carried by the most matching notes, so a pair of rarer tags on such a note can be missing.
+ * then by the tags' spellings, for pairs shared by at least 2 notes. Case variants of a tag are one tag, and tags
+ * made only of separators are left out as in the tag counts. A note carries the parents of its nested tags
+ * too, as the tag filter does, so a count matches what the filter returns; a tag is never paired with its
+ * own parent. A note with more than 20 shared tags pairs only the 20 carried by the most matching notes,
+ * so a pair of rarer tags on such a note is counted for fewer notes than carry it, or can be missing.
  * Returns [] when no two matching notes share a pair.
  */
 export function summarizeTagPairs(index: NoteIndex, ids: IdSet): TagPair[] {
@@ -49,6 +51,9 @@ export function summarizeTagPairs(index: NoteIndex, ids: IdSet): TagPair[] {
       .sort(compareStrings);
     for (let first = 0; first < sharedTags.length; first++) {
       for (let second = first + 1; second < sharedTags.length; second++) {
+        if (isParentTag(sharedTags[first]!, sharedTags[second]!)) {
+          continue;
+        }
         const pairKey = `${sharedTags[first]}${PAIR_SEPARATOR}${sharedTags[second]}`;
         noteCountsByPair.set(pairKey, (noteCountsByPair.get(pairKey) ?? 0) + 1);
       }
@@ -68,8 +73,23 @@ export function summarizeTagPairs(index: NoteIndex, ids: IdSet): TagPair[] {
     );
 }
 
-/** Sorted, so a pair has one key whichever tag a note lists first. */
+/** `parent` sorts before its own nested tags, so callers pass the tags in sorted order. */
+function isParentTag(parent: string, tag: string): boolean {
+  return tag.startsWith(`${parent}/`);
+}
+
+/** Sorted, so a pair has one key whichever tag a note lists first. Includes the parent of each nested tag. */
 function distinctLowerTags(tags: readonly string[]): string[] {
-  const lowerTags = new Set(tags.map((tag) => tag.toLowerCase()).filter((lowerTag) => !isOnlySeparators(lowerTag) && !lowerTag.includes(PAIR_SEPARATOR)));
+  const lowerTags = new Set<string>();
+  for (const tag of tags) {
+    const lowerTag = tag.toLowerCase();
+    if (isOnlySeparators(lowerTag) || lowerTag.includes(PAIR_SEPARATOR)) {
+      continue;
+    }
+    for (let slash = lowerTag.indexOf('/', 1); slash !== -1; slash = lowerTag.indexOf('/', slash + 1)) {
+      lowerTags.add(lowerTag.slice(0, slash));
+    }
+    lowerTags.add(lowerTag);
+  }
   return [...lowerTags].sort(compareStrings);
 }

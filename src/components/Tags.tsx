@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useAppStore } from '../appStore';
 import { addTag, addTagPair } from '../filtering/filterEdits';
-import type { TagPair } from '../filtering/tagPairs';
+import { MIN_NOTES_PER_PAIR, type TagPair } from '../filtering/tagPairs';
 import type { TagTreeNode } from '../filtering/tagTree';
 import { formatCount } from '../formatting/formatNumbers';
 import { useMatchedNotes } from '../useMatchedNotes';
@@ -115,7 +115,7 @@ export function Tags() {
       </section>
       <section className="panel" aria-labelledby="tag-pairs-title">
         <h2 id="tag-pairs-title">Tags used together</h2>
-        <p className="hint">Pairs of tags that appear together on at least 2 notes, with the number of notes that carry both.</p>
+        <p className="hint">Pairs of tags that appear together on at least {MIN_NOTES_PER_PAIR} notes, with the number of notes that carry both.</p>
         {tagPairs.length === 0 ? (
           <p>No two tags appear together on more than one note.</p>
         ) : (

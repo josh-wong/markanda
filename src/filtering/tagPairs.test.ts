@@ -97,4 +97,16 @@ describe('tagPairs', () => {
     expect(tagPairsOf([note('a.md', ['a', 'b']), note('b.md', ['a'])])).toEqual([]);
     expect(tagPairsOf([])).toEqual([]);
   });
+
+  test('counts a note with a nested tag under its parent tag, as the filter does', () => {
+    const pairs = tagPairsOf([note('a.md', ['dev', 'ideas']), note('b.md', ['dev', 'ideas']), note('c.md', ['dev', 'ideas/rough'])]);
+
+    expect(pairs).toContainEqual({ tags: ['dev', 'ideas'], noteCount: 3 });
+  });
+
+  test('never pairs a tag with its own parent', () => {
+    const pairs = tagPairsOf([note('a.md', ['ideas/rough']), note('b.md', ['ideas/rough'])]);
+
+    expect(pairs).toEqual([]);
+  });
 });
