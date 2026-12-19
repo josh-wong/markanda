@@ -55,7 +55,7 @@ describe('countPhrases', () => {
   });
 
   test('skips phrases made only of numbers, such as the parts of a date', () => {
-    expect([...countPhrases('2024-01-15 version 2')]).toEqual([['version 2', 1]]);
+    expect([...countPhrases('2024-01-15\nversion 2')]).toEqual([['version 2', 1]]);
   });
 
   test('ends a run at a hyphen or dash that has a space before it', () => {
