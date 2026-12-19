@@ -33,8 +33,9 @@ const MAX_PAIRED_TAGS_PER_NOTE = 20;
 export function summarizeTagPairs(index: NoteIndex, ids: IdSet): TagPair[] {
   const tagsByNote: string[][] = [];
   const noteCountsByTag = new Map<string, number>();
+  const parentSpellings = new Map<string, string>();
   ids.forEach((id) => {
-    const lowerTags = distinctLowerTags(index.notes[id]?.tags ?? []);
+    const lowerTags = distinctLowerTags(index.notes[id]?.tags ?? [], parentSpellings);
     tagsByNote.push(lowerTags);
     for (const lowerTag of lowerTags) {
       noteCountsByTag.set(lowerTag, (noteCountsByTag.get(lowerTag) ?? 0) + 1);
@@ -59,11 +60,13 @@ export function summarizeTagPairs(index: NoteIndex, ids: IdSet): TagPair[] {
       }
     }
   }
+  // A parent no note lists on its own has no indexed spelling, so it is cut from the nested tag that implies it.
+  const spellingOf = (lowerTag: string) => index.tagSpelling(lowerTag) ?? parentSpellings.get(lowerTag) ?? lowerTag;
   return [...noteCountsByPair]
     .filter(([, noteCount]) => noteCount >= MIN_NOTES_PER_PAIR)
     .map(([pairKey, noteCount]): TagPair => {
       const [firstLower, secondLower] = pairKey.split(PAIR_SEPARATOR) as [string, string];
-      return { tags: [index.tagSpelling(firstLower) ?? firstLower, index.tagSpelling(secondLower) ?? secondLower], noteCount };
+      return { tags: [spellingOf(firstLower), spellingOf(secondLower)], noteCount };
     })
     .sort(
       (first, second) =>
@@ -78,16 +81,24 @@ function isParentTag(parent: string, tag: string): boolean {
   return tag.startsWith(`${parent}/`);
 }
 
-/** Sorted, so a pair has one key whichever tag a note lists first. Includes the parent of each nested tag. */
-function distinctLowerTags(tags: readonly string[]): string[] {
+/**
+ * Sorted, so a pair has one key whichever tag a note lists first. Includes the parent of each nested tag,
+ * and records in `parentSpellings` the first spelling seen for each parent.
+ */
+function distinctLowerTags(tags: readonly string[], parentSpellings: Map<string, string>): string[] {
   const lowerTags = new Set<string>();
   for (const tag of tags) {
     const lowerTag = tag.toLowerCase();
     if (isOnlySeparators(lowerTag) || lowerTag.includes(PAIR_SEPARATOR)) {
       continue;
     }
-    for (let slash = lowerTag.indexOf('/', 1); slash !== -1; slash = lowerTag.indexOf('/', slash + 1)) {
-      lowerTags.add(lowerTag.slice(0, slash));
+    for (let slash = tag.indexOf('/', 1); slash !== -1; slash = tag.indexOf('/', slash + 1)) {
+      const parent = tag.slice(0, slash);
+      const lowerParent = parent.toLowerCase();
+      lowerTags.add(lowerParent);
+      if (!parentSpellings.has(lowerParent)) {
+        parentSpellings.set(lowerParent, parent);
+      }
     }
     lowerTags.add(lowerTag);
   }
