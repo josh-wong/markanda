@@ -44,7 +44,14 @@ export function chooseWorkerCount(hardwareConcurrency: number): number {
  * when a scan begins, not with the first screen.
  */
 export async function createLazyBrowserBatchParser(): Promise<BatchParser> {
-  return (await import('./browserBatchParser')).createBrowserBatchParser();
+  let parserModule: typeof import('./browserBatchParser');
+  try {
+    parserModule = await import('./browserBatchParser');
+  } catch (error) {
+    // A tab left open across a deploy asks for a chunk that no longer exists.
+    throw new Error('The parser could not load. Reload the page to get the latest version.', { cause: error });
+  }
+  return parserModule.createBrowserBatchParser();
 }
 
 /**

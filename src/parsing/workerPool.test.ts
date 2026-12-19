@@ -345,3 +345,15 @@ describe('createBrowserBatchParser', () => {
     expect(FakeWorker.latest.terminated).toBe(true);
   });
 });
+
+test('a parser chunk that fails to load rejects with a message that says to reload', async () => {
+  vi.resetModules();
+  vi.doMock('./browserBatchParser', () => {
+    throw new Error('Failed to fetch dynamically imported module');
+  });
+  const { createLazyBrowserBatchParser } = await import('./workerPool');
+
+  await expect(createLazyBrowserBatchParser()).rejects.toThrow('Reload the page');
+
+  vi.doUnmock('./browserBatchParser');
+});
