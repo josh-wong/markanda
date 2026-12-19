@@ -145,6 +145,8 @@ interface AppState {
    */
   showPhrases: boolean;
   setShowPhrases: (showPhrases: boolean) => void;
+  /** Builds the phrases again after a failed build, when the Words view or a phrase filter still wants them. */
+  retryPhraseBuild: () => void;
   themePreference: ThemePreference;
   setThemePreference: (preference: ThemePreference) => void;
   scanSettings: ScanSettings;
@@ -271,6 +273,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     // Switching phrases off keeps them for a phrase filter, so it must not restart a failed build.
     updatePhraseBuild({ retryFailed: showPhrases });
   },
+  retryPhraseBuild: () => updatePhraseBuild({ retryFailed: true }),
   themePreference: loadThemePreference(browserLocalStorage()),
   setThemePreference: (preference) => {
     saveThemePreference(browserLocalStorage(), preference);

@@ -685,6 +685,15 @@ describe('phrases', () => {
     expect(useAppStore.getState().scan.phrases.status).toBe('failed');
   });
 
+  test('retrying a failed phrase build that a phrase filter needs builds the phrases', async () => {
+    await failPhraseBuildForFilter();
+
+    useAppStore.getState().retryPhraseBuild();
+
+    await vi.waitFor(() => expect(useAppStore.getState().scan.phrases.status).toBe('ready'));
+    expect(matchedPaths()).toEqual(['a.md', 'b.md']);
+  });
+
   test('a saved view with a phrase filter builds the phrases', async () => {
     await openRepeatedPhraseFolder();
 
