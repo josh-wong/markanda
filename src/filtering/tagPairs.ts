@@ -95,6 +95,9 @@ function distinctLowerTags(tags: readonly string[], parentSpellings: Map<string,
     for (let slash = tag.indexOf('/', 1); slash !== -1; slash = tag.indexOf('/', slash + 1)) {
       const parent = tag.slice(0, slash);
       const lowerParent = parent.toLowerCase();
+      if (isOnlySeparators(lowerParent)) {
+        continue;
+      }
       lowerTags.add(lowerParent);
       if (!parentSpellings.has(lowerParent)) {
         parentSpellings.set(lowerParent, parent);

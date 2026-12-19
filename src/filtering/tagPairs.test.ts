@@ -115,4 +115,10 @@ describe('tagPairs', () => {
 
     expect(pairs).toEqual([]);
   });
+
+  test('leaves out the separator-only parent of a nested tag', () => {
+    const pairs = tagPairsOf([note('a.md', ['//x', 'y']), note('b.md', ['//x', 'y'])]);
+
+    expect(pairs.flatMap((pair) => pair.tags)).not.toContain('/');
+  });
 });
