@@ -64,16 +64,17 @@ export function monthBounds(monthStart: Date): { first: string; last: string } {
 }
 
 /**
- * Choices for the bars of a monthly chart, each of which filters `field` to its month.
- * `bars` must be in the order of the mark, and a bar's `source` names its segment of a stack.
+ * Choices for the bars of a monthly chart, each of which sets the date filter to its month, replacing any
+ * date filter already set. Every segment of a stack sets the whole month, so labels do not name the segment.
+ * `bars` must be in the order of the mark.
  */
 function useMonthChoices(bars: readonly { monthStart: Date; source?: CreatedSourceLabel }[], field: 'created' | 'modified'): ChartChoices {
   const addToFilter = useAddToFilter();
   return useMemo(
     () => ({
-      labels: bars.map(({ monthStart, source }) => {
+      labels: bars.map(({ monthStart }) => {
         const month = monthStart.toLocaleString('en', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-        return `Add notes ${field} in ${month}${source === undefined ? '' : `, ${source.toLowerCase()}`} to the filter`;
+        return `Set the ${field} date filter to ${month}`;
       }),
       onChoose: (position: number) => {
         const { first, last } = monthBounds(bars[position]!.monthStart);
@@ -347,7 +348,7 @@ function ActivityHeatmap({ createdByDay }: { createdByDay: CreatedPeriodCount[] 
   const activeCells = useMemo(() => cells.filter((cell) => cell.noteCount > 0), [cells]);
   const choices = useMemo(
     () => ({
-      labels: activeCells.map((cell) => `Add notes created on ${cell.day} to the filter`),
+      labels: activeCells.map((cell) => `Set the created date filter to ${cell.day}`),
       onChoose: (position: number) => {
         const { day } = activeCells[position]!;
         addToFilter((filter) => withDateRange(filter, 'created', day, day));

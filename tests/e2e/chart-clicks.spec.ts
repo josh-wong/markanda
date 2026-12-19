@@ -66,7 +66,7 @@ test('a month bar of the created chart adds a created date range', async ({ page
 
   await page
     .getByRole('group', { name: 'Notes created per month' })
-    .getByRole('button', { name: 'Add notes created in January 2026, reliable date to the filter' })
+    .getByRole('button', { name: 'Set the created date filter to January 2026' })
     .click();
 
   await expect(appliedFilters(page)).toHaveText([/2026-01-01/]);
