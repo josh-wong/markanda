@@ -31,13 +31,14 @@ export function deriveCreated(
   fm: Record<string, unknown> | null,
   fileName: string,
   lastModified: number,
-  keys: DateKeys & { dialect: Dialect },
+  keys: DateKeys,
+  dialect: Dialect,
 ): CreatedDate {
   const frontmatterDate = firstDateInFrontmatter(fm, [keys.createdDateKey, ...DEFAULT_CREATED_KEYS]);
   if (frontmatterDate !== null) {
     return { created: frontmatterDate, createdSource: 'frontmatter' };
   }
-  const fileNameDate = dateFromFileName(fileName, keys.dialect === 'logseq' ? DATE_IN_LOGSEQ_FILE_NAME : DATE_IN_FILE_NAME);
+  const fileNameDate = dateFromFileName(fileName, fileNamePatternFor(dialect));
   if (fileNameDate !== null) {
     return { created: fileNameDate, createdSource: 'filename' };
   }
@@ -100,6 +101,10 @@ function withColonOffset(zone: string | undefined): string {
 function isRealCalendarDate(isoDate: string): boolean {
   const midnightUtc = Date.parse(isoDate);
   return !Number.isNaN(midnightUtc) && new Date(midnightUtc).toISOString().startsWith(isoDate);
+}
+
+function fileNamePatternFor(dialect: Dialect): RegExp {
+  return dialect === 'logseq' ? DATE_IN_LOGSEQ_FILE_NAME : DATE_IN_FILE_NAME;
 }
 
 function dateFromFileName(fileName: string, datePattern: RegExp): number | null {

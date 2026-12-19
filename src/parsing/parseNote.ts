@@ -77,7 +77,7 @@ export function parseNoteText(rawText: string, file: FileDetails, options: Parse
 
   const fileName = fileNameOf(file.path);
   const title = deriveTitle(frontmatter.fm?.title, structure.firstHeadingOneText, file.path);
-  const created = deriveCreated(frontmatter.fm, fileName, file.lastModified, options);
+  const created = deriveCreated(frontmatter.fm, fileName, file.lastModified, options, options.dialect);
 
   return {
     path: file.path,
