@@ -951,7 +951,7 @@ dialog .consent-panel {
   font-variant-numeric: tabular-nums;
 }
 
-.word-table th.value-name {
+.word-table tbody th {
   width: 40%;
   overflow: hidden;
   text-overflow: ellipsis;
