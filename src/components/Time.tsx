@@ -72,9 +72,11 @@ function useMonthChoices(bars: readonly { monthStart: Date; source?: CreatedSour
   const addToFilter = useAddToFilter();
   return useMemo(
     () => ({
-      labels: bars.map(({ monthStart }) => {
+      labels: bars.map(({ monthStart, source }) => {
         const month = monthStart.toLocaleString('en', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-        return `Set the ${field} date filter to ${month}`;
+        // Stacked segments of one month do the same thing, so only the name tells them apart.
+        const segment = new Set(bars.map((bar) => bar.source)).size > 1 ? ` (${source!.toLowerCase()} segment)` : '';
+        return `Set the ${field} date filter to ${month}${segment}`;
       }),
       onChoose: (position: number) => {
         const { first, last } = monthBounds(bars[position]!.monthStart);
