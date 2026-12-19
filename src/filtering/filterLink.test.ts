@@ -145,6 +145,8 @@ describe('telling a link hash from other hashes', () => {
     ['a link with no number sign', 'v1.AAAA', true],
     ['an in-page anchor', '#section-2', false],
     ['an anchor that starts with v', '#video.html', false],
+    ['an anchor with a version number and text that is not base64url', '#v2.0-release.notes', false],
+    ['a link with a second dot', '#v1.AAAA.BBBB', false],
     ['an empty hash', '', false],
   ])('%s gives %s', (_description, hash, expected) => {
     expect(isFilterLinkHash(hash)).toBe(expected);

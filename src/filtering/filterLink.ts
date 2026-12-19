@@ -31,9 +31,13 @@ export async function encodeFilterLink({ folderName, filter }: FilterLink): Prom
   return fragment.length > MAX_FRAGMENT_LENGTH ? null : fragment;
 }
 
-/** True for a hash that holds one of our links, of any version, as opposed to an in-page anchor. */
+/**
+ * True for a hash shaped like one of our links, of any version: a version, a dot, then only
+ * base64url characters. Says nothing about whether it decodes, and an anchor that happens to
+ * have the same shape counts too, so only use it to decide whether to explain a failure.
+ */
 export function isFilterLinkHash(hash: string): boolean {
-  return /^#?v\d+\./.test(hash);
+  return /^#?v\d+\.[A-Za-z0-9_-]+$/.test(hash);
 }
 
 /**

@@ -462,6 +462,13 @@ test('a link received with no folder open waits for a folder', () => {
   expect(useAppStore.getState().filter).toEqual(EMPTY_FILTER);
 });
 
+test('reporting an unreadable link shows a notice and leaves the filter alone', () => {
+  useAppStore.getState().reportUnreadableLink();
+
+  expect(useAppStore.getState().linkNotice).toContain('could not be read');
+  expect(useAppStore.getState().filter).toEqual(EMPTY_FILTER);
+});
+
 test('a link received for the open folder applies its filter at once', async () => {
   await useAppStore.getState().openSource(createPickerSource(asPickerHandle('Vault', SAMPLE_TREE)));
 

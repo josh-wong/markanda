@@ -98,6 +98,8 @@ interface AppState {
   filterLink: FilterLink | null;
   /** Takes a link that arrived while the page was open: applies it to the open folder when the names match, else leaves it waiting. */
   receiveFilterLink: (filterLink: FilterLink) => void;
+  /** Tells the visitor that the hash looked like a link but held no filter this build can read. */
+  reportUnreadableLink: () => void;
   /** Says why the link's filter was not applied. Null when there is nothing to say. */
   linkNotice: string | null;
   dismissLinkNotice: () => void;
@@ -198,6 +200,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       set({ filterLink, linkNotice: noticeForOtherFolder(filterLink, openedFolder.source.rootName) });
     }
   },
+  reportUnreadableLink: () => set({ linkNotice: 'That link could not be read. It may be cut short, or made by another version of Markanda. No filters were applied.' }),
   dismissLinkNotice: () => set({ linkNotice: null }),
   savedViews: [],
   saveCurrentView: (name) => {

@@ -99,6 +99,18 @@ test('a hash that is not a link survives opening a folder', async ({ page }) => 
   expect(new URL(page.url()).hash).toBe('#section');
 });
 
+test('opening a link that was cut short says it could not be read', async ({ page }) => {
+  await page.goto('/#v1.AAAA');
+
+  await expect(page.getByRole('status').filter({ hasText: 'That link could not be read' })).toBeVisible();
+});
+
+test('a hash shaped like a link that does not decode survives opening a folder', async ({ page }) => {
+  await openObsidianFixture(page, '/#v1.AAAA');
+
+  expect(new URL(page.url()).hash).toBe('#v1.AAAA');
+});
+
 test('Copy view link puts a link that restores the filter on the clipboard', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await openObsidianFixture(page);

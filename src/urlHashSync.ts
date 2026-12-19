@@ -20,9 +20,9 @@ let latestWriteId = 0;
 
 async function writeHashFor(folderName: string, filter: FilterState): Promise<void> {
   const writeId = ++latestWriteId;
-  const { pathname, search } = window.location;
-  if (isDefaultFilter(filter) && (useAppStore.getState().filterLink !== null || !isFilterLinkHash(window.location.hash))) {
-    // The hash holds a link still waiting for its folder, or an anchor that is not ours.
+  const { pathname, search, hash } = window.location;
+  if (isDefaultFilter(filter) && (useAppStore.getState().filterLink !== null || (await decodeFilterLink(hash)) === null)) {
+    // The hash holds a link still waiting for its folder, or something that is not a link this build wrote.
     return;
   }
   let fragment: string | null = null;
@@ -41,9 +41,12 @@ async function writeHashFor(folderName: string, filter: FilterState): Promise<vo
 }
 
 async function takeLinkFromHash(): Promise<void> {
-  const filterLink = await decodeFilterLink(window.location.hash);
+  const { hash } = window.location;
+  const filterLink = await decodeFilterLink(hash);
   if (filterLink) {
     useAppStore.getState().receiveFilterLink(filterLink);
+  } else if (isFilterLinkHash(hash)) {
+    useAppStore.getState().reportUnreadableLink();
   }
 }
 
