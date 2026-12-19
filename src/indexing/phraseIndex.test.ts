@@ -72,4 +72,16 @@ describe('PhraseIndexBuilder', () => {
     expect(phrasesOfNote(phraseIndex, 0)).toEqual([]);
     expect(phraseIndex.vectorOf(99)).toHaveLength(0);
   });
+
+  test('starts a new folder with dense phrase ids after finish', () => {
+    const builder = new PhraseIndexBuilder();
+    builder.addBatch([note('a.md', { 'old phrase': 3 })]);
+    builder.finish(indexOf(['a.md']));
+    builder.addBatch([note('b.md', { 'new phrase': 3 })]);
+
+    const phraseIndex = builder.finish(indexOf(['b.md']));
+
+    expect(phraseIndex.phraseCount).toBe(1);
+    expect(phrasesOfNote(phraseIndex, 0)).toEqual([['new phrase', 3]]);
+  });
 });

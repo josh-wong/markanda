@@ -34,7 +34,7 @@ const EMPTY_VECTOR = new Uint32Array(0);
  * arrival, so the raw per-note string maps are freed batch by batch instead of all being held at once.
  */
 export class PhraseIndexBuilder {
-  private readonly vocabulary = new Vocabulary();
+  private vocabulary = new Vocabulary();
   private occurrencesByPhraseId: number[] = [];
   private readonly rawVectorsByPath = new Map<string, Uint32Array>();
 
@@ -59,7 +59,7 @@ export class PhraseIndexBuilder {
   /**
    * Drops phrases below `MIN_PHRASE_OCCURRENCES` and gives the survivors dense ids, then files each
    * vector under the note's id in `noteIndex`. A path no note has, such as a file deleted since the
-   * scan, is skipped. The builder is empty afterwards.
+   * scan, is skipped. The builder is empty afterwards, so it can start a new folder.
    */
   finish(noteIndex: NoteIndex): PhraseIndex {
     const survivingPhrases: string[] = [];
@@ -77,6 +77,7 @@ export class PhraseIndexBuilder {
         vectors[note.id] = prunedVector(rawVector, newIdsByOldId);
       }
     }
+    this.vocabulary = new Vocabulary();
     this.occurrencesByPhraseId = [];
     this.rawVectorsByPath.clear();
     return new PhraseIndex(survivingPhrases, vectors);
