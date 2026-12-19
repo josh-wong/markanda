@@ -16,21 +16,24 @@ let latestWriteId = 0;
 async function writeHashFor(folderName: string, filter: FilterState): Promise<void> {
   const writeId = ++latestWriteId;
   const { pathname, search, hash } = window.location;
-  if (isDefaultFilter(filter)) {
+  const waitingLink = useAppStore.getState().filterLink;
+  if (isDefaultFilter(filter) && waitingLink === null && (await decodeFilterLink(hash)) === null) {
     // A default filter has no link of its own, so the hash stays unless it is a link that was already applied.
-    const hasWaitingLink = useAppStore.getState().filterLink !== null;
-    if (hasWaitingLink || (await decodeFilterLink(hash)) === null) {
-      return;
-    }
+    return;
   }
+  // With no filter on screen, the address goes back to the link that is waiting, so a filter that was cleared leaves no hash behind.
+  const linkToShow = isDefaultFilter(filter) ? waitingLink : { folderName, filter };
   let fragment: string | null = null;
-  if (!isDefaultFilter(filter)) {
+  if (linkToShow !== null) {
     try {
-      fragment = await encodeFilterLink({ folderName, filter });
+      fragment = await encodeFilterLink(linkToShow);
     } catch {
       // A browser without CompressionStream still works; it just keeps no hash.
       return;
     }
+  }
+  if (fragment !== null && hash === `#${fragment}`) {
+    return;
   }
   if (writeId === latestWriteId) {
     // A filter too large for a link leaves no fragment, so the hash of an older filter does not stay behind.

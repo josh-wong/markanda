@@ -98,6 +98,27 @@ test('pasting a link for another folder into a filtered page keeps the address o
   await expect.poll(() => new URL(newTab.url()).hash).toBe(shownFilterHash);
 });
 
+test('clearing the filter while a link for another folder waits puts that link back in the address', async ({ page, context }) => {
+  await openObsidianFixture(page);
+  await addDailyFolderFilter(page);
+  await expect.poll(() => new URL(page.url()).hash).not.toBe('');
+  const otherFolderHash = new URL(page.url()).hash;
+
+  const newTab = await context.newPage();
+  await newTab.goto('/');
+  await openFixtureThroughFolderInput(newTab, 'plain');
+  await newTab.getByRole('searchbox', { name: 'Search words in notes' }).fill('todo');
+  await expect.poll(() => new URL(newTab.url()).hash).toMatch(/^#v1\./);
+  await newTab.evaluate((linkHash) => {
+    window.location.hash = linkHash;
+  }, otherFolderHash);
+  await expect(newTab.getByRole('status').filter({ hasText: 'That link was made for the folder "obsidian"' })).toBeVisible();
+
+  await newTab.getByRole('button', { name: 'Clear all' }).click();
+
+  await expect.poll(() => new URL(newTab.url()).hash).toBe(otherFolderHash);
+});
+
 test('listing the folder again after a settings change keeps a link for another folder waiting', async ({ page, context }) => {
   await openObsidianFixture(page);
   await addDailyFolderFilter(page);
