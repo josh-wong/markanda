@@ -590,6 +590,13 @@ dialog textarea {
   padding-left: 1.25rem;
 }
 
+/* A deep tree must still fit: each level costs indent, and a row cannot shrink below its fixed tracks. */
+@media (max-width: 30rem) {
+  .folder-tree .folder-tree {
+    padding-left: 0.5rem;
+  }
+}
+
 .tree-toggle {
   min-height: 2rem;
   min-width: 1rem;
