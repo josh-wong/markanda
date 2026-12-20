@@ -51,3 +51,46 @@ for (const tabName of TAB_NAMES) {
     expect(scrollWidth, culprits.slice(0, 10).join(', ')).toBeLessThanOrEqual(innerWidth);
   });
 }
+
+/** Left padding in px of every folder list, in document order, keyed by how many folder lists enclose it (the root is depth 1). */
+async function readIndentByDepth(page: Page): Promise<Map<number, number>> {
+  const entries = await page.evaluate(() =>
+    [...document.querySelectorAll('.folder-tree')].map((list) => {
+      let depth = 0;
+      for (let ancestor: Element | null = list; ancestor; ancestor = ancestor.parentElement) {
+        if (ancestor.matches('.folder-tree')) depth += 1;
+      }
+      return [depth, parseFloat(getComputedStyle(list).paddingLeft)] as const;
+    }),
+  );
+  return new Map(entries);
+}
+
+async function openDeepTreeOnOverview(page: Page): Promise<void> {
+  await page.goto('/');
+  await openFixtureThroughFolderInput(page, 'deep-tree');
+  await expect(page.getByRole('status').filter({ hasText: /^1 of 1 notes? match/ })).toBeVisible();
+  await expandEveryTreeBranch(page);
+}
+
+test('at 390 px a tree indents its first seven nested levels and stops indenting after that', async ({ page }) => {
+  await openDeepTreeOnOverview(page);
+
+  const indentByDepth = await readIndentByDepth(page);
+
+  expect(indentByDepth.get(1)).toBe(0);
+  for (let depth = 2; depth <= 8; depth += 1) expect(indentByDepth.get(depth), `depth ${depth}`).toBeGreaterThan(0);
+  for (let depth = 9; depth <= 20; depth += 1) expect(indentByDepth.get(depth), `depth ${depth}`).toBe(0);
+});
+
+test.describe('on a desktop window', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test('a deep tree keeps indenting at every level', async ({ page }) => {
+    await openDeepTreeOnOverview(page);
+
+    const indentByDepth = await readIndentByDepth(page);
+
+    for (let depth = 2; depth <= 20; depth += 1) expect(indentByDepth.get(depth), `depth ${depth}`).toBeGreaterThan(0);
+  });
+});

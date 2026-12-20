@@ -1,7 +1,7 @@
 # Fixtures
 
 Sample folders for each note dialect (`obsidian`, `logseq`, `hugo` and `plain`),
-for parser edge cases (`edge-cases`) and for a deeply nested tree with long
+for parser edge cases (`edge-cases`) and for a tree nested twenty levels deep with long
 names (`deep-tree`), which the narrow-window layout test opens. This file sits
 outside those folders so it never counts as a note when a test opens one of them.
 

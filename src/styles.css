@@ -590,10 +590,15 @@ dialog textarea {
   padding-left: 1.25rem;
 }
 
-/* A deep tree must still fit: each level costs indent, and a row cannot shrink below its fixed tracks. */
+/* A deep tree must still fit a phone: each level costs indent, and a row cannot shrink below its fixed tracks. */
 @media (max-width: 30rem) {
   .folder-tree .folder-tree {
     padding-left: 0.5rem;
+  }
+
+  /* Nine chained selectors match a list nested nine deep or more, so seven levels indent and the rest stop moving right. */
+  .folder-tree .folder-tree .folder-tree .folder-tree .folder-tree .folder-tree .folder-tree .folder-tree .folder-tree {
+    padding-left: 0;
   }
 }
 
