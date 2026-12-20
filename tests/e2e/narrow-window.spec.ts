@@ -7,10 +7,11 @@ test.use({ viewport: { width: 390, height: 844 } });
 async function expandEveryTreeBranch(page: Page): Promise<void> {
   const closedToggles = page.locator('.tree-toggle[aria-expanded="false"]');
   while ((await closedToggles.count()) > 0) {
-    const toggle = closedToggles.first();
+    // A handle, because a locator would re-resolve to the next closed toggle once this one opens.
+    const toggle = (await closedToggles.first().elementHandle())!;
     await toggle.click();
     // Fails fast on a toggle that does not open, instead of looping until the test times out.
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect.poll(() => toggle.getAttribute('aria-expanded')).toBe('true');
   }
 }
 
