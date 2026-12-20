@@ -21,8 +21,8 @@ test('a finished scan that reused one cached note says "it came from the cache"'
     .toBeVisible();
 });
 
-test('a finished scan that read every note fresh shows no summary, since the top bar counts the notes', async () => {
+test('a finished scan that read every note fresh keeps its summary for screen readers only', async () => {
   const screen = await render(<ScanProgress scan={scanOfOneNote({ status: 'done', filesParsed: 1 })} />);
 
-  await expect.element(screen.getByText(/Parsed/)).not.toBeInTheDocument();
+  await expect.element(screen.getByText('Parsed 1 note.')).toHaveClass('visually-hidden');
 });

@@ -29,22 +29,20 @@ export function ScanProgress({ scan }: { scan: ScanState }) {
   }
   const noteCount = scan.filesTotal.toLocaleString('en');
   const noteWord = scan.filesTotal === 1 ? 'note' : 'notes';
-  // The top bar already counts the notes, so a scan that read everything fresh has nothing more to say.
-  const hasParseSummary = scan.status === 'scanning' || scan.reusedCount > 0;
+  // The top bar already counts the notes, so a scan that read everything fresh keeps its summary for screen readers only.
+  const isSummaryVisible = scan.status === 'scanning' || scan.reusedCount > 0;
   return (
     <>
-      {hasParseSummary && (
-        <p role="status">
-          {scan.status === 'scanning' ? (
-            <>
-              <progress max={scan.filesTotal} value={scan.filesParsed} aria-label="Parsing notes" />{' '}
-              Parsed {scan.filesParsed.toLocaleString('en')} of {noteCount} {noteWord}…
-            </>
-          ) : (
-            `Parsed ${noteCount} ${noteWord}.${reusedSentence(scan.reusedCount)}`
-          )}
-        </p>
-      )}
+      <p role="status" className={isSummaryVisible ? undefined : 'visually-hidden'}>
+        {scan.status === 'scanning' ? (
+          <>
+            <progress max={scan.filesTotal} value={scan.filesParsed} aria-label="Parsing notes" />{' '}
+            Parsed {scan.filesParsed.toLocaleString('en')} of {noteCount} {noteWord}…
+          </>
+        ) : (
+          `Parsed ${noteCount} ${noteWord}.${reusedSentence(scan.reusedCount)}`
+        )}
+      </p>
       {scan.unreadableCount > 0 && (
         <p role="alert">
           {scan.unreadableCount.toLocaleString('en')} {scan.unreadableCount === 1 ? 'note' : 'notes'} could not be read.
