@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { track } from '../analytics';
 import { useAppStore } from '../appStore';
 import { isDefaultFilter } from '../filtering/filterChips';
+import { backdropCloseProps, DialogHeader } from './DialogHeader';
 import { buildViewLinkUrl } from '../urlHashSync';
 
 /** The Saved views button and the modal dialog that saves, applies and deletes views and copies a link to the filter. */
@@ -13,6 +14,7 @@ export function ViewsDialog() {
   const applySavedView = useAppStore((state) => state.applySavedView);
   const deleteView = useAppStore((state) => state.deleteView);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const nameInputRef = useRef<HTMLInputElement>(null);
   const [viewName, setViewName] = useState('');
   const [status, setStatus] = useState<string | null>(null);
   const trimmedName = viewName.trim();
@@ -22,6 +24,8 @@ export function ViewsDialog() {
     setViewName('');
     setStatus(null);
     dialogRef.current?.showModal();
+    // The Close button comes first in the dialog, so showModal() would focus it rather than the name field.
+    nameInputRef.current?.focus();
   }
 
   function saveView(event: FormEvent) {
@@ -69,8 +73,13 @@ export function ViewsDialog() {
       <button type="button" onClick={openDialog}>
         Saved views
       </button>
-      <dialog ref={dialogRef} aria-labelledby="views-title">
-        <h2 id="views-title">Saved views</h2>
+      <dialog
+        ref={dialogRef}
+        aria-labelledby="views-title"
+        closedby="any"
+        {...backdropCloseProps}
+      >
+        <DialogHeader title="Saved views" titleId="views-title" dialogRef={dialogRef} />
         <p className="hint">
           A view is the set of filters on screen. Saved views stay in this browser, under the folder name. A link holds the
           filters and the folder name, which can include tags and other words from your notes, so share it with care.
@@ -79,7 +88,7 @@ export function ViewsDialog() {
         <form onSubmit={saveView}>
           <label>
             Name for this view
-            <input type="text" value={viewName} onChange={(event) => setViewName(event.target.value)} />
+            <input type="text" ref={nameInputRef} value={viewName} onChange={(event) => setViewName(event.target.value)} />
           </label>
           <div className="dialog-actions">
             <button type="submit" className="primary-button" disabled={trimmedName === '' || hasNothingToSave}>
@@ -118,11 +127,6 @@ export function ViewsDialog() {
         )}
 
         <p role="status">{status}</p>
-        <div className="dialog-actions">
-          <button type="button" onClick={() => dialogRef.current?.close()}>
-            Close
-          </button>
-        </div>
       </dialog>
     </>
   );

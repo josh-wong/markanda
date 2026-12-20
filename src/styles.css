@@ -443,8 +443,11 @@ main h1:has(+ .tab-summary) {
 }
 
 dialog {
+  --dialog-padding: 1.5rem;
+  /* Without border-box the padding and border add to the width, which pushes a dialog past a 390 px window. */
+  box-sizing: border-box;
   width: min(32rem, calc(100vw - 2rem));
-  padding: 1.5rem;
+  padding: var(--dialog-padding);
   border: 1px solid var(--border-color);
   border-radius: 0.75rem;
   background: Canvas;
@@ -491,6 +494,36 @@ dialog textarea {
   background: none;
   color: inherit;
   font: inherit;
+}
+
+/* Pinned to the top of a scrolling dialog, over its padding, so the close button is always in reach. */
+.dialog-header {
+  position: sticky;
+  /* Sticky offsets count from inside the dialog's padding, so cancel it or content shows above the header. */
+  top: calc(-1 * var(--dialog-padding));
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: calc(-1 * var(--dialog-padding)) calc(-1 * var(--dialog-padding)) 1rem;
+  padding: 1rem var(--dialog-padding) 0.5rem;
+  background: Canvas;
+}
+
+.dialog-header h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.dialog-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  min-height: 2.5rem;
+  margin-inline-start: auto;
+  padding: 0;
 }
 
 .dialog-actions {
@@ -685,6 +718,8 @@ dialog textarea {
 }
 
 .note-drawer {
+  /* Without border-box the padding and border add to the 100dvh height, which pushes the end of the content off-screen. */
+  box-sizing: border-box;
   width: min(28rem, 100vw);
   max-height: 100vh;
   height: 100vh;
