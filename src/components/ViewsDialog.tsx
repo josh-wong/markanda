@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { track } from '../analytics';
 import { useAppStore } from '../appStore';
 import { isDefaultFilter } from '../filtering/filterChips';
+import { closeOnBackdropClick, DialogHeader } from './DialogHeader';
 import { buildViewLinkUrl } from '../urlHashSync';
 
 /** The Saved views button and the modal dialog that saves, applies and deletes views and copies a link to the filter. */
@@ -69,8 +70,13 @@ export function ViewsDialog() {
       <button type="button" onClick={openDialog}>
         Saved views
       </button>
-      <dialog ref={dialogRef} aria-labelledby="views-title">
-        <h2 id="views-title">Saved views</h2>
+      <dialog
+        ref={dialogRef}
+        aria-labelledby="views-title"
+          closedby="any"
+        onClick={closeOnBackdropClick}
+      >
+        <DialogHeader title="Saved views" titleId="views-title" dialogRef={dialogRef} />
         <p className="hint">
           A view is the set of filters on screen. Saved views stay in this browser, under the folder name. A link holds the
           filters and the folder name, which can include tags and other words from your notes, so share it with care.
@@ -118,11 +124,6 @@ export function ViewsDialog() {
         )}
 
         <p role="status">{status}</p>
-        <div className="dialog-actions">
-          <button type="button" onClick={() => dialogRef.current?.close()}>
-            Close
-          </button>
-        </div>
       </dialog>
     </>
   );

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useAppStore } from '../appStore';
 import { SHOWN_LINK_ROWS, domainOf } from '../filtering/linkSummary';
+import { closeOnBackdropClick, DialogHeader } from './DialogHeader';
 import { MoreRows } from './LinkParts';
 import type { NoteRecord } from '../indexing/noteIndex';
 import type { CreatedSource } from '../parsing/parsedNote';
@@ -198,17 +199,14 @@ export function NoteDrawer() {
       ref={dialogRef}
       className="note-drawer"
       aria-labelledby={note ? 'note-drawer-title' : undefined}
+      closedby="any"
+      onClick={closeOnBackdropClick}
       onClose={handleClose}
     >
       {note && (
         <>
-          <h2 id="note-drawer-title">{note.title}</h2>
+          <DialogHeader title={note.title} titleId="note-drawer-title" dialogRef={dialogRef} />
           <NoteDetails note={note} />
-          <div className="dialog-actions">
-            <button type="button" onClick={() => dialogRef.current?.close()}>
-              Close
-            </button>
-          </div>
         </>
       )}
     </dialog>
