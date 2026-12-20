@@ -254,3 +254,15 @@ test('the open Saved views dialog passes axe', async ({ page }) => {
 
   expect(results.violations).toEqual([]);
 });
+
+test('opening Saved views focuses the name field, and Close returns focus to the button', async ({ page }) => {
+  await openObsidianFixture(page);
+  const openButton = page.getByRole('button', { name: 'Saved views' });
+
+  await openButton.click();
+  await expect(viewsDialog(page).getByRole('textbox', { name: 'Name for this view' })).toBeFocused();
+  await viewsDialog(page).getByRole('button', { name: 'Close' }).click();
+
+  await expect(viewsDialog(page)).toBeHidden();
+  await expect(openButton).toBeFocused();
+});

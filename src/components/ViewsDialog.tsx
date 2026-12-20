@@ -14,6 +14,7 @@ export function ViewsDialog() {
   const applySavedView = useAppStore((state) => state.applySavedView);
   const deleteView = useAppStore((state) => state.deleteView);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const nameInputRef = useRef<HTMLInputElement>(null);
   const [viewName, setViewName] = useState('');
   const [status, setStatus] = useState<string | null>(null);
   const trimmedName = viewName.trim();
@@ -23,6 +24,8 @@ export function ViewsDialog() {
     setViewName('');
     setStatus(null);
     dialogRef.current?.showModal();
+    // The Close button comes first in the dialog, so showModal() would focus it rather than the name field.
+    nameInputRef.current?.focus();
   }
 
   function saveView(event: FormEvent) {
@@ -85,7 +88,7 @@ export function ViewsDialog() {
         <form onSubmit={saveView}>
           <label>
             Name for this view
-            <input type="text" autoFocus value={viewName} onChange={(event) => setViewName(event.target.value)} />
+            <input type="text" ref={nameInputRef} value={viewName} onChange={(event) => setViewName(event.target.value)} />
           </label>
           <div className="dialog-actions">
             <button type="submit" className="primary-button" disabled={trimmedName === '' || hasNothingToSave}>
