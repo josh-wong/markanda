@@ -85,7 +85,7 @@ export function ViewsDialog() {
         <form onSubmit={saveView}>
           <label>
             Name for this view
-            <input type="text" value={viewName} onChange={(event) => setViewName(event.target.value)} />
+            <input type="text" autoFocus value={viewName} onChange={(event) => setViewName(event.target.value)} />
           </label>
           <div className="dialog-actions">
             <button type="submit" className="primary-button" disabled={trimmedName === '' || hasNothingToSave}>
