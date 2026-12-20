@@ -130,6 +130,15 @@ Follow idiomatic conventions for TypeScript and React with consistent indentatio
 - **Accessibility:** Filters are keyboard operable, chart palettes are colour-blind safe, both light and dark themes work, and every chart has a text alternative and a data table toggle.
 - **Languages:** The interface and privacy notice are English only for v1. Notes can be in any language, so word analysis uses `Intl.Segmenter`.
 
+### UI changes
+
+Automated accessibility checks pass on pages with real layout problems, so a UI change is not done until someone has looked at it running.
+
+1. **Check current guidance first.** Before building a UI pattern such as a dialog, menu, tabs or a form layout, run `npx -y modern-web-guidance@latest search "<pattern>"` and follow the retrieved guide. Prefer native elements (`<dialog>`, `<details>`, `popover`) over scripted ones, and add no dependency or polyfill without review.
+2. **Look at the whole page.** Before opening a pull request, screenshot every affected screen at full height, at 1280 px and 390 px wide, in the light and dark themes.
+3. **Review the screenshots, not only the first screen.** Check that the most useful content and every close or confirm control is reachable without long scrolling, that nothing scrolls sideways at 390 px, that text lines stay under about 80 characters, and that controls are at least 2.5 rem square.
+4. **Run the checks.** Axe in both themes, keyboard-only use of the new controls, and the full e2e suite. Say in the pull request which of these you did not do.
+
 ## Privacy and security considerations
 
 Treat privacy as a top constraint, not a feature to add later. Notes are sensitive, and the README promises that they never leave the user's machine.
