@@ -17,7 +17,7 @@ test('opening a fixture through the folder input counts its files and skips the 
 
   await openFixtureThroughFolderInput(page, 'obsidian');
 
-  await expect(page.getByText('Opened obsidian: 4 files to scan.')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /^4 of 4 notes match$/ })).toBeVisible();
 });
 
 test('saving a new ignore list lists the open folder again', async ({ page }) => {
@@ -28,7 +28,7 @@ test('saving a new ignore list lists the open folder again', async ({ page }) =>
   await page.getByLabel('Folders to ignore').fill('Daily\nProjects');
   await page.getByRole('button', { name: 'Save' }).click();
 
-  await expect(page.getByText('Opened obsidian: 2 files to scan.')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /^2 of 2 notes match$/ })).toBeVisible();
 });
 
 test('an ignore list that skips every file explains why nothing is left to scan', async ({ page }) => {
@@ -84,7 +84,7 @@ test('a failed re-list after saving settings shows its error beside the open fol
   });
   await page.goto('/');
   await page.getByRole('button', { name: 'Choose folder' }).click();
-  await expect(page.getByText('Opened Vault: 1 file to scan.')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /^1 of 1 notes match$/ })).toBeVisible();
 
   await page.evaluate(() => {
     (window as unknown as { permissionRevoked: boolean }).permissionRevoked = true;
@@ -115,7 +115,7 @@ test('a file dropped outside the drop zone does not make the browser navigate', 
 test('a file dropped after a folder is open does not make the browser navigate', async ({ page }) => {
   await page.goto('/');
   await openFixtureThroughFolderInput(page, 'obsidian');
-  await expect(page.getByText('Opened obsidian: 4 files to scan.')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /^4 of 4 notes match$/ })).toBeVisible();
 
   expect(await dropFileOnPageMargin(page)).toBe(true);
 });

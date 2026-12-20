@@ -8,7 +8,7 @@ import { openFixtureThroughFolderInput } from './openFolder';
 async function openTimeTab(page: Page) {
   await page.goto('/');
   await openFixtureThroughFolderInput(page, 'obsidian');
-  await expect(page.getByText('Parsed 4 notes.')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /^4 of 4 notes match$/ })).toBeVisible();
   await page.getByRole('button', { name: 'Time', exact: true }).click();
 }
 
@@ -94,7 +94,7 @@ test.describe('on a folder whose files all share one modified time', () => {
   test('the Time tab warns that the file dates look copied', async ({ page }) => {
     await page.goto('/');
     await page.getByLabel('Folder input').setInputFiles(folder);
-    await expect(page.getByText(`Parsed ${COPIED_NOTE_COUNT} notes.`)).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: new RegExp(`^${COPIED_NOTE_COUNT} of ${COPIED_NOTE_COUNT} notes match$`) })).toBeVisible();
     await page.getByRole('button', { name: 'Time', exact: true }).click();
 
     await expect(page.getByRole('region', { name: 'File dates look copied' })).toContainText(

@@ -71,7 +71,7 @@ async function sendOptOutSignal(page: Page, signal: 'Global Privacy Control' | '
 /** Opens the marker folder and uses every control that reports an event. */
 async function useTrackedControls(page: Page): Promise<void> {
   await openFixtureThroughFolderInput(page, FIXTURE_NAME);
-  await expect(page.getByText('Parsed 2 notes.')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /^2 of 2 notes match$/ })).toBeVisible();
   await page.getByRole('navigation', { name: 'Views' }).getByRole('button', { name: 'Tags' }).click();
   await page.getByRole('button', { name: '+ Add filter' }).click();
   await page.getByRole('combobox', { name: 'Search folders' }).press('Enter');
@@ -256,7 +256,7 @@ test('declining from Analytics settings with a folder open asks before the reloa
   await storeConsent(page, 'allowed', 0);
   await page.goto('/');
   await openFixtureThroughFolderInput(page, FIXTURE_NAME);
-  await expect(page.getByText('Parsed 2 notes.')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /^2 of 2 notes match$/ })).toBeVisible();
   let reloaded = false;
   page.on('framenavigated', () => (reloaded = true));
 
@@ -269,7 +269,7 @@ test('declining from Analytics settings with a folder open asks before the reloa
   await expect(settings.getByRole('alert')).toHaveCount(0);
   await expect(settings.getByRole('button', { name: 'Allow analytics' })).toHaveAttribute('aria-pressed', 'true');
   expect(reloaded).toBe(false);
-  await expect(page.getByText('Parsed 2 notes.')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /^2 of 2 notes match$/ })).toBeVisible();
 
   await settings.getByRole('button', { name: 'Decline', exact: true }).click();
   await Promise.all([page.waitForEvent('load'), settings.getByRole('button', { name: 'Decline and reload' }).click()]);

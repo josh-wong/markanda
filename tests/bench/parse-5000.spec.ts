@@ -15,7 +15,7 @@ test(`a cold parse of ${NOTE_COUNT} notes stays inside the time and memory budge
 
   const startedAt = Date.now();
   await page.getByLabel('Folder input').setInputFiles(BENCH_FOLDER);
-  await expect(page.getByText(`Parsed ${NOTE_COUNT.toLocaleString('en')} notes.`)).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('status').filter({ hasText: new RegExp(`^${NOTE_COUNT.toLocaleString('en')} of ${NOTE_COUNT.toLocaleString('en')} notes match$`) })).toBeVisible({ timeout: 60_000 });
   const parseSeconds = (Date.now() - startedAt) / 1000;
 
   // Main thread only: Chromium exposes no per-worker heap, and the workers keep no note text between batches.

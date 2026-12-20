@@ -40,7 +40,7 @@ function readCache(page: Page): Promise<{ valueCount: number; json: string }> {
 test('reopening an unchanged folder after a reload takes every note from the cache', async ({ page }) => {
   await page.goto('/');
   await openFixtureThroughFolderInput(page, 'obsidian');
-  await expect(page.getByText('Parsed 4 notes.')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /^4 of 4 notes match$/ })).toBeVisible();
   // The cache is written after the scan finishes, so wait for it before leaving the page.
   await expect.poll(async () => (await readCache(page)).valueCount).toBeGreaterThan(0);
 

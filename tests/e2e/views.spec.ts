@@ -5,7 +5,8 @@ import { openFixtureThroughFolderInput } from './openFolder';
 async function openObsidianFixture(page: Page, url = '/') {
   await page.goto(url);
   await openFixtureThroughFolderInput(page, 'obsidian');
-  await expect(page.getByText('Parsed 4 notes.')).toBeVisible();
+  // A link in the URL may filter the notes, so the match count isn't always "4 of 4". The scan summary is, and a rescan that reuses the cache only appends to it.
+  await expect(page.getByText('Parsed 4 notes.')).toBeAttached();
 }
 
 function appliedFilters(page: Page) {
@@ -18,7 +19,7 @@ async function addDailyFolderFilter(page: Page) {
 }
 
 function viewsDialog(page: Page) {
-  return page.getByRole('dialog', { name: 'Views' });
+  return page.getByRole('dialog', { name: 'Saved views' });
 }
 
 test('the hash holds a versioned copy of the filter while a filter is applied and goes away when it is cleared', async ({ page }) => {
@@ -141,7 +142,7 @@ test('listing the folder again after a settings change keeps a link for another 
   await newTab.getByRole('button', { name: 'Save' }).click();
 
   // The folder has four notes, so three means it was listed again without the ignored folder.
-  await expect(newTab.getByText('Parsed 3 notes.')).toBeVisible();
+  await expect(newTab.getByText('Parsed 3 notes.')).toBeAttached();
   await expect(notice).toBeVisible();
 });
 
@@ -184,7 +185,7 @@ test('Copy view link puts a link that restores the filter on the clipboard', asy
   await openObsidianFixture(page);
   await addDailyFolderFilter(page);
 
-  await page.getByRole('button', { name: 'Views' }).click();
+  await page.getByRole('button', { name: 'Saved views' }).click();
   await viewsDialog(page).getByRole('button', { name: 'Copy view link' }).click();
   await expect(viewsDialog(page).getByRole('status')).toContainText('Link copied');
   const copiedLink = await page.evaluate(() => navigator.clipboard.readText());
@@ -197,16 +198,16 @@ test('Copy view link puts a link that restores the filter on the clipboard', asy
 test('a saved view survives a reload and applies its filter', async ({ page }) => {
   await openObsidianFixture(page);
   await addDailyFolderFilter(page);
-  await page.getByRole('button', { name: 'Views' }).click();
+  await page.getByRole('button', { name: 'Saved views' }).click();
   await viewsDialog(page).getByLabel('Name for this view').fill('Daily only');
   await viewsDialog(page).getByRole('button', { name: 'Save view' }).click();
   await expect(viewsDialog(page).getByRole('status')).toHaveText('Saved "Daily only".');
 
   await page.goto('/');
   await openFixtureThroughFolderInput(page, 'obsidian');
-  await expect(page.getByText('Parsed 4 notes.')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /^4 of 4 notes match$/ })).toBeVisible();
   await expect(appliedFilters(page)).toHaveCount(0);
-  await page.getByRole('button', { name: 'Views' }).click();
+  await page.getByRole('button', { name: 'Saved views' }).click();
   await viewsDialog(page).getByRole('button', { name: 'Apply view: Daily only' }).click();
 
   await expect(appliedFilters(page)).toHaveText([/Folder: Daily/]);
@@ -215,7 +216,7 @@ test('a saved view survives a reload and applies its filter', async ({ page }) =
 test('saving under a name that is already saved says it replaced that view', async ({ page }) => {
   await openObsidianFixture(page);
   await addDailyFolderFilter(page);
-  await page.getByRole('button', { name: 'Views' }).click();
+  await page.getByRole('button', { name: 'Saved views' }).click();
   await viewsDialog(page).getByLabel('Name for this view').fill('Daily only');
   await viewsDialog(page).getByRole('button', { name: 'Save view' }).click();
 
@@ -229,23 +230,23 @@ test('saving under a name that is already saved says it replaced that view', asy
 test('a deleted view is gone after a reload', async ({ page }) => {
   await openObsidianFixture(page);
   await addDailyFolderFilter(page);
-  await page.getByRole('button', { name: 'Views' }).click();
+  await page.getByRole('button', { name: 'Saved views' }).click();
   await viewsDialog(page).getByLabel('Name for this view').fill('Daily only');
   await viewsDialog(page).getByRole('button', { name: 'Save view' }).click();
   await viewsDialog(page).getByRole('button', { name: 'Delete view: Daily only' }).click();
 
   await page.goto('/');
   await openFixtureThroughFolderInput(page, 'obsidian');
-  await expect(page.getByText('Parsed 4 notes.')).toBeVisible();
-  await page.getByRole('button', { name: 'Views' }).click();
+  await expect(page.getByRole('status').filter({ hasText: /^4 of 4 notes match$/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Saved views' }).click();
 
   await expect(viewsDialog(page).getByText('No saved views for this folder yet.')).toBeVisible();
 });
 
-test('the open Views dialog passes axe', async ({ page }) => {
+test('the open Saved views dialog passes axe', async ({ page }) => {
   await openObsidianFixture(page);
   await addDailyFolderFilter(page);
-  await page.getByRole('button', { name: 'Views' }).click();
+  await page.getByRole('button', { name: 'Saved views' }).click();
   await viewsDialog(page).getByLabel('Name for this view').fill('Daily only');
   await viewsDialog(page).getByRole('button', { name: 'Save view' }).click();
 

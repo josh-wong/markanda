@@ -5,7 +5,7 @@ import { openFixtureThroughFolderInput } from './openFolder';
 async function openObsidianFixture(page: Page) {
   await page.goto('/');
   await openFixtureThroughFolderInput(page, 'obsidian');
-  await expect(page.getByText('Parsed 4 notes.')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /^4 of 4 notes match$/ })).toBeVisible();
 }
 
 async function pickTheme(page: Page, themeName: 'Light' | 'Dark') {
@@ -97,7 +97,7 @@ test('a failed rescan keeps its error until dismissed and marks the file count o
   });
   await page.goto('/');
   await page.getByRole('button', { name: 'Choose folder' }).click();
-  await expect(page.getByText('Opened Vault: 1 file to scan.')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /^1 of 1 notes match$/ })).toBeVisible();
 
   await page.evaluate(() => {
     (window as unknown as { permissionRevoked: boolean }).permissionRevoked = true;
@@ -119,6 +119,6 @@ test('Open another folder replaces the notes and clears the filter', async ({ pa
 
   await page.getByLabel('Folder input').setInputFiles('fixtures/plain');
 
-  await expect(page.getByText('Opened plain: 4 files to scan.')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /^4 of 4 notes match$/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Remove filter:/ })).toHaveCount(0);
 });

@@ -20,3 +20,9 @@ test('a finished scan that reused one cached note says "it came from the cache"'
     .element(screen.getByText('Parsed 1 note. 1 was unchanged since the last scan, so it came from the cache.'))
     .toBeVisible();
 });
+
+test('a finished scan that read every note fresh keeps its summary for screen readers only', async () => {
+  const screen = await render(<ScanProgress scan={scanOfOneNote({ status: 'done', filesParsed: 1 })} />);
+
+  await expect.element(screen.getByText('Parsed 1 note.')).toHaveClass('visually-hidden');
+});

@@ -4,14 +4,19 @@ import { useFolderChooser } from './useFolderChooser';
 
 const THEME_LABELS = { system: 'System', light: 'Light', dark: 'Dark' } as const;
 
+/**
+ * What the folder chip says beside the folder name. Returns an empty string for a finished, current scan,
+ * because the filter bar already counts the notes.
+ */
 function scanSummary(scan: ScanState, isStale: boolean): string {
   const noteCount = scan.filesTotal.toLocaleString('en');
-  const staleSuffix = isStale ? ' (out of date: the last attempt to read the folder failed)' : '';
+  const staleNotice = '(out of date: the last attempt to read the folder failed)';
+  const staleSuffix = isStale ? ` ${staleNotice}` : '';
   switch (scan.status) {
     case 'scanning':
       return `Parsing ${scan.filesParsed.toLocaleString('en')} of ${noteCount} notes…`;
     case 'done':
-      return `${noteCount} ${scan.filesTotal === 1 ? 'note' : 'notes'}${staleSuffix}`;
+      return isStale ? staleNotice : '';
     case 'failed':
       return `Scan failed${staleSuffix}`;
     case 'idle':
