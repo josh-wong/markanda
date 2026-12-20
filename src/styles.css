@@ -105,7 +105,7 @@ main {
 
 /* The status span stays mounted so screen readers announce it, so only a span with text gets spacing. */
 .folder-status > [role='status']:not(:empty) {
-  margin-left: 0.75rem;
+  margin-inline-start: 0.75rem;
 }
 
 .folder-name {
@@ -409,6 +409,17 @@ a {
 .tab-summary {
   font-size: 0.8125rem;
   opacity: 0.8;
+}
+
+/* Capped like body text, so the longest summary doesn't run across a wide screen. */
+.tab-summary {
+  max-inline-size: 65ch;
+  margin-block: 0 1.25rem;
+}
+
+/* The summary belongs to its heading, so it sits closer to the heading than to the content below. */
+main h1:has(+ .tab-summary) {
+  margin-block-end: 0.25rem;
 }
 
 .callout,
