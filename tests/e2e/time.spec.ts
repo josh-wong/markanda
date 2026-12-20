@@ -8,7 +8,7 @@ import { openFixtureThroughFolderInput } from './openFolder';
 async function openTimeTab(page: Page) {
   await page.goto('/');
   await openFixtureThroughFolderInput(page, 'obsidian');
-  await expect(page.getByRole('status').filter({ hasText: /^4 notes?$/ })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /^4 notes$/ })).toBeVisible();
   await page.getByRole('button', { name: 'Time', exact: true }).click();
 }
 

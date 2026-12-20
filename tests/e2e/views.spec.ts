@@ -5,7 +5,7 @@ import { openFixtureThroughFolderInput } from './openFolder';
 async function openObsidianFixture(page: Page, url = '/') {
   await page.goto(url);
   await openFixtureThroughFolderInput(page, 'obsidian');
-  await expect(page.getByRole('status').filter({ hasText: /^4 notes?$/ })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /^4 notes$/ })).toBeVisible();
 }
 
 function appliedFilters(page: Page) {
@@ -141,7 +141,7 @@ test('listing the folder again after a settings change keeps a link for another 
   await newTab.getByRole('button', { name: 'Save' }).click();
 
   // The folder has four notes, so three means it was listed again without the ignored folder.
-  await expect(newTab.getByRole('status').filter({ hasText: /^3 notes?$/ })).toBeVisible();
+  await expect(newTab.getByRole('status').filter({ hasText: /^3 notes$/ })).toBeVisible();
   await expect(notice).toBeVisible();
 });
 
@@ -204,7 +204,7 @@ test('a saved view survives a reload and applies its filter', async ({ page }) =
 
   await page.goto('/');
   await openFixtureThroughFolderInput(page, 'obsidian');
-  await expect(page.getByRole('status').filter({ hasText: /^4 notes?$/ })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /^4 notes$/ })).toBeVisible();
   await expect(appliedFilters(page)).toHaveCount(0);
   await page.getByRole('button', { name: 'Saved views' }).click();
   await viewsDialog(page).getByRole('button', { name: 'Apply view: Daily only' }).click();
@@ -236,7 +236,7 @@ test('a deleted view is gone after a reload', async ({ page }) => {
 
   await page.goto('/');
   await openFixtureThroughFolderInput(page, 'obsidian');
-  await expect(page.getByRole('status').filter({ hasText: /^4 notes?$/ })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /^4 notes$/ })).toBeVisible();
   await page.getByRole('button', { name: 'Saved views' }).click();
 
   await expect(viewsDialog(page).getByText('No saved views for this folder yet.')).toBeVisible();

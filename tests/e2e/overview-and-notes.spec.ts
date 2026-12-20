@@ -4,7 +4,7 @@ import { openFixtureThroughFolderInput } from './openFolder';
 async function openObsidianFixture(page: Page) {
   await page.goto('/');
   await openFixtureThroughFolderInput(page, 'obsidian');
-  await expect(page.getByRole('status').filter({ hasText: /^4 notes?$/ })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /^4 notes$/ })).toBeVisible();
 }
 
 test('the Overview totals follow the filter', async ({ page }) => {
@@ -55,7 +55,7 @@ test('the open note drawer comes back after a rescan, because it is kept by path
   // The modal drawer blocks pointer clicks, but a rescan can still start from a dropped folder.
   await page.getByRole('button', { name: 'Rescan' }).evaluate((button: HTMLElement) => button.click());
 
-  await expect(page.getByRole('status').filter({ hasText: /^4 notes?$/ })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /^4 notes$/ })).toBeVisible();
   await expect(drawer.getByRole('heading', { level: 2 })).toHaveText(openTitle);
 });
 
@@ -69,6 +69,6 @@ test('Escape closes the drawer and forgets the note', async ({ page }) => {
   await expect(page.getByRole('dialog')).toBeHidden();
 
   await page.getByRole('button', { name: 'Rescan' }).click();
-  await expect(page.getByRole('status').filter({ hasText: /^4 notes?$/ })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /^4 notes$/ })).toBeVisible();
   await expect(page.getByRole('dialog')).toBeHidden();
 });
