@@ -7,7 +7,10 @@ test.use({ viewport: { width: 390, height: 844 } });
 async function expandEveryTreeBranch(page: Page): Promise<void> {
   const closedToggles = page.locator('.tree-toggle[aria-expanded="false"]');
   while ((await closedToggles.count()) > 0) {
-    await closedToggles.first().click();
+    const toggle = closedToggles.first();
+    await toggle.click();
+    // Fails fast on a toggle that does not open, instead of looping until the test times out.
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   }
 }
 
@@ -31,7 +34,7 @@ async function listUnclippedOverflowingElements(page: Page): Promise<{ scrollWid
 }
 
 for (const tabName of TAB_NAMES) {
-  test(`the ${tabName} tab fits a 390 px window without scrolling sideways`, async ({ page }) => {
+  test(`the ${tabName} tab fits a 390 px window without scrolling sideways, with a deep tree open`, async ({ page }) => {
     await page.goto('/');
     await openFixtureThroughFolderInput(page, 'deep-tree');
     await expect(page.getByRole('status').filter({ hasText: /^1 of 1 notes? match/ })).toBeVisible();
