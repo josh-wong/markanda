@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { isAnalyticsBuild } from '../analytics';
 import { PRIVACY_NOTICE_URL, SOURCE_URL } from '../siteLinks';
 import { ConsentPanel } from './ConsentPanel';
-import { closeOnBackdropClick, DialogHeader } from './DialogHeader';
+import { backdropCloseProps, DialogHeader } from './DialogHeader';
 
 interface SiteFooterProps {
   /** Marks the privacy notice link as the current page and keeps the panel from linking to it. */
@@ -30,8 +30,8 @@ function AnalyticsSettings({ isOnPrivacyNotice, hasOpenFolder }: SiteFooterProps
       <dialog
         ref={dialogRef}
         aria-label="Analytics settings"
-          closedby="any"
-        onClick={closeOnBackdropClick}
+        closedby="any"
+        {...backdropCloseProps}
       >
         <DialogHeader dialogRef={dialogRef} />
         <ConsentPanel key={openCount} linksToNotice={!isOnPrivacyNotice} hasOpenFolder={hasOpenFolder} />

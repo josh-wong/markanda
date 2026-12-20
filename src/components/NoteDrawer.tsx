@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useAppStore } from '../appStore';
 import { SHOWN_LINK_ROWS, domainOf } from '../filtering/linkSummary';
-import { closeOnBackdropClick, DialogHeader } from './DialogHeader';
+import { backdropCloseProps, DialogHeader } from './DialogHeader';
 import { MoreRows } from './LinkParts';
 import type { NoteRecord } from '../indexing/noteIndex';
 import type { CreatedSource } from '../parsing/parsedNote';
@@ -200,7 +200,7 @@ export function NoteDrawer() {
       className="note-drawer"
       aria-labelledby={note ? 'note-drawer-title' : undefined}
       closedby="any"
-      onClick={closeOnBackdropClick}
+      {...backdropCloseProps}
       onClose={handleClose}
     >
       {note && (

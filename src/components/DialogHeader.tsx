@@ -1,4 +1,4 @@
-import type { MouseEvent, RefObject } from 'react';
+import type { MouseEvent, PointerEvent, RefObject } from 'react';
 
 interface DialogHeaderProps {
   /** The visible title, or none for a dialog that is named with `aria-label`. */
@@ -21,19 +21,33 @@ export function DialogHeader({ title, titleId, dialogRef }: DialogHeaderProps) {
   );
 }
 
-/**
- * Closes a modal dialog when the backdrop is clicked, for browsers without `closedby="any"` (Safari).
- * A click on the dialog's own padding also targets the dialog, so the pointer position decides.
- */
-export function closeOnBackdropClick(event: MouseEvent<HTMLDialogElement>): void {
+let pressStartedOnBackdrop = false;
+
+function isOnBackdrop(event: MouseEvent<HTMLDialogElement> | PointerEvent<HTMLDialogElement>): boolean {
   const dialog = event.currentTarget;
-  if ('closedBy' in HTMLDialogElement.prototype || event.target !== dialog) {
-    return;
+  if (event.target !== dialog) {
+    return false;
   }
   const { top, left, width, height } = dialog.getBoundingClientRect();
   const isInsideDialog =
     event.clientY >= top && event.clientY <= top + height && event.clientX >= left && event.clientX <= left + width;
-  if (!isInsideDialog) {
-    dialog.close();
-  }
+  return !isInsideDialog;
 }
+
+/**
+ * Event props that close a modal dialog on a backdrop click, for browsers without `closedby="any"` (Safari).
+ * A click on the dialog's own padding also targets the dialog, so the pointer position decides. A drag that
+ * starts inside the dialog and ends on the backdrop also targets the dialog, so the press must start there too.
+ */
+export const backdropCloseProps = {
+  onPointerDown(event: PointerEvent<HTMLDialogElement>) {
+    pressStartedOnBackdrop = isOnBackdrop(event);
+  },
+  onClick(event: MouseEvent<HTMLDialogElement>) {
+    const shouldClose = !('closedBy' in HTMLDialogElement.prototype) && pressStartedOnBackdrop && isOnBackdrop(event);
+    pressStartedOnBackdrop = false;
+    if (shouldClose) {
+      event.currentTarget.close();
+    }
+  },
+};

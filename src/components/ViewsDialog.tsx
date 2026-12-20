@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { track } from '../analytics';
 import { useAppStore } from '../appStore';
 import { isDefaultFilter } from '../filtering/filterChips';
-import { closeOnBackdropClick, DialogHeader } from './DialogHeader';
+import { backdropCloseProps, DialogHeader } from './DialogHeader';
 import { buildViewLinkUrl } from '../urlHashSync';
 
 /** The Saved views button and the modal dialog that saves, applies and deletes views and copies a link to the filter. */
@@ -73,8 +73,8 @@ export function ViewsDialog() {
       <dialog
         ref={dialogRef}
         aria-labelledby="views-title"
-          closedby="any"
-        onClick={closeOnBackdropClick}
+        closedby="any"
+        {...backdropCloseProps}
       >
         <DialogHeader title="Saved views" titleId="views-title" dialogRef={dialogRef} />
         <p className="hint">
