@@ -5,7 +5,7 @@ import { openFixtureThroughFolderInput } from './openFolder';
 async function openObsidianFixture(page: Page, tabName?: string) {
   await page.goto('/');
   await openFixtureThroughFolderInput(page, 'obsidian');
-  await expect(page.getByText('Parsed 4 notes.')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /^4 notes?$/ })).toBeVisible();
   if (tabName) {
     await page.getByRole('button', { name: tabName, exact: true }).click();
   }
@@ -85,7 +85,7 @@ test('the Overview and Time tabs with chart choices pass axe', async ({ page }) 
 test('a folder branch opens with its chevron and its subfolder adds the whole path', async ({ page }) => {
   await page.goto('/');
   await openFixtureThroughFolderInput(page, 'hugo');
-  await expect(page.getByText(/Parsed \d+ notes?\./)).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /^\d+ notes?$/ })).toBeVisible();
 
   await page.getByRole('button', { name: 'Expand content' }).click();
   await page.getByRole('button', { name: 'Add folder content/posts to the filter' }).click();

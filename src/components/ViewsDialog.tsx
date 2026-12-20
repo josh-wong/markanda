@@ -4,7 +4,7 @@ import { useAppStore } from '../appStore';
 import { isDefaultFilter } from '../filtering/filterChips';
 import { buildViewLinkUrl } from '../urlHashSync';
 
-/** The Views button and the modal dialog that saves, applies and deletes views and copies a link to the filter. */
+/** The Saved views button and the modal dialog that saves, applies and deletes views and copies a link to the filter. */
 export function ViewsDialog() {
   const filter = useAppStore((state) => state.filter);
   const folderName = useAppStore((state) => state.openedFolder?.source.rootName ?? '');
@@ -67,10 +67,10 @@ export function ViewsDialog() {
   return (
     <>
       <button type="button" onClick={openDialog}>
-        Views
+        Saved views
       </button>
       <dialog ref={dialogRef} aria-labelledby="views-title">
-        <h2 id="views-title">Views</h2>
+        <h2 id="views-title">Saved views</h2>
         <p className="hint">
           A view is the set of filters on screen. Saved views stay in this browser, under the folder name. A link holds the
           filters and the folder name, which can include tags and other words from your notes, so share it with care.

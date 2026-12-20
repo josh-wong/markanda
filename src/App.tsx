@@ -10,7 +10,7 @@ import { SiteFooter } from './components/SiteFooter';
 import { TopBar } from './components/TopBar';
 import { ViewPanel } from './components/ViewPanel';
 import { preventBrowserFileDrop } from './preventBrowserFileDrop';
-import { TAB_NAMES } from './tabs';
+import { TAB_NAMES, TAB_SUMMARIES } from './tabs';
 
 function reusedSentence(reusedCount: number): string {
   if (reusedCount === 0) {
@@ -29,18 +29,22 @@ export function ScanProgress({ scan }: { scan: ScanState }) {
   }
   const noteCount = scan.filesTotal.toLocaleString('en');
   const noteWord = scan.filesTotal === 1 ? 'note' : 'notes';
+  // The top bar already counts the notes, so a scan that read everything fresh has nothing more to say.
+  const hasParseSummary = scan.status === 'scanning' || scan.reusedCount > 0;
   return (
     <>
-      <p role="status">
-        {scan.status === 'scanning' ? (
-          <>
-            <progress max={scan.filesTotal} value={scan.filesParsed} aria-label="Parsing notes" />{' '}
-            Parsed {scan.filesParsed.toLocaleString('en')} of {noteCount} {noteWord}…
-          </>
-        ) : (
-          `Parsed ${noteCount} ${noteWord}.${reusedSentence(scan.reusedCount)}`
-        )}
-      </p>
+      {hasParseSummary && (
+        <p role="status">
+          {scan.status === 'scanning' ? (
+            <>
+              <progress max={scan.filesTotal} value={scan.filesParsed} aria-label="Parsing notes" />{' '}
+              Parsed {scan.filesParsed.toLocaleString('en')} of {noteCount} {noteWord}…
+            </>
+          ) : (
+            `Parsed ${noteCount} ${noteWord}.${reusedSentence(scan.reusedCount)}`
+          )}
+        </p>
+      )}
       {scan.unreadableCount > 0 && (
         <p role="alert">
           {scan.unreadableCount.toLocaleString('en')} {scan.unreadableCount === 1 ? 'note' : 'notes'} could not be read.
@@ -71,6 +75,8 @@ export function App() {
   const [asksForConsent] = useState(shouldAskForConsent);
 
   useEffect(preventBrowserFileDrop, []);
+
+  const hasFinishedScan = scan.status === 'done' && !isStale && (openedFolder?.files.length ?? 0) > 0;
 
   return (
     <>
@@ -116,9 +122,12 @@ export function App() {
           </nav>
           <main>
             <h1>{activeTab}</h1>
-            <p className={isStale ? 'stale-count' : undefined}>
-              Opened {openedFolder.source.rootName}: {openedFolder.files.length} {openedFolder.files.length === 1 ? 'file' : 'files'} to scan.
-            </p>
+            <p className="tab-summary">{TAB_SUMMARIES[activeTab]}</p>
+            {!hasFinishedScan && (
+              <p className={isStale ? 'stale-count' : undefined}>
+                Opened {openedFolder.source.rootName}: {openedFolder.files.length} {openedFolder.files.length === 1 ? 'file' : 'files'} to scan.
+              </p>
+            )}
             <ScanProgress scan={scan} />
             {openedFolder.files.length === 0 && (
               <p>The folder is empty, or every file sits in an ignored folder. Check the ignore list in Settings.</p>

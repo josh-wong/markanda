@@ -401,7 +401,8 @@ a {
   font-weight: 600;
 }
 
-.hint {
+.hint,
+.tab-summary {
   font-size: 0.8125rem;
   opacity: 0.8;
 }

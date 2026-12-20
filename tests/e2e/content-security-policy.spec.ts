@@ -45,7 +45,7 @@ test('every parser worker starts from a blob: URL', async ({ page }) => {
 
   await page.goto('/');
   await openFixtureThroughFolderInput(page, 'obsidian');
-  await expect(page.getByText('Parsed 4 notes.')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /^4 notes?$/ })).toBeVisible();
 
   expect(workerUrls.length).toBeGreaterThan(0);
   for (const url of workerUrls) {
