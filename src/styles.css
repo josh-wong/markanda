@@ -715,6 +715,8 @@ dialog textarea {
 }
 
 .note-drawer {
+  /* Without border-box the padding and border add to the 100dvh height, which pushes the end of the content off-screen. */
+  box-sizing: border-box;
   width: min(28rem, 100vw);
   max-height: 100vh;
   height: 100vh;

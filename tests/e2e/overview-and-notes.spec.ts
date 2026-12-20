@@ -45,6 +45,18 @@ test('the drawer close button stays in view while a long note scrolls', async ({
   await expect(drawer.getByRole('button', { name: 'Close' })).toBeInViewport();
 });
 
+test('the drawer fits the window, so the end of a long note can be scrolled into view', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 300 });
+  await openObsidianFixture(page);
+  await page.getByRole('button', { name: 'Notes', exact: true }).click();
+  await page.getByRole('row').nth(1).getByRole('button').click();
+  const drawer = page.getByRole('dialog');
+
+  const drawerBottom = await drawer.evaluate((element) => element.getBoundingClientRect().bottom);
+
+  expect(drawerBottom).toBeLessThanOrEqual(300);
+});
+
 test('clicking the backdrop closes the drawer', async ({ page }) => {
   await openObsidianFixture(page);
   await page.getByRole('button', { name: 'Notes', exact: true }).click();
