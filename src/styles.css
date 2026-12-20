@@ -444,6 +444,8 @@ main h1:has(+ .tab-summary) {
 
 dialog {
   --dialog-padding: 1.5rem;
+  /* Without border-box the padding and border add to the width, which pushes a dialog past a 390 px window. */
+  box-sizing: border-box;
   width: min(32rem, calc(100vw - 2rem));
   padding: var(--dialog-padding);
   border: 1px solid var(--border-color);
