@@ -38,6 +38,7 @@ main {
 
 .tab-list {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.25rem;
   margin: 0;
   padding: 0 1.5rem;
@@ -589,6 +590,13 @@ dialog textarea {
   padding-left: 1.25rem;
 }
 
+/* A deep tree must still fit: each level costs indent, and a row cannot shrink below its fixed tracks. */
+@media (max-width: 30rem) {
+  .folder-tree .folder-tree {
+    padding-left: 0.5rem;
+  }
+}
+
 .tree-toggle {
   min-height: 2rem;
   min-width: 1rem;
@@ -615,7 +623,8 @@ dialog textarea {
 
 .folder-row {
   display: inline-grid;
-  grid-template-columns: 1rem 10rem minmax(6rem, 20rem) 4rem;
+  grid-template-columns: 1rem minmax(4rem, 10rem) minmax(2rem, 20rem) 4rem;
+  max-width: 100%;
   align-items: center;
   gap: 0.75rem;
   min-height: 2rem;
