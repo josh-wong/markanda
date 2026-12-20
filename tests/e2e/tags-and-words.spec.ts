@@ -5,7 +5,7 @@ import { openFixtureThroughFolderInput } from './openFolder';
 async function openTab(page: Page, tabName: 'Tags' | 'Words') {
   await page.goto('/');
   await openFixtureThroughFolderInput(page, 'obsidian');
-  await expect(page.getByRole('status').filter({ hasText: /^4 notes$/ })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /^4 of 4 notes match$/ })).toBeVisible();
   await page.getByRole('button', { name: tabName, exact: true }).click();
 }
 

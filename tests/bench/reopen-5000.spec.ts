@@ -31,16 +31,16 @@ function cachedNoteCount(page: Page): Promise<number> {
 
 test(`reopening an unchanged folder of ${NOTE_COUNT} notes stays inside the time budget`, async ({ page }) => {
   test.skip(!existsSync(BENCH_FOLDER), 'Run `npm run bench:generate` first to create the 5,000-note folder.');
-  const notesText = `${NOTE_COUNT.toLocaleString('en')} notes`;
+  const noteCountText = NOTE_COUNT.toLocaleString('en');
   await page.goto('/');
   await page.getByLabel('Folder input').setInputFiles(BENCH_FOLDER);
-  await expect(page.getByRole('status').filter({ hasText: new RegExp(`^${notesText}$`) })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('status').filter({ hasText: new RegExp(`^${noteCountText} of ${noteCountText} notes match$`) })).toBeVisible({ timeout: 60_000 });
   await expect.poll(() => cachedNoteCount(page), { timeout: 60_000 }).toBe(NOTE_COUNT);
   await page.reload();
 
   const startedAt = Date.now();
   await page.getByLabel('Folder input').setInputFiles(BENCH_FOLDER);
-  await expect(page.getByText(`Parsed ${notesText}. ${NOTE_COUNT.toLocaleString('en')} were unchanged`)).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(`Parsed ${noteCountText} notes. ${noteCountText} were unchanged`)).toBeVisible({ timeout: 60_000 });
   const reopenSeconds = (Date.now() - startedAt) / 1000;
 
   console.log(`Reopened ${NOTE_COUNT} unchanged notes in ${reopenSeconds.toFixed(1)} s`);

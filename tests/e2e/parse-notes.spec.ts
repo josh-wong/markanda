@@ -8,7 +8,7 @@ test('opening the Obsidian fixture parses every note in a worker and reports com
 
   await openFixtureThroughFolderInput(page, 'obsidian');
 
-  await expect(page.getByRole('status').filter({ hasText: /^4 notes$/ })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /^4 of 4 notes match$/ })).toBeVisible();
   // A worker that cannot run the parser reports every file as unreadable, so this catches a broken worker bundle.
   await expect(page.getByText(/could not be read/)).toHaveCount(0);
 });
@@ -21,7 +21,7 @@ test('opening a folder of one note says "1 note" in the singular', async ({ page
 
   await page.getByLabel('Folder input').setInputFiles(folderPath);
 
-  await expect(page.getByRole('status').filter({ hasText: /^1 note$/ })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /^1 of 1 notes match$/ })).toBeVisible();
 });
 
 test('an empty ignore result shows no progress line', async ({ page }) => {

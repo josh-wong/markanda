@@ -34,6 +34,6 @@ test('a finished scan hides the opened line', async ({ page }) => {
   await page.goto('/');
   await openFixtureThroughFolderInput(page, 'plain');
 
-  await expect(page.getByRole('status').filter({ hasText: /^4 notes$/ })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /^4 of 4 notes match$/ })).toBeVisible();
   await expect(page.getByText(/^Opened plain: /)).toHaveCount(0);
 });
