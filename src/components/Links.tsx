@@ -4,6 +4,14 @@ import { formatCount } from '../formatting/formatNumbers';
 import { useMatchedNotes } from '../useMatchedNotes';
 import { JumpToLists, LinkPanel, MoreRows, NoteButton, pluralize } from './LinkParts';
 
+/** Each list's heading id, shared by its panel and its jump button so the two cannot drift apart. */
+const LIST_HEADING_IDS = {
+  MOST_LINKED: 'most-linked-title',
+  ORPHANS: 'orphans-title',
+  BROKEN_LINKS: 'broken-links-title',
+  EXTERNAL_DOMAINS: 'external-domains-title',
+} as const;
+
 /** Backlinks, orphans, broken links and external domains for the filtered notes (V6). */
 export function Links() {
   const filterEngine = useAppStore((state) => state.scan.filterEngine);
