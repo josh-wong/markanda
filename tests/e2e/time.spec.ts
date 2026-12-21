@@ -97,7 +97,10 @@ test.describe('on a folder whose files all share one modified time', () => {
     await expect(page.getByRole('status').filter({ hasText: new RegExp(`^${COPIED_NOTE_COUNT} of ${COPIED_NOTE_COUNT} notes match$`) })).toBeVisible();
     await page.getByRole('button', { name: 'Time', exact: true }).click();
 
-    await expect(page.getByRole('region', { name: 'File dates look copied' })).toContainText(
+    const warning = page.getByRole('region', { name: 'File dates look copied' });
+    await expect(warning.getByText(`${COPIED_NOTE_COUNT} of ${COPIED_NOTE_COUNT} notes have file dates`)).toBeHidden();
+    await warning.getByText('Why?').click();
+    await expect(warning).toContainText(
       `${COPIED_NOTE_COUNT} of ${COPIED_NOTE_COUNT} notes have file dates within one minute of each other, on 2026-06-01`,
     );
   });
