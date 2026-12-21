@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAppStore } from '../appStore';
 import type { ScanSettings } from '../ingestion/scanSettings';
 import type { ThemePreference } from '../theme';
-import { backdropCloseProps, DialogHeader } from './DialogHeader';
+import { DialogHeader } from './DialogHeader';
 
 const THEME_CHOICES: { preference: ThemePreference; label: string }[] = [
   { preference: 'system', label: 'System' },
@@ -72,8 +72,8 @@ export function SettingsDrawer() {
       ref={dialogRef}
       className="settings-drawer"
       aria-labelledby="settings-title"
-      closedby="any"
-      {...backdropCloseProps}
+      // Escape and Close discard the draft on purpose; a backdrop click does not, so a stray click cannot lose typed edits.
+      closedby="closerequest"
       onClose={() => setSettingsOpen(false)}
     >
       <DialogHeader title="Settings" titleId="settings-title" dialogRef={dialogRef} />

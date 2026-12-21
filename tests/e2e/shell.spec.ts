@@ -192,7 +192,7 @@ test('the Settings drawer opens over the current view and leaves it in place whe
   await expect(notesTable).toBeVisible();
 });
 
-test('the Settings drawer closes from its Close button, Escape and a backdrop click without saving edits', async ({ page }) => {
+test('the Settings drawer closes from its Close button and Escape without saving edits, and ignores a backdrop click', async ({ page }) => {
   await openObsidianFixture(page);
   const drawer = page.getByRole('dialog', { name: 'Settings' });
   const ignoreList = drawer.getByLabel('Folders to ignore, one per line');
@@ -208,8 +208,11 @@ test('the Settings drawer closes from its Close button, Escape and a backdrop cl
 
   await page.getByRole('button', { name: 'Settings' }).click();
   await expect(ignoreList).not.toHaveValue('drafts');
+
+  await ignoreList.fill('drafts');
   await page.mouse.click(10, 300);
-  await expect(drawer).toBeHidden();
+  await expect(drawer).toBeVisible();
+  await expect(ignoreList).toHaveValue('drafts');
 });
 
 test('the Settings drawer and the header pass axe in the light and the dark theme', async ({ page }) => {
