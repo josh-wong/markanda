@@ -161,22 +161,22 @@ function KeyDetail({ stats, matchedCount }: { stats: FrontmatterKeyStats; matche
           {valueCounts.slice(0, SHOWN_VALUE_LIMIT).map(({ value, noteCount }) => {
             const isChosen = holdsFrontmatterValue(filter, stats.key, value);
             return (
-            <li key={scalarKey(value)}>
-              <button
-                type="button"
-                className="link-button value-name"
-                title={describeScalar(value)}
-                aria-label={`${isChosen ? 'Remove' : 'Add'} ${stats.key} ${describeScalar(value)} ${isChosen ? 'from' : 'to'} the filter`}
-                aria-pressed={isChosen}
-                onClick={() => addToFilter((current) => toggleFrontmatterValue(current, stats.key, value))}
-              >
-                {describeScalar(value)}
-              </button>
-              <span className="folder-bar" aria-hidden="true">
-                <span style={{ width: `${(noteCount / largestCount) * 100}%` }} />
-              </span>
-              <span className="folder-count">{formatCount(noteCount)}</span>
-            </li>
+              <li key={scalarKey(value)}>
+                <button
+                  type="button"
+                  className="link-button value-name"
+                  title={describeScalar(value)}
+                  aria-label={`Add ${stats.key} ${describeScalar(value)} to the filter`}
+                  aria-pressed={isChosen}
+                  onClick={() => addToFilter((current) => toggleFrontmatterValue(current, stats.key, value))}
+                >
+                  {describeScalar(value)}
+                </button>
+                <span className="folder-bar" aria-hidden="true">
+                  <span style={{ width: `${(noteCount / largestCount) * 100}%` }} />
+                </span>
+                <span className="folder-count">{formatCount(noteCount)}</span>
+              </li>
             );
           })}
         </ul>

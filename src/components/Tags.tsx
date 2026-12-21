@@ -21,7 +21,7 @@ function TagButton({ tag }: { tag: string }) {
       type="button"
       className="link-button value-name"
       title={tag}
-      aria-label={isChosen ? `Remove tag ${tag} from the filter` : `Add tag ${tag} to the filter`}
+      aria-label={`Add tag ${tag} to the filter`}
       aria-pressed={isChosen}
       onClick={() => addToFilter((filter) => toggleTag(filter, tag))}
     >
@@ -38,7 +38,7 @@ function TagPairButton({ pair: { tags } }: { pair: TagPair }) {
     <button
       type="button"
       className="link-button value-name"
-      aria-label={`${tags[0]} + ${tags[1]}, ${isChosen ? 'remove both tags from' : 'add both tags to'} the filter`}
+      aria-label={`${tags[0]} + ${tags[1]}, add both tags to the filter`}
       aria-pressed={isChosen}
       onClick={() => addToFilter((filter) => toggleTagPair(filter, tags[0], tags[1]))}
     >
@@ -91,7 +91,7 @@ function TagItem({ node, largestCount }: { node: TagTreeNode; largestCount: numb
         path={node.path}
         noteCount={node.noteCount}
         share={node.noteCount / largestCount}
-        choiceLabel={isChosen ? `Remove tag ${node.path} from the filter` : `Add tag ${node.path} to the filter`}
+        choiceLabel={`Add tag ${node.path} to the filter`}
         isChosen={isChosen}
         onChoose={() => addToFilter((filter) => toggleTag(filter, node.path))}
         branch={node.children.length === 0 ? undefined : { isOpen, onToggle: () => setIsOpen(!isOpen) }}

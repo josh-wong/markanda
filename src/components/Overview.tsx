@@ -91,7 +91,7 @@ function TopFoldersChart({ folderCounts, matchedCount }: { folderCounts: FolderC
   const choices = useMemo(() => {
     const isChosen = (position: number) => heldFolders.includes(topFolders[position]!.folder);
     return {
-      labels: topFolders.map(({ folder }, position) => (isChosen(position) ? `Remove folder ${folder} from the filter` : `Add folder ${folder} to the filter`)),
+      labels: topFolders.map(({ folder }) => `Add folder ${folder} to the filter`),
       isChosen,
       reset: heldFolders.length === 0 ? undefined : { label: 'Clear folder filter', onReset: () => addToFilter((filter) => clearFacet(filter, 'folder')) },
       onChoose: (position: number) => addToFilter((filter) => toggleFolder(filter, topFolders[position]!.folder)),
@@ -131,7 +131,7 @@ function FolderItem({ node, largestCount }: { node: FolderNode; largestCount: nu
         path={node.path}
         noteCount={node.noteCount}
         share={node.noteCount / largestCount}
-        choiceLabel={isChosen ? `Remove folder ${node.path} from the filter` : `Add folder ${node.path} to the filter`}
+        choiceLabel={`Add folder ${node.path} to the filter`}
         isChosen={isChosen}
         onChoose={() => addToFilter((filter) => toggleFolder(filter, node.path))}
         branch={node.children.length === 0 ? undefined : { isOpen, onToggle: () => setIsOpen(!isOpen) }}

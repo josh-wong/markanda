@@ -9,7 +9,7 @@ interface TreeRowProps {
   share: number;
   /** What choosing the name does, for a screen reader, such as "Add folder Daily to the filter". */
   choiceLabel: string;
-  /** True when the filter already holds this row, so choosing it removes it. `choiceLabel` must say so too. */
+  /** True when the filter already holds this row, so choosing it removes it. It is the button's pressed state; `choiceLabel` stays the same. */
   isChosen: boolean;
   onChoose: () => void;
   /** Undefined for a row with nothing below it. */

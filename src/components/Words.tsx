@@ -31,27 +31,27 @@ function PhrasePanel({ phrases, matched }: { phrases: Extract<PhraseState, { sta
         {topPhrases.map(({ phrase, occurrences, noteCount }) => {
           const isChosen = holdsPhrase(filter, phrase);
           return (
-          <tr key={phrase}>
-            <th scope="row">
-              <button
-                type="button"
-                className="link-button value-name"
-                title={phrase}
-                aria-label={isChosen ? `Stop requiring the phrase ${phrase}` : `Show only notes that use the phrase ${phrase}`}
-                aria-pressed={isChosen}
-                onClick={() => addToFilter((current) => togglePhrase(current, phrase))}
-              >
-                {phrase}
-              </button>
-            </th>
-            <td>
-              <span className="folder-bar" aria-hidden="true">
-                <span style={{ width: `${(occurrences / largestCount) * 100}%` }} />
-              </span>
-            </td>
-            <td className="numeric-cell">{formatCount(occurrences)}</td>
-            <td className="numeric-cell">{formatCount(noteCount)}</td>
-          </tr>
+            <tr key={phrase}>
+              <th scope="row">
+                <button
+                  type="button"
+                  className="link-button value-name"
+                  title={phrase}
+                  aria-label={`Show only notes that use the phrase ${phrase}`}
+                  aria-pressed={isChosen}
+                  onClick={() => addToFilter((current) => togglePhrase(current, phrase))}
+                >
+                  {phrase}
+                </button>
+              </th>
+              <td>
+                <span className="folder-bar" aria-hidden="true">
+                  <span style={{ width: `${(occurrences / largestCount) * 100}%` }} />
+                </span>
+              </td>
+              <td className="numeric-cell">{formatCount(occurrences)}</td>
+              <td className="numeric-cell">{formatCount(noteCount)}</td>
+            </tr>
           );
         })}
       </tbody>
@@ -141,27 +141,27 @@ export function Words() {
               {shownWords.map(({ word, occurrences, noteCount }) => {
                 const isChosen = holdsTextWord(filter, word);
                 return (
-                <tr key={word}>
-                  <th scope="row">
-                    <button
-                      type="button"
-                      className="link-button value-name"
-                      title={word}
-                      aria-label={isChosen ? `Remove word ${word} from the text search` : `Add word ${word} to the text search`}
-                      aria-pressed={isChosen}
-                      onClick={() => addToFilter((current) => toggleTextWord(current, word))}
-                    >
-                      {word}
-                    </button>
-                  </th>
-                  <td>
-                    <span className="folder-bar" aria-hidden="true">
-                      <span style={{ width: `${(occurrences / largestCount) * 100}%` }} />
-                    </span>
-                  </td>
-                  <td className="numeric-cell">{formatCount(occurrences)}</td>
-                  <td className="numeric-cell">{formatCount(noteCount)}</td>
-                </tr>
+                  <tr key={word}>
+                    <th scope="row">
+                      <button
+                        type="button"
+                        className="link-button value-name"
+                        title={word}
+                        aria-label={`Add word ${word} to the text search`}
+                        aria-pressed={isChosen}
+                        onClick={() => addToFilter((current) => toggleTextWord(current, word))}
+                      >
+                        {word}
+                      </button>
+                    </th>
+                    <td>
+                      <span className="folder-bar" aria-hidden="true">
+                        <span style={{ width: `${(occurrences / largestCount) * 100}%` }} />
+                      </span>
+                    </td>
+                    <td className="numeric-cell">{formatCount(occurrences)}</td>
+                    <td className="numeric-cell">{formatCount(noteCount)}</td>
+                  </tr>
                 );
               })}
             </tbody>

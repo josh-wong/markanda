@@ -99,11 +99,11 @@ function useMonthChoices(bars: readonly { monthStart: Date; source?: CreatedSour
       return holdsDateRange(heldDate, field, first, last);
     };
     return {
-      labels: bars.map(({ monthStart, source }, position) => {
+      labels: bars.map(({ monthStart, source }) => {
         const month = monthStart.toLocaleString('en', { month: 'long', year: 'numeric', timeZone: 'UTC' });
         // Stacked segments of one month do the same thing, so only the name tells them apart.
         const segment = hasStackedSegments ? ` (${source!.toLowerCase()} segment)` : '';
-        return isChosen(position) ? `Remove the ${field} date filter ${month}${segment}` : `Set the ${field} date filter to ${month}${segment}`;
+        return `Set the ${field} date filter to ${month}${segment}`;
       }),
       isChosen,
       reset,
@@ -389,9 +389,7 @@ function ActivityHeatmap({ createdByDay }: { createdByDay: CreatedPeriodCount[] 
       return holdsDateRange(heldDate, 'created', day, day);
     };
     return {
-      labels: activeCells.map((cell, position) =>
-        isChosen(position) ? `Remove the created date filter ${cell.day}` : `Set the created date filter to ${cell.day}`,
-      ),
+      labels: activeCells.map((cell) => `Set the created date filter to ${cell.day}`),
       isChosen,
       reset,
       onChoose: (position: number) => {

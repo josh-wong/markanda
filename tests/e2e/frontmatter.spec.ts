@@ -57,7 +57,7 @@ test('choosing a frontmatter value again removes it, from the keyboard, and the 
   await detail.getByRole('button', { name: 'Add status draft to the filter' }).focus();
   await page.keyboard.press('Enter');
   await expect(appliedFilters).toHaveCount(1);
-  const chosen = detail.getByRole('button', { name: 'Remove status draft from the filter' });
+  const chosen = detail.getByRole('button', { name: 'Add status draft to the filter' });
   await expect(chosen).toHaveAttribute('aria-pressed', 'true');
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });

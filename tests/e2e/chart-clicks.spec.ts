@@ -81,12 +81,14 @@ test('choosing the selected month bar again removes the date filter and brings t
 
   await chart.getByRole('button', { name: 'Set the created date filter to January 2026' }).click();
   await expect(appliedFilters(page)).toHaveText([/2026-01-01/]);
-  const selectedBar = chart.getByRole('button', { name: 'Remove the created date filter January 2026' });
+  const selectedBar = chart.getByRole('button', { name: 'Set the created date filter to January 2026' });
   await expect(selectedBar).toHaveAttribute('aria-pressed', 'true');
 
-  await selectedBar.click();
+  await selectedBar.focus();
+  await page.keyboard.press('Enter');
 
   await expect(appliedFilters(page)).toHaveCount(0);
+  await expect(selectedBar).toBeFocused();
   await expect(chart.getByRole('button')).toHaveCount(barCount);
 });
 
@@ -102,6 +104,7 @@ test('the Clear created date filter button removes the date filter and hides its
 
   await expect(appliedFilters(page)).toHaveCount(0);
   await expect(reset).toHaveCount(0);
+  await expect(chart.getByRole('button').and(page.locator(':focus'))).toHaveCount(1);
 });
 
 test('choosing a folder, tag or word again removes it, and the Clear folder filter button clears the folders', async ({ page }) => {
@@ -110,9 +113,9 @@ test('choosing a folder, tag or word again removes it, and the Clear folder filt
 
   await page.getByRole('button', { name: 'Add folder Daily to the filter' }).first().click();
   await expect(appliedFilters(page)).toHaveText([/Folder: Daily/]);
-  await expect(page.getByRole('button', { name: 'Remove folder Daily from the filter' }).first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Add folder Daily to the filter' }).first()).toHaveAttribute('aria-pressed', 'true');
 
-  await page.getByRole('button', { name: 'Remove folder Daily from the filter' }).first().click();
+  await page.getByRole('button', { name: 'Add folder Daily to the filter' }).first().click();
   await expect(appliedFilters(page)).toHaveCount(0);
 
   await folders.getByRole('button').first().click();
@@ -125,7 +128,7 @@ test('choosing a folder, tag or word again removes it, and the Clear folder filt
   const tags = page.getByRole('region', { name: 'Most used tags' });
   await tags.getByRole('button', { name: 'Add tag onboarding to the filter' }).click();
   await expect(appliedFilters(page)).toHaveText([/onboarding/]);
-  await tags.getByRole('button', { name: 'Remove tag onboarding from the filter' }).click();
+  await tags.getByRole('button', { name: 'Add tag onboarding to the filter' }).click();
   await expect(appliedFilters(page)).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Words', exact: true }).click();
@@ -133,7 +136,7 @@ test('choosing a folder, tag or word again removes it, and the Clear folder filt
   await page.getByRole('button', { name: 'Add word the to the text search' }).click();
   const search = page.getByRole('searchbox', { name: 'Search words in notes' });
   await expect(search).toHaveValue('the');
-  await page.getByRole('button', { name: 'Remove word the from the text search' }).click();
+  await page.getByRole('button', { name: 'Add word the to the text search' }).click();
   await expect(search).toHaveValue('');
 });
 

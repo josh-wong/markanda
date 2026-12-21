@@ -25,7 +25,8 @@ export interface ChartChoices {
   onChoose: (position: number) => void;
   /**
    * True for a shape whose choice the filter already holds, so choosing it again undoes it. The shape is
-   * marked pressed and outlined. The label must change with it, because the label change draws the chart again.
+   * marked pressed and outlined, while its label stays the same. Wrap it in `useMemo` or `useCallback` so it
+   * changes only with the filter: a new function each render draws the chart again, and so does a change in the filter.
    */
   isChosen?: (position: number) => boolean;
   /** A header button that clears this chart's own facet of the filter. Leave it out while the facet is not set. */
@@ -84,6 +85,7 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
   const [widthPx, setWidthPx] = useState(0);
   const activeChoiceLabelRef = useRef<string | undefined>(undefined);
   const plotHadFocusRef = useRef(false);
+  const isFocusReturnedAfterResetRef = useRef(false);
   const ids = useId();
   const titleId = `${ids}-title`;
   const descriptionId = `${ids}-description`;
@@ -101,8 +103,10 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
 
   useEffect(() => {
     const plotBox = plotBoxRef.current;
-    const hadFocus = plotHadFocusRef.current;
+    // Clearing the facet removes the reset button, which held focus, so the redraw gives it to the chart.
+    const hadFocus = plotHadFocusRef.current || isFocusReturnedAfterResetRef.current;
     plotHadFocusRef.current = false;
+    isFocusReturnedAfterResetRef.current = false;
     if (!plotBox || isTableShown || widthPx === 0) {
       return;
     }
@@ -176,6 +180,11 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
     }
   }
 
+  function handleReset() {
+    isFocusReturnedAfterResetRef.current = true;
+    choices?.reset?.onReset();
+  }
+
   function handleChoiceClick(event: MouseEvent<HTMLDivElement>) {
     const position = choicePositionOf(event.target);
     if (choices && position !== -1) {
@@ -193,7 +202,7 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
         </p>
         {controls}
         {choices?.reset && (
-          <button type="button" className="chart-reset" onClick={choices.reset.onReset}>
+          <button type="button" className="chart-reset" onClick={handleReset}>
             {choices.reset.label}
           </button>
         )}
