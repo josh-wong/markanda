@@ -148,7 +148,7 @@ test('the theme toggle pins the scheme that matches the system', async ({ page }
   await expect(themeButton).toHaveAccessibleName('Theme: Light. Switch to Dark');
 });
 
-test('the Settings page radios show and change the theme preference', async ({ page }) => {
+test('the Settings drawer radios show and change the theme preference', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await openObsidianFixture(page);
   await page.getByRole('button', { name: /^Theme:/ }).click();
@@ -178,44 +178,48 @@ test('the Markanda title reports disabled on Overview and returns to it from ano
   await expect(title).toBeFocused();
 });
 
-test('the Settings page hides Rescan and Open another folder, and the Markanda name closes it', async ({ page }) => {
+test('the Settings drawer opens over the current view and leaves it in place when it closes', async ({ page }) => {
   await openObsidianFixture(page);
   await page.getByRole('button', { name: 'Notes', exact: true }).click();
+  const notesTable = page.getByRole('table', { name: 'Notes' });
 
   await page.getByRole('button', { name: 'Settings' }).click();
 
-  const header = page.getByRole('banner');
-  await expect(header.getByRole('button', { name: 'Rescan' })).toHaveCount(0);
-  await expect(header.getByRole('button', { name: 'Open another folder' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Markanda, back to Overview' }).click();
-  await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
-  await expect(page.getByText('4 of 4 notes match')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
+  await expect(notesTable).toBeVisible();
+  await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeHidden();
+  await expect(notesTable).toBeVisible();
 });
 
-test('the Settings page closes from its Close button and from Escape without saving edits', async ({ page }) => {
+test('the Settings drawer closes from its Close button, Escape and a backdrop click without saving edits', async ({ page }) => {
   await openObsidianFixture(page);
-  const overviewHeading = page.getByRole('heading', { name: 'Overview', level: 1 });
-  await page.getByRole('button', { name: 'Settings' }).click();
-
-  await page.getByRole('main').getByRole('button', { name: 'Close' }).click();
-  await expect(overviewHeading).toBeVisible();
+  const drawer = page.getByRole('dialog', { name: 'Settings' });
+  const ignoreList = drawer.getByLabel('Folders to ignore, one per line');
 
   await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByLabel('Folders to ignore, one per line').fill('drafts');
+  await drawer.getByRole('button', { name: 'Close' }).click();
+  await expect(drawer).toBeHidden();
+
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await ignoreList.fill('drafts');
   await page.keyboard.press('Escape');
-  await expect(overviewHeading).toBeVisible();
+  await expect(drawer).toBeHidden();
 
   await page.getByRole('button', { name: 'Settings' }).click();
-  await expect(page.getByLabel('Folders to ignore, one per line')).not.toHaveValue('drafts');
+  await expect(ignoreList).not.toHaveValue('drafts');
+  await page.mouse.click(10, 300);
+  await expect(drawer).toBeHidden();
 });
 
-test('the header and the Settings page pass axe in the light and the dark theme', async ({ page }) => {
+test('the Settings drawer and the header pass axe in the light and the dark theme', async ({ page }) => {
   await openObsidianFixture(page);
   await page.getByRole('button', { name: 'Settings' }).click();
+  const appearance = page.getByRole('group', { name: 'Appearance' });
 
   for (const themeName of ['Light', 'Dark'] as const) {
-    await pickTheme(page, themeName);
-    const { violations } = await new AxeBuilder({ page }).include('header').analyze();
+    await appearance.getByRole('radio', { name: themeName }).check();
+    const { violations } = await new AxeBuilder({ page }).analyze();
     expect(violations, themeName).toEqual([]);
   }
 });

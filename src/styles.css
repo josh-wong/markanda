@@ -887,7 +887,8 @@ dialog textarea {
   font-variant-numeric: tabular-nums;
 }
 
-.note-drawer {
+.note-drawer,
+.settings-drawer {
   /* Without border-box the padding and border add to the 100dvh height, which pushes the end of the content off-screen. */
   box-sizing: border-box;
   width: min(28rem, 100vw);
@@ -1353,43 +1354,69 @@ dialog .consent-panel {
   contain-intrinsic-size: auto 30rem;
 }
 
-/* The Settings page: a readable column, each label stacked over its field. */
-/* Only the form column is narrow; the heading row spans the page so Close sits at its right edge. */
-.settings-page > fieldset,
-.settings-page > form {
-  max-inline-size: 40rem;
+/* The Settings drawer slides in from the right over the dashboard. Each label is stacked over its field. */
+.settings-drawer {
+  translate: 100% 0;
+  transition:
+    translate 0.25s ease-out,
+    overlay 0.25s allow-discrete,
+    display 0.25s allow-discrete;
 }
 
-.settings-heading-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-block-end: 1rem;
+.settings-drawer[open] {
+  translate: 0 0;
 }
 
-.settings-heading-row h1 {
-  margin: 0;
+@starting-style {
+  .settings-drawer[open] {
+    translate: 100% 0;
+  }
 }
 
-.settings-page form {
+.settings-drawer::backdrop {
+  background: rgb(0 0 0 / 0.4);
+  opacity: 0;
+  transition:
+    opacity 0.25s ease-out,
+    overlay 0.25s allow-discrete,
+    display 0.25s allow-discrete;
+}
+
+.settings-drawer[open]::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  .settings-drawer[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-drawer,
+  .settings-drawer::backdrop {
+    transition: none;
+  }
+}
+
+.settings-drawer form {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
 }
 
-.settings-page h2 {
+.settings-drawer h3 {
   margin: 0.75rem 0 0;
 }
 
-.settings-page h2,
-.settings-page legend {
+.settings-drawer h3,
+.settings-drawer legend {
   padding: 0;
-  font-size: 1.25rem;
+  font-size: 1rem;
   font-weight: 600;
 }
 
-.settings-page fieldset {
+.settings-drawer fieldset {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -1399,47 +1426,47 @@ dialog .consent-panel {
   border: 0;
 }
 
-.settings-page .hint,
-.settings-page form p {
+.settings-drawer .hint,
+.settings-drawer form p {
   margin: 0;
 }
 
-.settings-page label {
+.settings-drawer label {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
 }
 
-.settings-page .checkbox-label {
+.settings-drawer .checkbox-label {
   flex-direction: row;
   align-items: center;
   gap: 0.5rem;
 }
 
-.settings-page input[type='text'],
-.settings-page select,
-.settings-page textarea {
+.settings-drawer input[type='text'],
+.settings-drawer select,
+.settings-drawer textarea {
   box-sizing: border-box;
   inline-size: 100%;
   padding: 0.5rem;
   border: 1px solid var(--border-color);
   border-radius: 0.375rem;
-  background: none;
+  background: Canvas;
   color: inherit;
   font: inherit;
 }
 
-.settings-page input[type='text'],
-.settings-page select {
+.settings-drawer input[type='text'],
+.settings-drawer select {
   min-height: 2.5rem;
 }
 
-.settings-page input[type='radio'],
-.settings-page input[type='checkbox'] {
+.settings-drawer input[type='radio'],
+.settings-drawer input[type='checkbox'] {
   inline-size: 1.25rem;
   block-size: 1.25rem;
 }
 
-.settings-page .checkbox-label {
+.settings-drawer .checkbox-label {
   min-height: 2.5rem;
 }

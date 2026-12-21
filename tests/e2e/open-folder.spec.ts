@@ -26,7 +26,7 @@ test('saving a new ignore list lists the open folder again', async ({ page }) =>
 
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByLabel('Folders to ignore').fill('Daily\nProjects');
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save and rescan' }).click();
 
   await expect(page.getByRole('status').filter({ hasText: /^2 of 2 notes match$/ })).toBeVisible();
 });
@@ -37,7 +37,7 @@ test('an ignore list that skips every file explains why nothing is left to scan'
 
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByLabel('Folders to ignore').fill('logseq\njournals\npages');
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save and rescan' }).click();
 
   await expect(page.getByText('Opened logseq: 0 files to scan.')).toBeVisible();
   await expect(page.getByText('Check the ignore list in Settings.')).toBeVisible();
@@ -47,7 +47,7 @@ test('scan settings survive a reload', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByLabel('Frontmatter key for the created date').fill('Date Created');
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save and rescan' }).click();
 
   await page.reload();
   await page.getByRole('button', { name: 'Settings' }).click();
@@ -55,7 +55,7 @@ test('scan settings survive a reload', async ({ page }) => {
   await expect(page.getByLabel('Frontmatter key for the created date')).toHaveValue('Date Created');
 });
 
-test('cancelling the settings page discards the edits', async ({ page }) => {
+test('cancelling the settings drawer discards the edits', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByLabel('Frontmatter key for the modified date').fill('Edited');
@@ -91,7 +91,7 @@ test('a failed re-list after saving settings shows its error beside the open fol
   });
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByLabel('Folders to ignore').fill('Daily');
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save and rescan' }).click();
 
   await expect(page.getByRole('alert')).toContainText('Could not read that folder: permission revoked');
 });
@@ -160,11 +160,11 @@ test('the drop zone does not highlight for a text drag', async ({ page }) => {
   expect(wasDefaultPrevented).toBe(false);
 });
 
-test('the settings page has one h1 and states that folder names ignore letter case', async ({ page }) => {
+test('the settings drawer is a named dialog and states that folder names ignore letter case', async ({ page }) => {
   await page.goto('/');
 
   await page.getByRole('button', { name: 'Settings' }).click();
 
-  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
   await expect(page.getByText('match without regard to letter case')).toBeVisible();
 });

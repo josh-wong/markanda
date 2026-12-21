@@ -5,7 +5,7 @@ import { ConsentPanel } from './components/ConsentPanel';
 import { FilterBar } from './components/FilterBar';
 import { FirstRunScreen } from './components/FirstRunScreen';
 import { NoteDrawer } from './components/NoteDrawer';
-import { SettingsPage } from './components/SettingsPage';
+import { SettingsDrawer } from './components/SettingsDrawer';
 import { SiteFooter } from './components/SiteFooter';
 import { TopBar } from './components/TopBar';
 import { ViewPanel } from './components/ViewPanel';
@@ -71,7 +71,6 @@ export function App() {
   const linkNotice = useAppStore((state) => state.linkNotice);
   const dismissLinkNotice = useAppStore((state) => state.dismissLinkNotice);
   const scan = useAppStore((state) => state.scan);
-  const isSettingsOpen = useAppStore((state) => state.isSettingsOpen);
   // Read once, so the panel stays to show the result after the visitor chooses.
   const [asksForConsent] = useState(shouldAskForConsent);
 
@@ -91,7 +90,7 @@ export function App() {
     const clearEnd = listBox.right - fadeSizePx;
     if (tabBox.left < clearStart) tabList.scrollBy({ left: tabBox.left - clearStart });
     else if (tabBox.right > clearEnd) tabList.scrollBy({ left: tabBox.right - clearEnd });
-  }, [activeTab, openedFolder, isSettingsOpen]);
+  }, [activeTab, openedFolder]);
 
   // A plain mouse wheel only moves the page, and the strip has no scrollbar, so turn its vertical wheel movement sideways.
   useEffect(() => {
@@ -109,7 +108,7 @@ export function App() {
     // Not passive, because preventDefault is what stops the page from scrolling too.
     tabList.addEventListener('wheel', scrollSideways, { passive: false });
     return () => tabList.removeEventListener('wheel', scrollSideways);
-  }, [openedFolder, isSettingsOpen]);
+  }, [openedFolder]);
 
   const hasFinishedScan = scan.status === 'done' && !isStale && (openedFolder?.files.length ?? 0) > 0;
 
@@ -135,9 +134,7 @@ export function App() {
           </button>
         </div>
       )}
-      {isSettingsOpen ? (
-        <SettingsPage />
-      ) : openedFolder ? (
+      {openedFolder ? (
         <>
           <FilterBar />
           <nav aria-label="Views" className="tab-bar">
@@ -175,6 +172,7 @@ export function App() {
         // isAnalyticsBuild comes first so an offline build drops the panel and its text.
         <FirstRunScreen consentPanel={isAnalyticsBuild && asksForConsent && <ConsentPanel />} />
       )}
+      <SettingsDrawer />
       <SiteFooter hasOpenFolder={openedFolder !== null} />
     </>
   );

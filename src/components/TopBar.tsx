@@ -36,7 +36,6 @@ export function TopBar() {
   const themePreference = useAppStore((state) => state.themePreference);
   const setThemePreference = useAppStore((state) => state.setThemePreference);
   const activeTab = useAppStore((state) => state.activeTab);
-  const isSettingsOpen = useAppStore((state) => state.isSettingsOpen);
   const setSettingsOpen = useAppStore((state) => state.setSettingsOpen);
   const { chooseFolder, folderInput } = useFolderChooser();
   const systemScheme = useSystemScheme();
@@ -57,7 +56,7 @@ export function TopBar() {
     }
   }
 
-  const isAlreadyHome = activeTab === 'Overview' && !isSettingsOpen;
+  const isAlreadyHome = activeTab === 'Overview';
 
   return (
     <header className="top-bar">
@@ -72,7 +71,6 @@ export function TopBar() {
           if (isAlreadyHome) {
             return;
           }
-          setSettingsOpen(false);
           selectTab('Overview');
         }}
       >
@@ -87,8 +85,7 @@ export function TopBar() {
         </div>
       )}
       <span className="filter-spacer" />
-      {/* Settings replaces the views and its Save button rescans, so these two would only compete with it. */}
-      {openedFolder && !isSettingsOpen && (
+      {openedFolder && (
         <>
           <button
             type="button"
@@ -112,8 +109,8 @@ export function TopBar() {
         className="icon-button"
         title="Settings"
         aria-label="Settings"
-        aria-pressed={isSettingsOpen}
-        onClick={() => setSettingsOpen(!isSettingsOpen)}
+        aria-haspopup="dialog"
+        onClick={() => setSettingsOpen(true)}
       >
         <GearIcon />
       </button>

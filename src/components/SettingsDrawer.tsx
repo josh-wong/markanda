@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAppStore } from '../appStore';
 import type { ScanSettings } from '../ingestion/scanSettings';
 import type { ThemePreference } from '../theme';
+import { backdropCloseProps, DialogHeader } from './DialogHeader';
 
 const THEME_CHOICES: { preference: ThemePreference; label: string }[] = [
   { preference: 'system', label: 'System' },
@@ -9,28 +10,38 @@ const THEME_CHOICES: { preference: ThemePreference; label: string }[] = [
   { preference: 'dark', label: 'Dark' },
 ];
 
-/** The page that replaces the views while open. Saving rescans the open folder under the new rules. */
-export function SettingsPage() {
+/**
+ * A modal side panel for the scan rules and the theme. It stays mounted so it can slide out as well as in.
+ * Saving rescans the open folder under the new rules.
+ */
+export function SettingsDrawer() {
   const scanSettings = useAppStore((state) => state.scanSettings);
   const updateScanSettings = useAppStore((state) => state.updateScanSettings);
+  const isSettingsOpen = useAppStore((state) => state.isSettingsOpen);
   const setSettingsOpen = useAppStore((state) => state.setSettingsOpen);
   const clearCache = useAppStore((state) => state.clearCache);
   const themePreference = useAppStore((state) => state.themePreference);
   const setThemePreference = useAppStore((state) => state.setThemePreference);
   const [draft, setDraft] = useState(scanSettings);
   const [cacheStatus, setCacheStatus] = useState<string | null>(null);
-  const headingRef = useRef<HTMLHeadingElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
-    // The page replaces the views without a navigation, so focus moves in and returns to the Settings button on close.
-    const buttonThatOpenedPage = document.activeElement;
-    headingRef.current?.focus();
-    return () => {
-      if (buttonThatOpenedPage instanceof HTMLElement && buttonThatOpenedPage.isConnected) {
-        buttonThatOpenedPage.focus();
-      }
-    };
-  }, []);
+    const dialog = dialogRef.current;
+    if (!dialog) {
+      return;
+    }
+    if (isSettingsOpen && !dialog.open) {
+      // Each opening starts from the saved settings, so edits that were closed without saving do not linger.
+      setDraft(scanSettings);
+      setCacheStatus(null);
+      dialog.showModal();
+    } else if (!isSettingsOpen && dialog.open) {
+      dialog.close();
+    }
+    // scanSettings is read only when the drawer opens; a later save must not reset a drawer being edited.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSettingsOpen]);
 
   async function clearCacheAndReport() {
     try {
@@ -57,22 +68,15 @@ export function SettingsPage() {
   }
 
   return (
-    <main
-      className="settings-page"
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && !event.defaultPrevented) {
-          setSettingsOpen(false);
-        }
-      }}
+    <dialog
+      ref={dialogRef}
+      className="settings-drawer"
+      aria-labelledby="settings-title"
+      closedby="any"
+      {...backdropCloseProps}
+      onClose={() => setSettingsOpen(false)}
     >
-      <div className="settings-heading-row">
-        <h1 ref={headingRef} tabIndex={-1}>
-          Settings
-        </h1>
-        <button type="button" onClick={() => setSettingsOpen(false)}>
-          Close
-        </button>
-      </div>
+      <DialogHeader title="Settings" titleId="settings-title" dialogRef={dialogRef} />
       {/* Outside the form because the theme applies at once, while the form's fields wait for Save and rescan. */}
       <fieldset>
         <legend>Appearance</legend>
@@ -91,7 +95,7 @@ export function SettingsPage() {
       </fieldset>
 
       <form onSubmit={saveAndClose}>
-        <h2>Ignore list</h2>
+        <h3>Ignore list</h3>
         <label>
           Folders to ignore, one per line
           <textarea
@@ -113,7 +117,7 @@ export function SettingsPage() {
           Ignore every folder whose name starts with a dot
         </label>
 
-        <h2>Date keys</h2>
+        <h3>Date keys</h3>
         <label>
           Frontmatter key for the created date
           <input
@@ -133,7 +137,7 @@ export function SettingsPage() {
           />
         </label>
 
-        <h2>Stopwords</h2>
+        <h3>Stopwords</h3>
         <label>
           Stopword language
           <select value="en" onChange={() => undefined}>
@@ -142,7 +146,7 @@ export function SettingsPage() {
         </label>
         <p className="hint">English is the only bundled list for now. More languages will appear here.</p>
 
-        <h2>Cache</h2>
+        <h3>Cache</h3>
         <p className="hint">
           Summaries of parsed notes are kept in this browser so an unchanged folder reopens faster. They never include
           note text and never leave your device.
@@ -163,6 +167,6 @@ export function SettingsPage() {
           </button>
         </div>
       </form>
-    </main>
+    </dialog>
   );
 }
