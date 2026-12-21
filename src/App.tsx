@@ -58,6 +58,9 @@ export function ScanProgress({ scan }: { scan: ScanState }) {
   );
 }
 
+// Firefox and some mice report wheel movement in lines, not pixels. A page-sized notch is treated as a line, because the strip is short.
+const WHEEL_LINE_HEIGHT_PX = 16;
+
 export function App() {
   const activeTab = useAppStore((state) => state.activeTab);
   const selectTab = useAppStore((state) => state.selectTab);
@@ -73,6 +76,40 @@ export function App() {
   const [asksForConsent] = useState(shouldAskForConsent);
 
   useEffect(preventBrowserFileDrop, []);
+
+  // The tab strip scrolls sideways at narrow widths, so a tab picked from a link or the keyboard can sit off screen.
+  useEffect(() => {
+    const currentTab = document.querySelector<HTMLElement>('.tab-list [aria-current="page"]');
+    const tabList = currentTab?.parentElement?.closest<HTMLElement>('.tab-list');
+    if (!currentTab || !tabList) return;
+    // Scrolls the strip only: scrollIntoView would also move the page when the strip is off screen.
+    // Keeps the tab clear of the edge fades, which the strip's scroll padding is sized to match.
+    const fadeSizePx = parseFloat(getComputedStyle(tabList).scrollPaddingInlineStart) || 0;
+    const tabBox = currentTab.getBoundingClientRect();
+    const listBox = tabList.getBoundingClientRect();
+    const clearStart = listBox.left + fadeSizePx;
+    const clearEnd = listBox.right - fadeSizePx;
+    if (tabBox.left < clearStart) tabList.scrollBy({ left: tabBox.left - clearStart });
+    else if (tabBox.right > clearEnd) tabList.scrollBy({ left: tabBox.right - clearEnd });
+  }, [activeTab, openedFolder, isSettingsOpen]);
+
+  // A plain mouse wheel only moves the page, and the strip has no scrollbar, so turn its vertical wheel movement sideways.
+  useEffect(() => {
+    const tabList = document.querySelector<HTMLElement>('.tab-list');
+    if (!tabList) return;
+    const scrollSideways = (event: WheelEvent) => {
+      const isMostlyVertical = Math.abs(event.deltaY) > Math.abs(event.deltaX);
+      const maxScrollLeft = tabList.scrollWidth - tabList.clientWidth;
+      const canScrollThatWay = event.deltaY < 0 ? tabList.scrollLeft > 0 : tabList.scrollLeft < maxScrollLeft;
+      if (!isMostlyVertical || !canScrollThatWay) return;
+      event.preventDefault();
+      const wheelDeltaPx = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? event.deltaY : event.deltaY * WHEEL_LINE_HEIGHT_PX;
+      tabList.scrollBy({ left: wheelDeltaPx });
+    };
+    // Not passive, because preventDefault is what stops the page from scrolling too.
+    tabList.addEventListener('wheel', scrollSideways, { passive: false });
+    return () => tabList.removeEventListener('wheel', scrollSideways);
+  }, [openedFolder, isSettingsOpen]);
 
   const hasFinishedScan = scan.status === 'done' && !isStale && (openedFolder?.files.length ?? 0) > 0;
 
@@ -103,7 +140,7 @@ export function App() {
       ) : openedFolder ? (
         <>
           <FilterBar />
-          <nav aria-label="Views">
+          <nav aria-label="Views" className="tab-bar">
             <ul className="tab-list">
               {TAB_NAMES.map((tabName) => (
                 <li key={tabName}>

@@ -94,3 +94,64 @@ test.describe('on a desktop window', () => {
     for (let depth = 2; depth <= 20; depth += 1) expect(indentByDepth.get(depth), `depth ${depth}`).toBeGreaterThan(0);
   });
 });
+
+test('at 390 px the tab bar stays on one row and scrolls the current tab into view', async ({ page }) => {
+  await page.goto('/');
+  await openFixtureThroughFolderInput(page, 'deep-tree');
+  const lastTab = page.getByRole('button', { name: TAB_NAMES[TAB_NAMES.length - 1], exact: true });
+  // A script click, because Playwright's own click would scroll the tab into view and hide a missing effect.
+  await lastTab.evaluate((button) => (button as HTMLElement).click());
+
+  const tabList = page.locator('.tab-list');
+  const tabTops = await tabList.locator('button').evaluateAll((buttons) => new Set(buttons.map((button) => button.getBoundingClientRect().top)).size);
+  expect(tabTops).toBe(1);
+  await expect(lastTab).toBeInViewport();
+  await expect.poll(() => tabList.evaluate((list) => list.scrollLeft)).toBeGreaterThan(0);
+});
+
+test('at 390 px a picked middle tab sits clear of the edge fades, and the first tab scrolls back', async ({ page }) => {
+  await page.goto('/');
+  await openFixtureThroughFolderInput(page, 'deep-tree');
+  const tabList = page.locator('.tab-list');
+  const readFadeClearance = (tabName: string) =>
+    tabList.evaluate((list, name) => {
+      const tab = [...list.querySelectorAll('button')].find((button) => button.textContent === name)!;
+      const fadeSizePx = parseFloat(getComputedStyle(list).scrollPaddingInlineStart);
+      const tabBox = tab.getBoundingClientRect();
+      const listBox = list.getBoundingClientRect();
+      return { fromStart: tabBox.left - listBox.left - fadeSizePx, fromEnd: listBox.right - fadeSizePx - tabBox.right };
+    }, tabName);
+  // Script clicks, because Playwright's own click would scroll the tab into view and hide a missing effect.
+  const middleName = TAB_NAMES[Math.floor(TAB_NAMES.length / 2)] as string;
+  await page.getByRole('button', { name: middleName, exact: true }).evaluate((button) => (button as HTMLElement).click());
+
+  const middleClearance = await readFadeClearance(middleName);
+  expect(middleClearance.fromStart).toBeGreaterThanOrEqual(-1);
+  expect(middleClearance.fromEnd).toBeGreaterThanOrEqual(-1);
+
+  await page.getByRole('button', { name: TAB_NAMES[0], exact: true }).evaluate((button) => (button as HTMLElement).click());
+  await expect.poll(() => tabList.evaluate((list) => list.scrollLeft)).toBe(0);
+});
+
+test('at 390 px the mouse wheel over the tab bar scrolls it sideways, not the page', async ({ page }) => {
+  await page.goto('/');
+  await openFixtureThroughFolderInput(page, 'deep-tree');
+  const tabList = page.locator('.tab-list');
+  // Hovering waits for the strip to stop moving while the page settles.
+  await tabList.hover();
+  await page.mouse.wheel(0, 120);
+
+  await expect.poll(() => tabList.evaluate((list) => list.scrollLeft)).toBeGreaterThan(0);
+});
+
+test('at 390 px a wheel notch reported in lines still scrolls the tab bar by a usable distance', async ({ page }) => {
+  await page.goto('/');
+  await openFixtureThroughFolderInput(page, 'deep-tree');
+  const tabList = page.locator('.tab-list');
+  await tabList.hover();
+  await tabList.evaluate((list) => {
+    list.dispatchEvent(new WheelEvent('wheel', { deltaY: 3, deltaMode: WheelEvent.DOM_DELTA_LINE, bubbles: true, cancelable: true }));
+  });
+
+  await expect.poll(() => tabList.evaluate((list) => list.scrollLeft)).toBeGreaterThan(20);
+});
