@@ -850,20 +850,47 @@ dialog textarea {
 }
 
 .frontmatter-layout {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(16rem, 22rem) 1fr;
   gap: 1rem;
-  align-items: flex-start;
+  align-items: start;
 }
 
-.frontmatter-layout > .panel:first-child {
-  flex: 2 1 40rem;
+.frontmatter-container {
+  container-type: inline-size;
+}
+
+.frontmatter-layout > .panel {
   min-width: 0;
 }
 
-.key-detail {
-  flex: 1 1 20rem;
-  min-width: 0;
+@container (max-width: 40rem) {
+  .frontmatter-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.key-cell-button {
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+  padding: 0;
+  text-align: left;
+  text-decoration: none;
+}
+
+.key-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-decoration: underline;
+}
+
+.key-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: CanvasText;
+  font-size: 0.75rem;
+  opacity: 0.8;
 }
 
 .key-detail h2,
