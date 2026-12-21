@@ -115,7 +115,7 @@ export function App() {
       ) : openedFolder ? (
         <>
           <FilterBar />
-          <nav aria-label="Views">
+          <nav aria-label="Views" className="tab-bar">
             <ul className="tab-list">
               {TAB_NAMES.map((tabName) => (
                 <li key={tabName}>

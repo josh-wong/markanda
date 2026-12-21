@@ -68,8 +68,14 @@ main {
   margin: 0;
   padding: 0 1.5rem;
   overflow-x: auto;
+  /* The fade and the scroll-into-view effect replace the scrollbar, which would add a row under the tabs. */
+  scrollbar-width: none;
   scroll-padding-inline: var(--tab-fade-size);
   list-style: none;
+}
+
+/* On the nav, not the masked strip, so the divider does not fade at the strip's edges. */
+.tab-bar {
   border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent);
 }
 
