@@ -281,9 +281,17 @@ main {
 }
 
 .link-button[aria-pressed='true'] {
+  border-radius: 0.25rem;
+  background: var(--chip-background);
+  color: var(--chip-color);
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 0.2em;
+}
+
+/* A mark and a fill, so a chosen entry doesn't rest on boldness alone. The empty alt text keeps screen readers on aria-pressed. */
+.link-button[aria-pressed='true']::before {
+  content: '\2713\00a0' / '';
 }
 
 .chart-description {
