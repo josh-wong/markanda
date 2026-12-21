@@ -162,12 +162,17 @@ function SharedFileTimeWarning({ shared, noteCount }: { shared: SharedFileTime; 
   return (
     <section className="callout warning-callout" aria-labelledby="shared-file-time-title">
       <h2 id="shared-file-time-title">File dates look copied</h2>
-      <p>
-        {formatCount(shared.noteCount)} of {pluralNotes(noteCount)} have file dates within one minute of each other, on{' '}
-        {formatUtcDate(shared.firstMs)}. That usually means the folder was copied, synced or cloned, so those file dates show when that
-        happened, not when the notes were written or edited. Modified dates that come from the file, and file dates included as created
-        dates, are affected.
-      </p>
+      <details>
+        <summary>
+          Charts built from file dates may be wrong for {formatCount(shared.noteCount)} of {pluralNotes(noteCount)}. Why?
+        </summary>
+        <p>
+          {formatCount(shared.noteCount)} of {pluralNotes(noteCount)} have file dates within one minute of each other, on{' '}
+          {formatUtcDate(shared.firstMs)}. That usually means the folder was copied, synced or cloned, so those file dates show when that
+          happened, not when the notes were written or edited. Modified dates that come from the file, and file dates included as created
+          dates, are affected.
+        </p>
+      </details>
     </section>
   );
 }

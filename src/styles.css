@@ -121,6 +121,7 @@ main {
   --on-accent-color: light-dark(#ffffff, #10131a);
   --callout-background: light-dark(#eaf0ff, #1c2740);
   --warning-color: light-dark(#8a4b00, #ffc46b);
+  --warning-background: light-dark(#fff4e0, #33260f);
   --chip-background: light-dark(#e7eeff, #26335a);
   --chip-color: light-dark(#1b3fa0, #c9d8ff);
 
@@ -977,12 +978,54 @@ dialog .consent-panel {
 }
 
 .warning-callout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 1rem;
   margin: 0 0 1rem;
   border-color: var(--warning-color);
+  background: var(--warning-background);
 }
 
-.warning-callout p {
+.warning-callout h2 {
   margin: 0;
+}
+
+.warning-callout details {
+  flex: 1 1 12rem;
+}
+
+.warning-callout summary,
+.show-more > summary {
+  gap: 0.5rem;
+}
+
+.warning-callout summary::before,
+.show-more > summary::before {
+  content: '';
+  flex: none;
+  inline-size: 0.4rem;
+  block-size: 0.4rem;
+  border-inline-end: 2px solid currentcolor;
+  border-block-end: 2px solid currentcolor;
+  transform: rotate(-45deg);
+}
+
+.warning-callout details[open] > summary::before,
+.show-more[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.warning-callout summary {
+  display: flex;
+  align-items: center;
+  min-height: 2.5rem;
+  cursor: pointer;
+}
+
+.warning-callout details p {
+  max-inline-size: 70ch;
+  margin: 0.5rem 0 0;
 }
 
 .heatmap-year {

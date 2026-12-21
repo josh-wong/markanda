@@ -97,9 +97,35 @@ test.describe('on a folder whose files all share one modified time', () => {
     await expect(page.getByRole('status').filter({ hasText: new RegExp(`^${COPIED_NOTE_COUNT} of ${COPIED_NOTE_COUNT} notes match$`) })).toBeVisible();
     await page.getByRole('button', { name: 'Time', exact: true }).click();
 
-    await expect(page.getByRole('region', { name: 'File dates look copied' })).toContainText(
+    const warning = page.getByRole('region', { name: 'File dates look copied' });
+    const explanation = warning.getByText(`${COPIED_NOTE_COUNT} of ${COPIED_NOTE_COUNT} notes have file dates`);
+    const toggle = warning.getByText(`Charts built from file dates may be wrong for ${COPIED_NOTE_COUNT} of ${COPIED_NOTE_COUNT} notes. Why?`);
+    await expect(warning.getByRole('heading', { name: 'File dates look copied' })).toBeVisible();
+    await expect(explanation).toBeHidden();
+    await toggle.click();
+    await expect(explanation).toBeVisible();
+    await expect(warning).toContainText(
       `${COPIED_NOTE_COUNT} of ${COPIED_NOTE_COUNT} notes have file dates within one minute of each other, on 2026-06-01`,
     );
+    await toggle.click();
+    await expect(explanation).toBeHidden();
+  });
+
+  test('the copied dates toggle is a full-size tap target and nothing scrolls sideways at 390 px', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto('/');
+    await page.getByLabel('Folder input').setInputFiles(folder);
+    await page.getByRole('button', { name: 'Time', exact: true }).click();
+
+    const warning = page.getByRole('region', { name: 'File dates look copied' });
+    await warning.getByText(/^Charts built from file dates may be wrong/).click();
+    await expect(warning.getByText(/have file dates within one minute/)).toBeVisible();
+
+    const toggleHeightPx = await warning.locator('summary').evaluate((summary) => summary.getBoundingClientRect().height);
+    const remPx = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+    expect(toggleHeightPx).toBeGreaterThanOrEqual(2.5 * remPx - 1);
+    const overflowPx = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflowPx).toBeLessThanOrEqual(0);
   });
 });
 
