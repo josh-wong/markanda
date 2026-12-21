@@ -41,6 +41,11 @@ button.app-title {
   border: 0;
 }
 
+button.app-title:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
 .icon-button {
   display: inline-flex;
   align-items: center;

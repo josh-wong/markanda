@@ -164,6 +164,16 @@ test('the Settings page can return the theme to following the system', async ({ 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });
 
+test('the Markanda title is disabled on Overview and returns to it from another view', async ({ page }) => {
+  await openObsidianFixture(page);
+  const title = page.getByRole('button', { name: 'Markanda, back to Overview' });
+  await expect(title).toBeDisabled();
+
+  await page.getByRole('button', { name: 'Notes', exact: true }).click();
+
+  await expect(title).toBeEnabled();
+});
+
 test('the Settings page hides Rescan and Open another folder, and the Markanda name closes it', async ({ page }) => {
   await openObsidianFixture(page);
   await page.getByRole('button', { name: 'Notes', exact: true }).click();
@@ -173,7 +183,7 @@ test('the Settings page hides Rescan and Open another folder, and the Markanda n
   const header = page.getByRole('banner');
   await expect(header.getByRole('button', { name: 'Rescan' })).toHaveCount(0);
   await expect(header.getByRole('button', { name: 'Open another folder' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Markanda', exact: true }).click();
+  await page.getByRole('button', { name: 'Markanda, back to Overview' }).click();
   await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
   await expect(page.getByText('4 of 4 notes match')).toBeVisible();
 });

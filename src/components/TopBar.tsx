@@ -35,6 +35,7 @@ export function TopBar() {
   const selectTab = useAppStore((state) => state.selectTab);
   const themePreference = useAppStore((state) => state.themePreference);
   const setThemePreference = useAppStore((state) => state.setThemePreference);
+  const activeTab = useAppStore((state) => state.activeTab);
   const isSettingsOpen = useAppStore((state) => state.isSettingsOpen);
   const setSettingsOpen = useAppStore((state) => state.setSettingsOpen);
   const { chooseFolder, folderInput } = useFolderChooser();
@@ -61,7 +62,9 @@ export function TopBar() {
       <button
         type="button"
         className="app-title"
-        // Acts as a home link: leaves Settings and returns to Overview, keeping the filter.
+        aria-label="Markanda, back to Overview"
+        // A home link that keeps the filter. It is disabled on Overview, where there is nowhere to go back to.
+        disabled={activeTab === 'Overview' && !isSettingsOpen}
         onClick={() => {
           setSettingsOpen(false);
           selectTab('Overview');
@@ -78,6 +81,7 @@ export function TopBar() {
         </div>
       )}
       <span className="filter-spacer" />
+      {/* Settings replaces the views and its Save button rescans, so these two would only compete with it. */}
       {openedFolder && !isSettingsOpen && (
         <>
           <button
