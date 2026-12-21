@@ -1,21 +1,9 @@
-import { useSyncExternalStore } from 'react';
 import { useAppStore, type ScanState } from '../appStore';
 import { SOURCE_URL } from '../siteLinks';
-import { effectiveColorScheme, oppositeColorScheme, type ColorScheme } from '../theme';
+import { effectiveColorScheme, oppositeColorScheme } from '../theme';
 import { FolderIcon, GearIcon, GitHubIcon, MoonIcon, RefreshIcon, SunIcon } from './icons';
 import { useFolderChooser } from './useFolderChooser';
-
-const DARK_SCHEME_QUERY = '(prefers-color-scheme: dark)';
-
-function subscribeToSystemScheme(onChange: () => void): () => void {
-  const query = window.matchMedia(DARK_SCHEME_QUERY);
-  query.addEventListener('change', onChange);
-  return () => query.removeEventListener('change', onChange);
-}
-
-function readSystemScheme(): ColorScheme {
-  return window.matchMedia(DARK_SCHEME_QUERY).matches ? 'dark' : 'light';
-}
+import { useSystemScheme } from './useSystemScheme';
 
 /**
  * What the folder chip says beside the folder name. Returns an empty string for a finished, current scan,
@@ -50,10 +38,11 @@ export function TopBar() {
   const isSettingsOpen = useAppStore((state) => state.isSettingsOpen);
   const setSettingsOpen = useAppStore((state) => state.setSettingsOpen);
   const { chooseFolder, folderInput } = useFolderChooser();
-  const systemScheme = useSyncExternalStore(subscribeToSystemScheme, readSystemScheme);
+  const systemScheme = useSystemScheme();
   const shownScheme = effectiveColorScheme(themePreference, systemScheme);
   const nextScheme = oppositeColorScheme(themePreference, systemScheme);
-  const themeButtonName = `Theme: ${shownScheme === 'dark' ? 'Dark' : 'Light'}. Switch to ${nextScheme}`;
+  const schemeLabels = { light: 'Light', dark: 'Dark' } as const;
+  const themeButtonName = `Theme: ${schemeLabels[shownScheme]}. Switch to ${schemeLabels[nextScheme]}`;
 
   function rescan() {
     if (!openedFolder) {

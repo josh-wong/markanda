@@ -148,6 +148,22 @@ test('the theme toggle can pin the scheme that matches the system', async ({ pag
   await expect(themeButton).toHaveAccessibleName(/^Theme: Light/);
 });
 
+test('the Settings page can return the theme to following the system', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await openObsidianFixture(page);
+  const followSystem = page.getByRole('checkbox', { name: 'Follow the system color scheme' });
+  await page.getByRole('button', { name: /^Theme:/ }).click();
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await expect(followSystem).not.toBeChecked();
+
+  await followSystem.check();
+
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'system');
+  await expect(page.getByRole('button', { name: /^Theme:/ })).toHaveAccessibleName('Theme: Light. Switch to Dark');
+  await followSystem.uncheck();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+});
+
 test('the Settings page hides Rescan and Open another folder, and the Markanda name closes it', async ({ page }) => {
   await openObsidianFixture(page);
   await page.getByRole('button', { name: 'Notes', exact: true }).click();
