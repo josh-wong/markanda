@@ -99,10 +99,11 @@ test.describe('on a folder whose files all share one modified time', () => {
 
     const warning = page.getByRole('region', { name: 'File dates look copied' });
     const explanation = warning.getByText(`${COPIED_NOTE_COUNT} of ${COPIED_NOTE_COUNT} notes have file dates`);
-    const toggle = warning.getByText('Why do these dates look copied?');
+    const toggle = warning.getByText('Charts built from file dates may be wrong. Why?');
     await expect(warning.getByRole('heading', { name: 'File dates look copied' })).toBeVisible();
     await expect(explanation).toBeHidden();
     await toggle.click();
+    await expect(explanation).toBeVisible();
     await expect(warning).toContainText(
       `${COPIED_NOTE_COUNT} of ${COPIED_NOTE_COUNT} notes have file dates within one minute of each other, on 2026-06-01`,
     );
