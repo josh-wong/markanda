@@ -24,10 +24,16 @@ export function saveThemePreference(storage: SettingsStorage | undefined, prefer
   }
 }
 
-/** Cycles system, light, dark and back, so one button reaches every choice. */
-export function nextThemePreference(preference: ThemePreference): ThemePreference {
-  const position = THEME_PREFERENCES.indexOf(preference);
-  return THEME_PREFERENCES[(position + 1) % THEME_PREFERENCES.length] as ThemePreference;
+export type ColorScheme = 'light' | 'dark';
+
+/** The scheme the page shows: the pinned one, or the system's when the preference is `system`. */
+export function effectiveColorScheme(preference: ThemePreference, systemScheme: ColorScheme): ColorScheme {
+  return preference === 'system' ? systemScheme : preference;
+}
+
+/** The scheme the header toggle switches to: always the opposite of the one in force. */
+export function oppositeColorScheme(preference: ThemePreference, systemScheme: ColorScheme): ColorScheme {
+  return effectiveColorScheme(preference, systemScheme) === 'dark' ? 'light' : 'dark';
 }
 
 /**
