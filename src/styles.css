@@ -41,7 +41,7 @@ button.app-title {
   border: 0;
 }
 
-button.app-title:disabled {
+button.app-title[aria-disabled="true"] {
   opacity: 1;
   cursor: default;
 }

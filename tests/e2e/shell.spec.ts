@@ -164,14 +164,18 @@ test('the Settings page can return the theme to following the system', async ({ 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });
 
-test('the Markanda title is disabled on Overview and returns to it from another view', async ({ page }) => {
+test('the Markanda title reports disabled on Overview and returns to it from another view', async ({ page }) => {
   await openObsidianFixture(page);
   const title = page.getByRole('button', { name: 'Markanda, back to Overview' });
-  await expect(title).toBeDisabled();
+  await expect(title).toHaveAttribute('aria-disabled', 'true');
 
   await page.getByRole('button', { name: 'Notes', exact: true }).click();
+  await expect(title).not.toHaveAttribute('aria-disabled', 'true');
 
-  await expect(title).toBeEnabled();
+  await title.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
+  await expect(title).toBeFocused();
 });
 
 test('the Settings page hides Rescan and Open another folder, and the Markanda name closes it', async ({ page }) => {

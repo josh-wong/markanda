@@ -57,15 +57,21 @@ export function TopBar() {
     }
   }
 
+  const isAlreadyHome = activeTab === 'Overview' && !isSettingsOpen;
+
   return (
     <header className="top-bar">
       <button
         type="button"
         className="app-title"
         aria-label="Markanda, back to Overview"
-        // A home link that keeps the filter. It is disabled on Overview, where there is nowhere to go back to.
-        disabled={activeTab === 'Overview' && !isSettingsOpen}
+        // A home link that keeps the filter. On Overview there is nowhere to go back to, so it only looks and
+        // reports as disabled: a real `disabled` would drop keyboard focus when this click lands on Overview.
+        aria-disabled={isAlreadyHome}
         onClick={() => {
+          if (isAlreadyHome) {
+            return;
+          }
           setSettingsOpen(false);
           selectTab('Overview');
         }}
