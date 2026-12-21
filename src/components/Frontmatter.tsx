@@ -13,9 +13,10 @@ import { useMatchedNotes } from '../useMatchedNotes';
 import { useAddToFilter } from './useAddToFilter';
 
 const ROW_HEIGHT_PX = 56;
+const HEADER_HEIGHT_PX = 40;
 const OVERSCAN_ROWS = 10;
 const SHOWN_VALUE_LIMIT = 20;
-const KEY_TABLE_COLUMNS = 'minmax(0, 1fr) 3rem 6rem';
+const KEY_TABLE_COLUMNS = 'minmax(0, 1fr) 4rem 6rem';
 
 /** Whole percent of the notes, never 0 for a key some note has or 100 for a key some note lacks. */
 export function coveragePercent(noteCount: number, matchedCount: number): number {
@@ -85,7 +86,7 @@ function KeyTable({ summary, matchedCount, selectedKey, onSelectKey }: KeyTableP
   // eslint-disable-next-line react-hooks/incompatible-library
   const virtualizer = useVirtualizer({
     count: summary.keys.length,
-    scrollMargin: ROW_HEIGHT_PX,
+    scrollMargin: HEADER_HEIGHT_PX,
     getScrollElement: () => scrollBoxRef.current,
     estimateSize: () => ROW_HEIGHT_PX,
     overscan: OVERSCAN_ROWS,
@@ -93,7 +94,7 @@ function KeyTable({ summary, matchedCount, selectedKey, onSelectKey }: KeyTableP
 
   return (
     <div ref={scrollBoxRef} role="table" aria-label="Frontmatter keys" aria-rowcount={summary.keys.length + 1} className="notes-table notes-scroll" tabIndex={0}>
-      <div role="row" aria-rowindex={1} className="notes-row notes-header" style={{ gridTemplateColumns: KEY_TABLE_COLUMNS, height: ROW_HEIGHT_PX }}>
+      <div role="row" aria-rowindex={1} className="notes-row notes-header" style={{ gridTemplateColumns: KEY_TABLE_COLUMNS, height: HEADER_HEIGHT_PX }}>
         <div role="columnheader">Key</div>
         <div role="columnheader" className="numeric-cell">Notes</div>
         <div role="columnheader">Coverage</div>
@@ -103,6 +104,7 @@ function KeyTable({ summary, matchedCount, selectedKey, onSelectKey }: KeyTableP
           const stats = summary.keys[virtualRow.index]!;
           const percent = coveragePercent(stats.noteCount, matchedCount);
           const flags = flagsOf(stats, summary.variantGroups);
+          const keyMeta = [stats.type, ...flags].join(' · ');
           return (
             <div
               key={stats.key}
@@ -110,12 +112,12 @@ function KeyTable({ summary, matchedCount, selectedKey, onSelectKey }: KeyTableP
               aria-rowindex={virtualRow.index + 2}
               aria-current={stats.key === selectedKey ? 'true' : undefined}
               className={stats.key === selectedKey ? 'notes-row is-selected' : 'notes-row'}
-              style={{ gridTemplateColumns: KEY_TABLE_COLUMNS, transform: `translateY(${virtualRow.start - ROW_HEIGHT_PX}px)`, height: ROW_HEIGHT_PX }}
+              style={{ gridTemplateColumns: KEY_TABLE_COLUMNS, transform: `translateY(${virtualRow.start - HEADER_HEIGHT_PX}px)`, height: ROW_HEIGHT_PX }}
             >
-              <div role="cell" title={stats.key}>
-                <button type="button" className="link-button key-cell-button" onClick={() => onSelectKey(stats.key)}>
+              <div role="cell" title={`${stats.key}: ${keyMeta}`}>
+                <button type="button" className="link-button key-cell-button" aria-label={stats.key} onClick={() => onSelectKey(stats.key)}>
                   <span className="key-name">{stats.key}</span>
-                  <span className="key-meta">{[stats.type, ...flags].join(' · ')}</span>
+                  <span className="key-meta">{keyMeta}</span>
                 </button>
               </div>
               <div role="cell" className="numeric-cell">{formatCount(stats.noteCount)}</div>
