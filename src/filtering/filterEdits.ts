@@ -160,7 +160,6 @@ function wordsOf(text: string): string[] {
   return text.split(/\s+/).filter((part) => part !== '');
 }
 
-/** True when the text search has every word of `word`, whatever its letter case. */
 /** True when every word of `word` is in the text search. A blank `word` has no words, so it is always held and toggling it changes nothing. */
 export function holdsTextWord(filter: FilterState, word: string): boolean {
   const held = new Set(wordsOf(filter.text ?? '').map((part) => part.toLowerCase()));

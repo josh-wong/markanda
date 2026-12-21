@@ -37,6 +37,12 @@ describe('filterAddedEvents', () => {
     expect(filterAddedEvents(before, removeFrontmatterValue(before, 'status', 'done'), 'chart')).toEqual([]);
   });
 
+  test('reports nothing when an either-or value is taken out of a key that contains a colon', () => {
+    const before = addFrontmatterValue(addFrontmatterValue(EMPTY_FILTER, 'a:b', 'x'), 'a:b', 'y');
+
+    expect(filterAddedEvents(before, removeFrontmatterValue(before, 'a:b', 'y'), 'chart')).toEqual([]);
+  });
+
   test('reports a frontmatter event when a second value joins the first', () => {
     const before = addFrontmatterValue(EMPTY_FILTER, 'status', 'draft');
 

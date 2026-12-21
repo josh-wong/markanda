@@ -21,8 +21,12 @@ function frontmatterValueCount(filter: FilterState, key: string): number {
 
 /** Taking one value out of an either-or choice turns its `in` chip into an `eq` chip, which is no new filter. */
 function isFrontmatterChipShrunk(chip: FilterChip, before: FilterState, after: FilterState): boolean {
-  const key = chip.id.split(':')[1] ?? '';
-  return chip.facet === 'frontmatter' && frontmatterValueCount(after, key) < frontmatterValueCount(before, key);
+  if (chip.facet !== 'frontmatter') {
+    return false;
+  }
+  // The id is `fm:<key>:<op>` and a key may hold colons, so cut at the first and last one.
+  const key = chip.id.slice('fm:'.length, chip.id.lastIndexOf(':'));
+  return frontmatterValueCount(after, key) < frontmatterValueCount(before, key);
 }
 
 function hasText(filter: FilterState): boolean {
