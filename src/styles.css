@@ -874,7 +874,9 @@ dialog textarea {
   display: flex;
   flex-direction: column;
   max-width: 100%;
+  min-width: 0;
   padding: 0;
+  overflow: hidden;
   text-align: left;
   text-decoration: none;
 }
@@ -886,12 +888,14 @@ dialog textarea {
 .key-name {
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
   text-decoration: underline;
 }
 
 .key-meta {
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
   color: CanvasText;
   font-size: 0.75rem;
   opacity: 0.8;
