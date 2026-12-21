@@ -36,15 +36,15 @@ export function Links() {
         {!hasAnyLink && <p>No matching note has a link.</p>}
         <JumpToLists
           lists={[
-            { id: 'most-linked-title', label: 'Most linked notes', count: summary.linkedNoteCount },
-            { id: 'orphans-title', label: 'Orphans', count: summary.orphanCount },
-            { id: 'broken-links-title', label: 'Broken links', count: summary.brokenLinkCount },
-            { id: 'external-domains-title', label: 'External domains', count: summary.externalDomainCount },
+            { id: LIST_HEADING_IDS.MOST_LINKED, label: 'Most linked notes', count: summary.linkedNoteCount },
+            { id: LIST_HEADING_IDS.ORPHANS, label: 'Orphans', count: summary.orphanCount },
+            { id: LIST_HEADING_IDS.BROKEN_LINKS, label: 'Broken links', count: summary.brokenLinkCount },
+            { id: LIST_HEADING_IDS.EXTERNAL_DOMAINS, label: 'External domains', count: summary.externalDomainCount },
           ]}
         />
       </section>
       <LinkPanel
-        id="most-linked-title"
+        id={LIST_HEADING_IDS.MOST_LINKED}
         title="Most linked notes"
         hint="Notes ranked by how many notes link to them, from anywhere in the folder."
       >
@@ -72,7 +72,7 @@ export function Links() {
         <MoreRows total={summary.linkedNoteCount} shown={summary.mostLinked.length} />
       </LinkPanel>
       <LinkPanel
-        id="orphans-title"
+        id={LIST_HEADING_IDS.ORPHANS}
         title="Orphans"
         hint="Notes that no note links to and that link to no note."
       >
@@ -88,7 +88,7 @@ export function Links() {
         <MoreRows total={summary.orphanCount} shown={summary.orphans.length} />
       </LinkPanel>
       <LinkPanel
-        id="broken-links-title"
+        id={LIST_HEADING_IDS.BROKEN_LINKS}
         title="Broken links"
         hint="Links whose target matches no note. Images and other files that are not Markdown notes are not checked."
       >
@@ -116,7 +116,7 @@ export function Links() {
         <MoreRows total={summary.brokenLinkCount} shown={summary.brokenLinks.length} limit={SHOWN_BROKEN_LINKS} />
       </LinkPanel>
       <LinkPanel
-        id="external-domains-title"
+        id={LIST_HEADING_IDS.EXTERNAL_DOMAINS}
         title="External domains"
         hint="Websites the matching notes link to. Only the domain is shown."
       >
