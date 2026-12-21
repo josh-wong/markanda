@@ -10,7 +10,7 @@ async function openObsidianFixture(page: Page) {
 
 async function pickTheme(page: Page, themeName: 'Light' | 'Dark') {
   const themeButton = page.getByRole('button', { name: /^Theme:/ });
-  while (!(await themeButton.innerText()).includes(themeName)) {
+  if (!(await themeButton.getAttribute('aria-label'))?.startsWith(`Theme: ${themeName}`)) {
     await themeButton.click();
   }
 }
@@ -121,4 +121,67 @@ test('Open another folder replaces the notes and clears the filter', async ({ pa
 
   await expect(page.getByRole('status').filter({ hasText: /^4 of 4 notes match$/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Remove filter:/ })).toHaveCount(0);
+});
+
+test('the header buttons keep their names, and the source link opens the repository in a new tab', async ({ page }) => {
+  await openObsidianFixture(page);
+
+  for (const name of ['Rescan', 'Open another folder', 'Settings']) {
+    await expect(page.getByRole('banner').getByRole('button', { name })).toBeVisible();
+  }
+  const sourceLink = page.getByRole('banner').getByRole('link', { name: 'Source on GitHub' });
+  await expect(sourceLink).toHaveAttribute('href', 'https://github.com/josh-wong/markanda');
+  await expect(sourceLink).toHaveAttribute('target', '_blank');
+  await expect(sourceLink).toHaveAttribute('rel', 'noopener noreferrer');
+});
+
+test('the theme toggle returns to the system scheme when it flips to match it', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await openObsidianFixture(page);
+  const themeButton = page.getByRole('button', { name: /^Theme:/ });
+
+  await themeButton.click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await themeButton.click();
+
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'system');
+  await expect(themeButton).toHaveAccessibleName(/^Theme: Light/);
+});
+
+test('the Settings page hides Rescan and Open another folder, and the Markanda name closes it', async ({ page }) => {
+  await openObsidianFixture(page);
+  await page.getByRole('button', { name: 'Notes', exact: true }).click();
+
+  await page.getByRole('button', { name: 'Settings' }).click();
+
+  const header = page.getByRole('banner');
+  await expect(header.getByRole('button', { name: 'Rescan' })).toHaveCount(0);
+  await expect(header.getByRole('button', { name: 'Open another folder' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Markanda', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
+  await expect(page.getByText('4 of 4 notes match')).toBeVisible();
+});
+
+test('the header and the Settings page pass axe in the light and the dark theme', async ({ page }) => {
+  await openObsidianFixture(page);
+  await page.getByRole('button', { name: 'Settings' }).click();
+
+  for (const themeName of ['Light', 'Dark'] as const) {
+    await pickTheme(page, themeName);
+    const { violations } = await new AxeBuilder({ page }).include('header').analyze();
+    expect(violations, themeName).toEqual([]);
+  }
+});
+
+test('the header controls stay on one row at 390 px and do not scroll sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openObsidianFixture(page);
+
+  const buttonTops = await page
+    .getByRole('banner')
+    .locator('button, a')
+    .evaluateAll((controls) => controls.map((control) => Math.round(control.getBoundingClientRect().top)));
+
+  expect(new Set(buttonTops).size).toBe(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

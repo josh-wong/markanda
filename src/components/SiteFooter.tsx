@@ -40,8 +40,12 @@ function AnalyticsSettings({ isOnPrivacyNotice, hasOpenFolder }: SiteFooterProps
   );
 }
 
-/** The footer on every screen: the source link, plus the privacy notice and Analytics settings in the hosted build. */
+/** The footer on every screen: the privacy notice and Analytics settings in the hosted build, and the source link on the notice page, which has no header. */
 export function SiteFooter({ isOnPrivacyNotice = false, hasOpenFolder = false }: SiteFooterProps) {
+  // The offline build has neither the notice nor analytics, so the app's footer would be empty.
+  if (!isAnalyticsBuild && !isOnPrivacyNotice) {
+    return null;
+  }
   return (
     <footer className="site-footer">
       {/* Only the hosted build emits the privacy notice, which describes its analytics. */}
@@ -53,7 +57,8 @@ export function SiteFooter({ isOnPrivacyNotice = false, hasOpenFolder = false }:
           <AnalyticsSettings isOnPrivacyNotice={isOnPrivacyNotice} hasOpenFolder={hasOpenFolder} />
         </>
       )}
-      <a href={SOURCE_URL}>Source on GitHub</a>
+      {/* The header carries this link on the app, which has no header on this page. */}
+      {isOnPrivacyNotice && <a href={SOURCE_URL}>Source on GitHub</a>}
     </footer>
   );
 }

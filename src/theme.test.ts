@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { loadThemePreference, nextThemePreference, saveThemePreference, THEME_STORAGE_KEY } from './theme';
+import { effectiveColorScheme, loadThemePreference, saveThemePreference, THEME_STORAGE_KEY, toggleThemePreference } from './theme';
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const values = new Map(Object.entries(initial));
@@ -42,8 +42,29 @@ describe('loadThemePreference', () => {
   });
 });
 
-test('nextThemePreference cycles through system, light and dark', () => {
-  expect(nextThemePreference('system')).toBe('light');
-  expect(nextThemePreference('light')).toBe('dark');
-  expect(nextThemePreference('dark')).toBe('system');
+describe('effectiveColorScheme', () => {
+  test('follows the system when the preference is system', () => {
+    expect(effectiveColorScheme('system', 'dark')).toBe('dark');
+    expect(effectiveColorScheme('system', 'light')).toBe('light');
+  });
+
+  test('ignores the system when a scheme is pinned', () => {
+    expect(effectiveColorScheme('light', 'dark')).toBe('light');
+  });
+});
+
+describe('toggleThemePreference', () => {
+  test('pins the opposite scheme when it differs from the system', () => {
+    expect(toggleThemePreference('system', 'light')).toBe('dark');
+    expect(toggleThemePreference('light', 'light')).toBe('dark');
+  });
+
+  test('returns to system when the opposite scheme is the system scheme', () => {
+    expect(toggleThemePreference('dark', 'light')).toBe('system');
+    expect(toggleThemePreference('light', 'dark')).toBe('system');
+  });
+
+  test('flips a system preference that currently shows dark to light and pins it', () => {
+    expect(toggleThemePreference('system', 'dark')).toBe('light');
+  });
 });
