@@ -24,6 +24,7 @@ interface FolderNode {
 
 /**
  * Nests the flat folder counts, which arrive in path order, so a parent is always seen before its children.
+ * Siblings come back largest first at every level.
  * Returns no nodes for no folders.
  */
 export function buildFolderTree(folderCounts: readonly FolderCount[]): FolderNode[] {
@@ -36,7 +37,14 @@ export function buildFolderTree(folderCounts: readonly FolderCount[]): FolderNod
     const siblings = lastSlash === -1 ? roots : nodesByPath.get(folder.slice(0, lastSlash))?.children;
     siblings?.push(node);
   }
+  sortLargestFirst(roots);
   return roots;
+}
+
+/** Orders every level by note count, largest first, so a tree reads like the chart above it. */
+function sortLargestFirst(nodes: FolderNode[]): void {
+  nodes.sort((first, second) => second.noteCount - first.noteCount);
+  for (const node of nodes) sortLargestFirst(node.children);
 }
 
 /** Why no folder is listed: no matching notes, or matching notes that all sit in the root. */
@@ -158,10 +166,7 @@ export function Overview() {
   const matched = useMatchedNotes();
   const totals = filterEngine.aggregate('overviewTotals', matched);
   const folderCounts = filterEngine.aggregate('folderCounts', matched);
-  const folderTree = useMemo(
-    () => buildFolderTree(folderCounts).sort((first, second) => second.noteCount - first.noteCount),
-    [folderCounts],
-  );
+  const folderTree = useMemo(() => buildFolderTree(folderCounts), [folderCounts]);
   const largestCount = Math.max(1, ...folderTree.map((node) => node.noteCount));
   const minutesToRead = Math.max(1, Math.round(totals.medianWords / WORDS_PER_MINUTE));
 
