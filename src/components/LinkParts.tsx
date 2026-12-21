@@ -16,15 +16,31 @@ export function pluralize(count: number, singular: string, plural = `${singular}
   return `${formatCount(count)} ${count === 1 ? singular : plural}`;
 }
 
-/** Says how many rows a list left out and how to reach them; renders nothing when all of them are shown. */
-export function MoreRows({ total, shown, limit = SHOWN_LINK_ROWS }: { total: number; shown: number; limit?: number }) {
-  return total > shown ? (
-    <p className="hint">and {formatCount(total - shown)} more, first {limit} shown. Narrow the filter to list the rest.</p>
-  ) : null;
+/**
+ * Says how many rows a list left out; renders nothing when all of them are shown.
+ * The filter advice is for lists the filter shapes. Pass `isFilterable={false}` for a list that belongs to one note.
+ */
+export function MoreRows({
+  total,
+  shown,
+  limit = SHOWN_LINK_ROWS,
+  isFilterable = true,
+}: {
+  total: number;
+  shown: number;
+  limit?: number;
+  isFilterable?: boolean;
+}) {
+  if (total <= shown) return null;
+  return (
+    <p className="hint">
+      and {formatCount(total - shown)} more, first {limit} shown.{isFilterable && ' Narrow the filter to list the rest.'}
+    </p>
+  );
 }
 
 /**
- * Scrolls to a list by id with buttons, because the URL hash holds the filter and a `#` link would replace it.
+ * Scrolls to a list by id with buttons, one for each list with rows (none when every list is empty), because the URL hash holds the filter and a `#` link would replace it.
  * Focus moves to the heading so a keyboard or screen reader visitor lands in the list.
  */
 export function JumpToLists({ lists }: { lists: { id: string; label: string; count: number }[] }) {
