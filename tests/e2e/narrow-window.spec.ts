@@ -108,3 +108,27 @@ test('at 390 px the tab bar stays on one row and scrolls the current tab into vi
   await expect(lastTab).toBeInViewport();
   expect(await tabList.evaluate((list) => list.scrollLeft)).toBeGreaterThan(0);
 });
+
+test('at 390 px a picked middle tab sits clear of the edge fades, and the first tab scrolls back', async ({ page }) => {
+  await page.goto('/');
+  await openFixtureThroughFolderInput(page, 'deep-tree');
+  const tabList = page.locator('.tab-list');
+  const readFadeClearance = (tabName: string) =>
+    tabList.evaluate((list, name) => {
+      const tab = [...list.querySelectorAll('button')].find((button) => button.textContent === name)!;
+      const fadeSizePx = parseFloat(getComputedStyle(list).scrollPaddingInlineStart);
+      const tabBox = tab.getBoundingClientRect();
+      const listBox = list.getBoundingClientRect();
+      return { fromStart: tabBox.left - listBox.left - fadeSizePx, fromEnd: listBox.right - fadeSizePx - tabBox.right };
+    }, tabName);
+  // Script clicks, because Playwright's own click would scroll the tab into view and hide a missing effect.
+  const middleName = TAB_NAMES[Math.floor(TAB_NAMES.length / 2)] as string;
+  await page.getByRole('button', { name: middleName, exact: true }).evaluate((button) => (button as HTMLElement).click());
+
+  const middleClearance = await readFadeClearance(middleName);
+  expect(middleClearance.fromStart).toBeGreaterThanOrEqual(-1);
+  expect(middleClearance.fromEnd).toBeGreaterThanOrEqual(-1);
+
+  await page.getByRole('button', { name: TAB_NAMES[0], exact: true }).evaluate((button) => (button as HTMLElement).click());
+  expect(await tabList.evaluate((list) => list.scrollLeft)).toBe(0);
+});
