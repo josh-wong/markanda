@@ -1,23 +1,32 @@
-import * as Plot from '@observablehq/plot';
-import { useCallback, useMemo, useState } from 'react';
-import { useAppStore } from '../appStore';
-import { withDateRange } from '../filtering/filterEdits';
-import type { CreatedNote, CreatedPeriodCount, DatedNote, ModifiedPeriodCount, SharedFileTime } from '../filtering/timeSummary';
-import { formatCount, formatUtcDate } from '../formatting/formatNumbers';
-import { useMatchedNotes } from '../useMatchedNotes';
-import { Chart, CHART_CHOICE_CLASS, type ChartChoices } from './Chart';
-import type { ChartPalette } from './chartPalette';
-import { useAddToFilter } from './useAddToFilter';
+import * as Plot from "@observablehq/plot";
+import { useCallback, useMemo, useState } from "react";
+import { useAppStore } from "../appStore";
+import { withDateRange } from "../filtering/filterEdits";
+import type {
+  CreatedNote,
+  CreatedPeriodCount,
+  DatedNote,
+  ModifiedPeriodCount,
+  SharedFileTime,
+} from "../filtering/timeSummary";
+import { formatCount, formatUtcDate } from "../formatting/formatNumbers";
+import { useMatchedNotes } from "../useMatchedNotes";
+import { Chart, CHART_CHOICE_CLASS, type ChartChoices } from "./Chart";
+import type { ChartPalette } from "./chartPalette";
+import { useAddToFilter } from "./useAddToFilter";
 
 const MAX_COUNT_TICKS = 8;
 const MILLISECONDS_PER_DAY = 86_400_000;
-const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const LABELLED_WEEKDAYS = [1, 3, 5];
 const HEATMAP_HEIGHT_PX = 150;
 const MIN_SHOWN_MONTHS = 12;
 
-type CreatedSourceLabel = 'Reliable date' | 'File date';
-const CREATED_SOURCE_LABELS: readonly CreatedSourceLabel[] = ['Reliable date', 'File date'];
+type CreatedSourceLabel = "Reliable date" | "File date";
+const CREATED_SOURCE_LABELS: readonly CreatedSourceLabel[] = [
+  "Reliable date",
+  "File date",
+];
 
 interface MonthBar {
   monthStart: Date;
@@ -26,7 +35,10 @@ interface MonthBar {
 }
 
 /** Notes a period counts: reliable dates only, or file dates too when the toggle is on. */
-function shownCount(period: CreatedPeriodCount, includeFileDates: boolean): number {
+function shownCount(
+  period: CreatedPeriodCount,
+  includeFileDates: boolean,
+): number {
   return period.reliableCount + (includeFileDates ? period.fileDateCount : 0);
 }
 
@@ -50,17 +62,30 @@ function utcMidnight(year: number, monthIndex: number, day: number): Date {
  * month or two of notes draws as narrow bars rather than one bar across the chart. Expects ascending periods.
  */
 export function monthDomain(ascendingPeriods: readonly string[]): [Date, Date] {
-  const first = monthStartOf(ascendingPeriods[0] ?? '1970-01');
-  const last = monthStartOf(ascendingPeriods[ascendingPeriods.length - 1] ?? '1970-01');
+  const first = monthStartOf(ascendingPeriods[0] ?? "1970-01");
+  const last = monthStartOf(
+    ascendingPeriods[ascendingPeriods.length - 1] ?? "1970-01",
+  );
   const end = utcMidnight(last.getUTCFullYear(), last.getUTCMonth() + 1, 1);
-  const earliestStart = utcMidnight(end.getUTCFullYear(), end.getUTCMonth() - MIN_SHOWN_MONTHS, 1);
+  const earliestStart = utcMidnight(
+    end.getUTCFullYear(),
+    end.getUTCMonth() - MIN_SHOWN_MONTHS,
+    1,
+  );
   return [first < earliestStart ? first : earliestStart, end];
 }
 
 /** The first and last day of a UTC month as `YYYY-MM-DD`, for a date filter. Expects a month from `monthStartOf`. */
 export function monthBounds(monthStart: Date): { first: string; last: string } {
-  const lastDay = utcMidnight(monthStart.getUTCFullYear(), monthStart.getUTCMonth() + 1, 0);
-  return { first: monthStart.toISOString().slice(0, 10), last: lastDay.toISOString().slice(0, 10) };
+  const lastDay = utcMidnight(
+    monthStart.getUTCFullYear(),
+    monthStart.getUTCMonth() + 1,
+    0,
+  );
+  return {
+    first: monthStart.toISOString().slice(0, 10),
+    last: lastDay.toISOString().slice(0, 10),
+  };
 }
 
 /**
@@ -68,15 +93,24 @@ export function monthBounds(monthStart: Date): { first: string; last: string } {
  * date filter already set. Every segment of a stack sets the whole month, so labels do not name the segment.
  * `bars` must be in the order of the mark.
  */
-function useMonthChoices(bars: readonly { monthStart: Date; source?: CreatedSourceLabel }[], field: 'created' | 'modified'): ChartChoices {
+function useMonthChoices(
+  bars: readonly { monthStart: Date; source?: CreatedSourceLabel }[],
+  field: "created" | "modified",
+): ChartChoices {
   const addToFilter = useAddToFilter();
   return useMemo(() => {
     const hasStackedSegments = new Set(bars.map((bar) => bar.source)).size > 1;
     return {
       labels: bars.map(({ monthStart, source }) => {
-        const month = monthStart.toLocaleString('en', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+        const month = monthStart.toLocaleString("en", {
+          month: "long",
+          year: "numeric",
+          timeZone: "UTC",
+        });
         // Stacked segments of one month do the same thing, so only the name tells them apart.
-        const segment = hasStackedSegments ? ` (${source!.toLowerCase()} segment)` : '';
+        const segment = hasStackedSegments
+          ? ` (${source!.toLowerCase()} segment)`
+          : "";
         return `Set the ${field} date filter to ${month}${segment}`;
       }),
       onChoose: (position: number) => {
@@ -89,36 +123,57 @@ function useMonthChoices(bars: readonly { monthStart: Date; source?: CreatedSour
 
 /** `2026-03` as `March 2026`. */
 export function formatMonth(period: string): string {
-  return monthStartOf(period).toLocaleString('en', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  return monthStartOf(period).toLocaleString("en", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 }
 
 function pluralNotes(count: number): string {
-  return `${formatCount(count)} ${count === 1 ? 'note' : 'notes'}`;
+  return `${formatCount(count)} ${count === 1 ? "note" : "notes"}`;
 }
 
 /**
  * One bar segment per month and source, reliable dates first so they sit at the base of each stack.
  * File-date segments appear only when `includeFileDates` is on. Months with no shown notes are left out.
  */
-export function createdMonthBars(createdByMonth: readonly CreatedPeriodCount[], includeFileDates: boolean): MonthBar[] {
+export function createdMonthBars(
+  createdByMonth: readonly CreatedPeriodCount[],
+  includeFileDates: boolean,
+): MonthBar[] {
   const bars: MonthBar[] = [];
   for (const period of createdByMonth) {
     const monthStart = monthStartOf(period.period);
     if (period.reliableCount > 0) {
-      bars.push({ monthStart, source: 'Reliable date', noteCount: period.reliableCount });
+      bars.push({
+        monthStart,
+        source: "Reliable date",
+        noteCount: period.reliableCount,
+      });
     }
     if (includeFileDates && period.fileDateCount > 0) {
-      bars.push({ monthStart, source: 'File date', noteCount: period.fileDateCount });
+      bars.push({
+        monthStart,
+        source: "File date",
+        noteCount: period.fileDateCount,
+      });
     }
   }
   return bars;
 }
 
 /** The busiest period, the first one on a tie. Undefined when no period holds a note. */
-function busiestOf<Period extends { period: string }>(periods: readonly Period[], countOf: (period: Period) => number): Period | undefined {
+function busiestOf<Period extends { period: string }>(
+  periods: readonly Period[],
+  countOf: (period: Period) => number,
+): Period | undefined {
   let busiest: Period | undefined;
   for (const period of periods) {
-    if (countOf(period) > 0 && (!busiest || countOf(period) > countOf(busiest))) {
+    if (
+      countOf(period) > 0 &&
+      (!busiest || countOf(period) > countOf(busiest))
+    ) {
       busiest = period;
     }
   }
@@ -126,63 +181,101 @@ function busiestOf<Period extends { period: string }>(periods: readonly Period[]
 }
 
 /** Says how many notes have a reliable created date (F9), and what the chart does with the rest. */
-export function describeCoverage(reliableCount: number, noteCount: number, includeFileDates: boolean): string {
-  const coverage = `${formatCount(reliableCount)} of ${pluralNotes(noteCount)} ${noteCount === 1 ? 'has' : 'have'} a reliable created date, from frontmatter or a file name.`;
+export function describeCoverage(
+  reliableCount: number,
+  noteCount: number,
+  includeFileDates: boolean,
+): string {
+  const coverage = `${formatCount(reliableCount)} of ${pluralNotes(noteCount)} ${noteCount === 1 ? "has" : "have"} a reliable created date, from frontmatter or a file name.`;
   const fileDateCount = noteCount - reliableCount;
   if (fileDateCount === 0) {
     return coverage;
   }
-  const others = fileDateCount === 1 ? 'The other note' : `The other ${pluralNotes(fileDateCount)}`;
+  const others =
+    fileDateCount === 1
+      ? "The other note"
+      : `The other ${pluralNotes(fileDateCount)}`;
   if (!includeFileDates) {
-    return `${coverage} ${others} ${fileDateCount === 1 ? 'is' : 'are'} left out of the created charts.`;
+    return `${coverage} ${others} ${fileDateCount === 1 ? "is" : "are"} left out of the created charts.`;
   }
-  return `${coverage} ${others} ${fileDateCount === 1 ? 'uses its' : 'use their'} file date instead, shown in a separate colour.`;
+  return `${coverage} ${others} ${fileDateCount === 1 ? "uses its" : "use their"} file date instead, shown in a separate colour.`;
 }
 
-function CoveragePanel({ reliableCount, noteCount }: { reliableCount: number; noteCount: number }) {
-  const includeFileDates = useAppStore((state) => state.filter.includeFileDates);
+function CoveragePanel({
+  reliableCount,
+  noteCount,
+}: {
+  reliableCount: number;
+  noteCount: number;
+}) {
+  const includeFileDates = useAppStore(
+    (state) => state.filter.includeFileDates,
+  );
   const setIncludeFileDates = useAppStore((state) => state.setIncludeFileDates);
   return (
     <section className="panel" aria-labelledby="created-coverage-title">
       <h2 id="created-coverage-title">Created date coverage</h2>
       <p>{describeCoverage(reliableCount, noteCount, includeFileDates)}</p>
       <label className="checkbox-label">
-        <input type="checkbox" checked={includeFileDates} onChange={(event) => setIncludeFileDates(event.target.checked)} />
+        <input
+          type="checkbox"
+          checked={includeFileDates}
+          onChange={(event) => setIncludeFileDates(event.target.checked)}
+        />
         Include file dates as created dates
       </label>
       <p className="hint">
-        File dates change when notes are copied, synced or cloned, so they are left out by default. The setting also applies to
-        created-date filters. Months and days are in UTC.
+        File dates change when notes are copied, synced or cloned, so they are
+        left out by default. The setting also applies to created-date filters.
+        Months and days are in UTC.
       </p>
     </section>
   );
 }
 
-function SharedFileTimeWarning({ shared, noteCount }: { shared: SharedFileTime; noteCount: number }) {
+function SharedFileTimeWarning({
+  shared,
+  noteCount,
+}: {
+  shared: SharedFileTime;
+  noteCount: number;
+}) {
   return (
-    <section className="callout warning-callout" aria-labelledby="shared-file-time-title">
+    <section
+      className="callout warning-callout"
+      aria-labelledby="shared-file-time-title"
+    >
       <h2 id="shared-file-time-title">File dates look copied</h2>
       <details>
-        <summary>Charts built from file dates may be wrong. Why?</summary>
+        <summary>
+          Charts built from file dates may be wrong for{" "}
+          {formatCount(shared.noteCount)} of {pluralNotes(noteCount)}. Why?
+        </summary>
         <p>
-          {formatCount(shared.noteCount)} of {pluralNotes(noteCount)} have file dates within one minute of each other, on{' '}
-          {formatUtcDate(shared.firstMs)}. That usually means the folder was copied, synced or cloned, so those file dates show when that
-          happened, not when the notes were written or edited. Modified dates that come from the file, and file dates included as created
-          dates, are affected.
+          {formatCount(shared.noteCount)} of {pluralNotes(noteCount)} have file
+          dates within one minute of each other, on{" "}
+          {formatUtcDate(shared.firstMs)}. That usually means the folder was
+          copied, synced or cloned, so those file dates show when that happened,
+          not when the notes were written or edited. Modified dates that come
+          from the file, and file dates included as created dates, are affected.
         </p>
       </details>
     </section>
   );
 }
 
-function describeCreatedChart(createdByMonth: readonly CreatedPeriodCount[], includeFileDates: boolean): string {
-  const countOf = (period: CreatedPeriodCount) => shownCount(period, includeFileDates);
+function describeCreatedChart(
+  createdByMonth: readonly CreatedPeriodCount[],
+  includeFileDates: boolean,
+): string {
+  const countOf = (period: CreatedPeriodCount) =>
+    shownCount(period, includeFileDates);
   const shown = createdByMonth.filter((period) => countOf(period) > 0);
   const busiest = busiestOf(shown, countOf);
   const first = shown[0];
   const last = shown[shown.length - 1];
   if (!busiest || !first || !last) {
-    return '';
+    return "";
   }
   const total = shown.reduce((sum, period) => sum + countOf(period), 0);
   if (first === last) {
@@ -191,43 +284,87 @@ function describeCreatedChart(createdByMonth: readonly CreatedPeriodCount[], inc
   return `${pluralNotes(total)} created from ${formatMonth(first.period)} to ${formatMonth(last.period)}. The busiest month is ${formatMonth(busiest.period)}, with ${pluralNotes(countOf(busiest))}.`;
 }
 
-function CreatedChart({ createdByMonth, includeFileDates }: { createdByMonth: CreatedPeriodCount[]; includeFileDates: boolean }) {
-  const bars = useMemo(() => createdMonthBars(createdByMonth, includeFileDates), [createdByMonth, includeFileDates]);
-  const largestMonth = Math.max(1, ...createdByMonth.map((period) => shownCount(period, includeFileDates)));
+function CreatedChart({
+  createdByMonth,
+  includeFileDates,
+}: {
+  createdByMonth: CreatedPeriodCount[];
+  includeFileDates: boolean;
+}) {
+  const bars = useMemo(
+    () => createdMonthBars(createdByMonth, includeFileDates),
+    [createdByMonth, includeFileDates],
+  );
+  const largestMonth = Math.max(
+    1,
+    ...createdByMonth.map((period) => shownCount(period, includeFileDates)),
+  );
   const domain = useMemo(
-    () => monthDomain(createdByMonth.filter((period) => shownCount(period, includeFileDates) > 0).map((period) => period.period)),
+    () =>
+      monthDomain(
+        createdByMonth
+          .filter((period) => shownCount(period, includeFileDates) > 0)
+          .map((period) => period.period),
+      ),
     [createdByMonth, includeFileDates],
   );
 
   const plotOptions = useCallback(
     (palette: ChartPalette): Plot.PlotOptions => ({
-      x: { type: 'utc', label: null, domain },
+      x: { type: "utc", label: null, domain },
       // Plot picks ticks like 0.5 for a handful of whole notes, so never ask for more ticks than notes.
-      y: { label: 'Notes', grid: true, ticks: Math.min(largestMonth, MAX_COUNT_TICKS) },
-      color: { domain: CREATED_SOURCE_LABELS, range: [palette.series[0]!, palette.series[1]!], legend: includeFileDates },
+      y: {
+        label: "Notes",
+        grid: true,
+        ticks: Math.min(largestMonth, MAX_COUNT_TICKS),
+      },
+      color: {
+        domain: CREATED_SOURCE_LABELS,
+        range: [palette.series[0]!, palette.series[1]!],
+        legend: includeFileDates,
+      },
       marks: [
         Plot.ruleY([0], { stroke: palette.grid }),
-        Plot.rectY(bars, { x: 'monthStart', y: 'noteCount', fill: 'source', interval: 'month', insetLeft: 1, insetRight: 1, className: CHART_CHOICE_CLASS }),
+        Plot.rectY(bars, {
+          x: "monthStart",
+          y: "noteCount",
+          fill: "source",
+          interval: "month",
+          insetLeft: 1,
+          insetRight: 1,
+          className: CHART_CHOICE_CLASS,
+        }),
       ],
     }),
     [bars, largestMonth, domain, includeFileDates],
   );
 
-  const choices = useMonthChoices(bars, 'created');
+  const choices = useMonthChoices(bars, "created");
 
   if (bars.length === 0) {
     return (
       <section className="panel" aria-labelledby="created-empty-title">
         <h2 id="created-empty-title">Notes created per month</h2>
-        <p>No matching note has a reliable created date. Add a created date to the frontmatter, or include file dates above.</p>
+        <p>
+          No matching note has a reliable created date. Add a created date to
+          the frontmatter, or include file dates above.
+        </p>
       </section>
     );
   }
-  const columns = includeFileDates ? ['Month', 'Reliable date', 'File date'] : ['Month', 'Notes'];
+  const columns = includeFileDates
+    ? ["Month", "Reliable date", "File date"]
+    : ["Month", "Notes"];
   const rows = createdByMonth
     .filter((period) => shownCount(period, includeFileDates) > 0)
     .map((period) =>
-      includeFileDates ? [formatMonth(period.period), period.reliableCount, period.fileDateCount] : [formatMonth(period.period), period.reliableCount],
+      includeFileDates
+        ? [
+            formatMonth(period.period),
+            period.reliableCount,
+            period.fileDateCount,
+          ]
+        : [formatMonth(period.period), period.reliableCount],
     );
   return (
     <Chart
@@ -240,12 +377,14 @@ function CreatedChart({ createdByMonth, includeFileDates }: { createdByMonth: Cr
   );
 }
 
-function describeModifiedChart(modifiedByMonth: readonly ModifiedPeriodCount[]): string {
+function describeModifiedChart(
+  modifiedByMonth: readonly ModifiedPeriodCount[],
+): string {
   const busiest = busiestOf(modifiedByMonth, (period) => period.noteCount);
   const first = modifiedByMonth[0];
   const last = modifiedByMonth[modifiedByMonth.length - 1];
   if (!busiest || !first || !last) {
-    return '';
+    return "";
   }
   if (first === last) {
     return `Every note was last modified in ${formatMonth(first.period)}.`;
@@ -253,33 +392,65 @@ function describeModifiedChart(modifiedByMonth: readonly ModifiedPeriodCount[]):
   return `Notes were last modified from ${formatMonth(first.period)} to ${formatMonth(last.period)}. The busiest month is ${formatMonth(busiest.period)}, with ${pluralNotes(busiest.noteCount)}.`;
 }
 
-function ModifiedChart({ modifiedByMonth }: { modifiedByMonth: ModifiedPeriodCount[] }) {
+function ModifiedChart({
+  modifiedByMonth,
+}: {
+  modifiedByMonth: ModifiedPeriodCount[];
+}) {
   const bars = useMemo(
-    () => modifiedByMonth.map((period) => ({ monthStart: monthStartOf(period.period), noteCount: period.noteCount })),
+    () =>
+      modifiedByMonth.map((period) => ({
+        monthStart: monthStartOf(period.period),
+        noteCount: period.noteCount,
+      })),
     [modifiedByMonth],
   );
-  const largestMonth = Math.max(1, ...modifiedByMonth.map((period) => period.noteCount));
-  const domain = useMemo(() => monthDomain(modifiedByMonth.map((period) => period.period)), [modifiedByMonth]);
+  const largestMonth = Math.max(
+    1,
+    ...modifiedByMonth.map((period) => period.noteCount),
+  );
+  const domain = useMemo(
+    () => monthDomain(modifiedByMonth.map((period) => period.period)),
+    [modifiedByMonth],
+  );
 
   const plotOptions = useCallback(
     (palette: ChartPalette): Plot.PlotOptions => ({
-      x: { type: 'utc', label: null, domain },
-      y: { label: 'Notes', grid: true, ticks: Math.min(largestMonth, MAX_COUNT_TICKS) },
+      x: { type: "utc", label: null, domain },
+      y: {
+        label: "Notes",
+        grid: true,
+        ticks: Math.min(largestMonth, MAX_COUNT_TICKS),
+      },
       marks: [
         Plot.ruleY([0], { stroke: palette.grid }),
-        Plot.rectY(bars, { x: 'monthStart', y: 'noteCount', fill: palette.series[0], interval: 'month', insetLeft: 1, insetRight: 1, className: CHART_CHOICE_CLASS }),
+        Plot.rectY(bars, {
+          x: "monthStart",
+          y: "noteCount",
+          fill: palette.series[0],
+          interval: "month",
+          insetLeft: 1,
+          insetRight: 1,
+          className: CHART_CHOICE_CLASS,
+        }),
       ],
     }),
     [bars, largestMonth, domain],
   );
 
-  const choices = useMonthChoices(bars, 'modified');
+  const choices = useMonthChoices(bars, "modified");
 
   return (
     <Chart
       title="Notes by month last modified"
       description={describeModifiedChart(modifiedByMonth)}
-      table={{ columns: ['Month', 'Notes'], rows: modifiedByMonth.map((period) => [formatMonth(period.period), period.noteCount]) }}
+      table={{
+        columns: ["Month", "Notes"],
+        rows: modifiedByMonth.map((period) => [
+          formatMonth(period.period),
+          period.noteCount,
+        ]),
+      }}
       plotOptions={plotOptions}
       choices={choices}
     />
@@ -297,11 +468,18 @@ export interface HeatmapCell {
 }
 
 /** Every UTC day of the year, with its column and row in a calendar heatmap and its count, 0 for a day missing from `countsByDay`. */
-export function heatmapCells(year: number, countsByDay: ReadonlyMap<string, number>): HeatmapCell[] {
+export function heatmapCells(
+  year: number,
+  countsByDay: ReadonlyMap<string, number>,
+): HeatmapCell[] {
   const firstDayMs = utcMidnight(year, 0, 1).getTime();
   const firstWeekday = new Date(firstDayMs).getUTCDay();
   const cells: HeatmapCell[] = [];
-  for (let dayMs = firstDayMs, dayOfYear = 0; new Date(dayMs).getUTCFullYear() === year; dayMs += MILLISECONDS_PER_DAY, dayOfYear++) {
+  for (
+    let dayMs = firstDayMs, dayOfYear = 0;
+    new Date(dayMs).getUTCFullYear() === year;
+    dayMs += MILLISECONDS_PER_DAY, dayOfYear++
+  ) {
     const day = new Date(dayMs).toISOString().slice(0, 10);
     cells.push({
       day,
@@ -317,8 +495,14 @@ export function heatmapCells(year: number, countsByDay: ReadonlyMap<string, numb
 function monthLabelsByWeek(cells: readonly HeatmapCell[]): Map<number, string> {
   const labels = new Map<number, string>();
   for (const cell of cells) {
-    if (cell.day.endsWith('-01')) {
-      labels.set(cell.week, monthStartOf(cell.day.slice(0, 7)).toLocaleString('en', { month: 'short', timeZone: 'UTC' }));
+    if (cell.day.endsWith("-01")) {
+      labels.set(
+        cell.week,
+        monthStartOf(cell.day.slice(0, 7)).toLocaleString("en", {
+          month: "short",
+          timeZone: "UTC",
+        }),
+      );
     }
   }
   return labels;
@@ -326,12 +510,15 @@ function monthLabelsByWeek(cells: readonly HeatmapCell[]): Map<number, string> {
 
 function describeHeatmap(cells: readonly HeatmapCell[], year: number): string {
   const activeDays = cells.filter((cell) => cell.noteCount > 0);
-  const busiest = activeDays.reduce<HeatmapCell | undefined>((best, cell) => (!best || cell.noteCount > best.noteCount ? cell : best), undefined);
+  const busiest = activeDays.reduce<HeatmapCell | undefined>(
+    (best, cell) => (!best || cell.noteCount > best.noteCount ? cell : best),
+    undefined,
+  );
   if (!busiest) {
     return `No notes with a reliable created date were created in ${year}.`;
   }
   const total = activeDays.reduce((sum, cell) => sum + cell.noteCount, 0);
-  const days = `${formatCount(activeDays.length)} ${activeDays.length === 1 ? 'day' : 'days'}`;
+  const days = `${formatCount(activeDays.length)} ${activeDays.length === 1 ? "day" : "days"}`;
   return `${pluralNotes(total)} with a reliable created date were created on ${days} in ${year}. The busiest day is ${busiest.day}, with ${pluralNotes(busiest.noteCount)}. File dates are never drawn here.`;
 }
 
@@ -339,24 +526,50 @@ function describeHeatmap(cells: readonly HeatmapCell[], year: number): string {
  * Reliable created dates only, whatever the file-dates toggle says: a copy puts every file date on
  * one day, which would make that cell the only one anybody could see.
  */
-function ActivityHeatmap({ createdByDay }: { createdByDay: CreatedPeriodCount[] }) {
+function ActivityHeatmap({
+  createdByDay,
+}: {
+  createdByDay: CreatedPeriodCount[];
+}) {
   const countsByDay = useMemo(
-    () => new Map(createdByDay.filter((period) => period.reliableCount > 0).map((period) => [period.period, period.reliableCount])),
+    () =>
+      new Map(
+        createdByDay
+          .filter((period) => period.reliableCount > 0)
+          .map((period) => [period.period, period.reliableCount]),
+      ),
     [createdByDay],
   );
-  const years = useMemo(() => [...new Set([...countsByDay.keys()].map((day) => Number(day.slice(0, 4))))].sort((first, second) => second - first), [countsByDay]);
+  const years = useMemo(
+    () =>
+      [
+        ...new Set(
+          [...countsByDay.keys()].map((day) => Number(day.slice(0, 4))),
+        ),
+      ].sort((first, second) => second - first),
+    [countsByDay],
+  );
   const [chosenYear, setChosenYear] = useState<number | null>(null);
   // A filter can remove the chosen year, and the heatmap then falls back to the latest one.
-  const year = chosenYear !== null && years.includes(chosenYear) ? chosenYear : years[0];
-  const cells = useMemo(() => (year === undefined ? [] : heatmapCells(year, countsByDay)), [year, countsByDay]);
+  const year =
+    chosenYear !== null && years.includes(chosenYear) ? chosenYear : years[0];
+  const cells = useMemo(
+    () => (year === undefined ? [] : heatmapCells(year, countsByDay)),
+    [year, countsByDay],
+  );
   const addToFilter = useAddToFilter();
-  const activeCells = useMemo(() => cells.filter((cell) => cell.noteCount > 0), [cells]);
+  const activeCells = useMemo(
+    () => cells.filter((cell) => cell.noteCount > 0),
+    [cells],
+  );
   const choices = useMemo(
     () => ({
-      labels: activeCells.map((cell) => `Set the created date filter to ${cell.day}`),
+      labels: activeCells.map(
+        (cell) => `Set the created date filter to ${cell.day}`,
+      ),
       onChoose: (position: number) => {
         const { day } = activeCells[position]!;
-        addToFilter((filter) => withDateRange(filter, 'created', day, day));
+        addToFilter((filter) => withDateRange(filter, "created", day, day));
       },
     }),
     [activeCells, addToFilter],
@@ -371,12 +584,35 @@ function ActivityHeatmap({ createdByDay }: { createdByDay: CreatedPeriodCount[] 
         marginTop: 24,
         marginBottom: 4,
         padding: 0,
-        x: { axis: 'top', label: null, tickSize: 0, ticks: [...labels.keys()], tickFormat: (week: number) => labels.get(week) ?? '' },
-        y: { label: null, tickSize: 0, ticks: LABELLED_WEEKDAYS, tickFormat: (weekday: number) => WEEKDAY_LABELS[weekday] ?? '' },
+        x: {
+          axis: "top",
+          label: null,
+          tickSize: 0,
+          ticks: [...labels.keys()],
+          tickFormat: (week: number) => labels.get(week) ?? "",
+        },
+        y: {
+          label: null,
+          tickSize: 0,
+          ticks: LABELLED_WEEKDAYS,
+          tickFormat: (weekday: number) => WEEKDAY_LABELS[weekday] ?? "",
+        },
         opacity: { domain: [0, largestDay], range: [0.25, 1] },
         marks: [
-          Plot.cell(cells, { x: 'week', y: 'weekday', fill: palette.grid, inset: 1 }),
-          Plot.cell(activeCells, { x: 'week', y: 'weekday', fill: palette.series[0], fillOpacity: 'noteCount', inset: 1, className: CHART_CHOICE_CLASS }),
+          Plot.cell(cells, {
+            x: "week",
+            y: "weekday",
+            fill: palette.grid,
+            inset: 1,
+          }),
+          Plot.cell(activeCells, {
+            x: "week",
+            y: "weekday",
+            fill: palette.series[0],
+            fillOpacity: "noteCount",
+            inset: 1,
+            className: CHART_CHOICE_CLASS,
+          }),
         ],
       };
     },
@@ -389,7 +625,10 @@ function ActivityHeatmap({ createdByDay }: { createdByDay: CreatedPeriodCount[] 
   const yearPicker = (
     <label className="heatmap-year">
       Year
-      <select value={year} onChange={(event) => setChosenYear(Number(event.target.value))}>
+      <select
+        value={year}
+        onChange={(event) => setChosenYear(Number(event.target.value))}
+      >
         {years.map((candidate) => (
           <option key={candidate} value={candidate}>
             {candidate}
@@ -402,7 +641,10 @@ function ActivityHeatmap({ createdByDay }: { createdByDay: CreatedPeriodCount[] 
     <Chart
       title={`Notes created per day in ${year}`}
       description={describeHeatmap(cells, year)}
-      table={{ columns: ['Day', 'Notes'], rows: activeCells.map((cell) => [cell.day, cell.noteCount]) }}
+      table={{
+        columns: ["Day", "Notes"],
+        rows: activeCells.map((cell) => [cell.day, cell.noteCount]),
+      }}
       plotOptions={plotOptions}
       heightPx={HEATMAP_HEIGHT_PX}
       choices={choices}
@@ -421,7 +663,7 @@ interface NoteListProps {
 
 function NoteList({ title, order, notes, emptyText }: NoteListProps) {
   const setOpenNotePath = useAppStore((state) => state.setOpenNotePath);
-  const headingId = `note-list-${title.toLowerCase().replace(/\W+/g, '-')}`;
+  const headingId = `note-list-${title.toLowerCase().replace(/\W+/g, "-")}`;
   return (
     <section className="panel" aria-labelledby={headingId}>
       <h2 id={headingId}>{title}</h2>
@@ -432,12 +674,17 @@ function NoteList({ title, order, notes, emptyText }: NoteListProps) {
         <ol className="dated-notes">
           {notes.map((note) => (
             <li key={note.path}>
-              <button type="button" className="link-button" title={note.path} onClick={() => setOpenNotePath(note.path)}>
+              <button
+                type="button"
+                className="link-button"
+                title={note.path}
+                onClick={() => setOpenNotePath(note.path)}
+              >
                 {note.title}
               </button>
               <span className="dated-note-date">
                 {formatUtcDate(note.timeMs)}
-                {'isFileDate' in note && note.isFileDate && ' (file date)'}
+                {"isFileDate" in note && note.isFileDate && " (file date)"}
               </span>
             </li>
           ))}
@@ -453,35 +700,63 @@ function NoteList({ title, order, notes, emptyText }: NoteListProps) {
  */
 export function Time() {
   const filterEngine = useAppStore((state) => state.scan.filterEngine);
-  const includeFileDates = useAppStore((state) => state.filter.includeFileDates);
+  const includeFileDates = useAppStore(
+    (state) => state.filter.includeFileDates,
+  );
   const matched = useMatchedNotes();
-  const summary = filterEngine.aggregate('timeSummary', matched);
-  const noReliableText = includeFileDates ? 'No matching note has a created date.' : 'No matching note has a reliable created date.';
+  const summary = filterEngine.aggregate("timeSummary", matched);
+  const noReliableText = includeFileDates
+    ? "No matching note has a created date."
+    : "No matching note has a reliable created date.";
 
   if (summary.noteCount === 0) {
     return <p>No notes match the filter.</p>;
   }
   return (
     <>
-      <CoveragePanel reliableCount={summary.reliableCreatedCount} noteCount={summary.noteCount} />
-      {summary.sharedFileTime && <SharedFileTimeWarning shared={summary.sharedFileTime} noteCount={summary.noteCount} />}
-      <CreatedChart createdByMonth={summary.createdByMonth} includeFileDates={includeFileDates} />
+      <CoveragePanel
+        reliableCount={summary.reliableCreatedCount}
+        noteCount={summary.noteCount}
+      />
+      {summary.sharedFileTime && (
+        <SharedFileTimeWarning
+          shared={summary.sharedFileTime}
+          noteCount={summary.noteCount}
+        />
+      )}
+      <CreatedChart
+        createdByMonth={summary.createdByMonth}
+        includeFileDates={includeFileDates}
+      />
       <ActivityHeatmap createdByDay={summary.createdByDay} />
       <ModifiedChart modifiedByMonth={summary.modifiedByMonth} />
       <div className="time-lists">
         <NoteList
           title="Oldest notes"
           order="Earliest created first"
-          notes={includeFileDates ? summary.oldest.withFileDates : summary.oldest.reliable}
+          notes={
+            includeFileDates
+              ? summary.oldest.withFileDates
+              : summary.oldest.reliable
+          }
           emptyText={noReliableText}
         />
         <NoteList
           title="Newest notes"
           order="Latest created first"
-          notes={includeFileDates ? summary.newest.withFileDates : summary.newest.reliable}
+          notes={
+            includeFileDates
+              ? summary.newest.withFileDates
+              : summary.newest.reliable
+          }
           emptyText={noReliableText}
         />
-        <NoteList title="Stalest notes" order="Least recently modified first" notes={summary.stalest} emptyText="No matching note has a modified date." />
+        <NoteList
+          title="Stalest notes"
+          order="Least recently modified first"
+          notes={summary.stalest}
+          emptyText="No matching note has a modified date."
+        />
       </div>
     </>
   );
