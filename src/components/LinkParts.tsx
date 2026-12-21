@@ -49,10 +49,12 @@ export function JumpToLists({ lists }: { lists: { id: string; label: string; cou
     heading?.scrollIntoView({ block: 'start' });
     heading?.focus({ preventScroll: true });
   };
+  const nonEmptyLists = lists.filter(({ count }) => count > 0);
+  if (nonEmptyLists.length === 0) return null;
   return (
     <nav aria-label="Lists on this tab">
       <ul className="jump-list">
-        {lists.map(({ id, label, count }) => (
+        {nonEmptyLists.map(({ id, label, count }) => (
           <li key={id}>
             <button type="button" className="link-button" onClick={() => jumpTo(id)}>
               {label} ({formatCount(count)})
