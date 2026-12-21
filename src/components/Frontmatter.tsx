@@ -115,7 +115,7 @@ function KeyTable({ summary, matchedCount, selectedKey, onSelectKey }: KeyTableP
               style={{ gridTemplateColumns: KEY_TABLE_COLUMNS, transform: `translateY(${virtualRow.start - HEADER_HEIGHT_PX}px)`, height: ROW_HEIGHT_PX }}
             >
               <div role="cell" title={`${stats.key}: ${keyMeta}`}>
-                <button type="button" className="link-button key-cell-button" aria-label={stats.key} onClick={() => onSelectKey(stats.key)}>
+                <button type="button" className="link-button key-cell-button" onClick={() => onSelectKey(stats.key)}>
                   <span className="key-name">{stats.key}</span>
                   <span className="key-meta">{keyMeta}</span>
                 </button>
