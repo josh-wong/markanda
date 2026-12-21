@@ -62,7 +62,7 @@ export function SettingsPage() {
         Settings
       </h1>
       {/* Outside the form because the theme applies at once, while the form's fields wait for Save and rescan. */}
-      <fieldset className="theme-choice">
+      <fieldset>
         <legend>Appearance</legend>
         {THEME_CHOICES.map(({ preference, label }) => (
           <label key={preference} className="checkbox-label">
@@ -75,7 +75,7 @@ export function SettingsPage() {
             {label}
           </label>
         ))}
-        <p className="hint">System follows your device. The header button switches between light and dark.</p>
+        <p className="hint">System follows your device. The header button pins light or dark; choose System here to follow your device again.</p>
       </fieldset>
 
       <form onSubmit={saveAndClose}>

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { effectiveColorScheme, loadThemePreference, oppositeColorScheme, preferenceAfterToggle, saveThemePreference, THEME_STORAGE_KEY } from './theme';
+import { effectiveColorScheme, loadThemePreference, oppositeColorScheme, saveThemePreference, THEME_STORAGE_KEY } from './theme';
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const values = new Map(Object.entries(initial));
@@ -62,20 +62,6 @@ describe('oppositeColorScheme', () => {
   test('is the other scheme when one is pinned, even when it matches the system', () => {
     expect(oppositeColorScheme('dark', 'light')).toBe('light');
     expect(oppositeColorScheme('light', 'dark')).toBe('dark');
-  });
-});
-
-describe('preferenceAfterToggle', () => {
-  test('pins the opposite scheme when following the system', () => {
-    expect(preferenceAfterToggle('system', 'light')).toBe('dark');
-  });
-
-  test('returns to system when the flip lands on the system scheme', () => {
-    expect(preferenceAfterToggle('dark', 'light')).toBe('system');
-    expect(preferenceAfterToggle('light', 'dark')).toBe('system');
-  });
-
-  test('pins the other scheme when the pinned one already matches the system', () => {
-    expect(preferenceAfterToggle('light', 'light')).toBe('dark');
+    expect(oppositeColorScheme('dark', 'dark')).toBe('light');
   });
 });

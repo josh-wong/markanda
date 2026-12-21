@@ -135,7 +135,7 @@ test('the header buttons keep their names, and the source link opens the reposit
   await expect(sourceLink).toHaveAttribute('rel', 'noopener noreferrer');
 });
 
-test('the theme toggle returns to following the system when it flips to the system scheme', async ({ page }) => {
+test('the theme toggle pins the scheme that matches the system', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await openObsidianFixture(page);
   const themeButton = page.getByRole('button', { name: /^Theme:/ });
@@ -144,7 +144,7 @@ test('the theme toggle returns to following the system when it flips to the syst
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await themeButton.click();
 
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'system');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await expect(themeButton).toHaveAccessibleName('Theme: Light. Switch to Dark');
 });
 
@@ -158,6 +158,7 @@ test('the Settings page radios show and change the theme preference', async ({ p
 
   await appearance.getByRole('radio', { name: 'System' }).check();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'system');
+  await expect(page.getByRole('button', { name: /^Theme:/ })).toHaveAccessibleName('Theme: Light. Switch to Dark');
   await appearance.getByRole('radio', { name: 'Light' }).check();
 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');

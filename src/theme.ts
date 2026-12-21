@@ -31,18 +31,9 @@ export function effectiveColorScheme(preference: ThemePreference, systemScheme: 
   return preference === 'system' ? systemScheme : preference;
 }
 
-/** The scheme the header toggle switches to: always the opposite of the one in force. */
+/** The scheme the header toggle pins: always the opposite of the one in force. Only the Settings radios return to `system`. */
 export function oppositeColorScheme(preference: ThemePreference, systemScheme: ColorScheme): ColorScheme {
   return effectiveColorScheme(preference, systemScheme) === 'dark' ? 'light' : 'dark';
-}
-
-/**
- * The preference after the header toggle flips the scheme. Flipping to the system's own scheme
- * returns to `system`, so a visitor is not left pinned to what the system already shows.
- */
-export function preferenceAfterToggle(preference: ThemePreference, systemScheme: ColorScheme): ThemePreference {
-  const nextScheme = oppositeColorScheme(preference, systemScheme);
-  return nextScheme === systemScheme ? 'system' : nextScheme;
 }
 
 /**
