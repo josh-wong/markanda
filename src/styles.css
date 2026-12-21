@@ -897,6 +897,8 @@ dialog textarea {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+  /* The row sets nowrap for its cells, and this line has to wrap to show every flag. */
+  white-space: normal;
   overflow-wrap: anywhere;
   color: CanvasText;
   font-size: 0.75rem;
