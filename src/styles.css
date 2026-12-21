@@ -894,8 +894,10 @@ dialog textarea {
 
 .key-meta {
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
   color: CanvasText;
   font-size: 0.75rem;
   opacity: 0.8;

@@ -12,7 +12,7 @@ import { describeScalar, scalarKey } from '../indexing/frontmatterValues';
 import { useMatchedNotes } from '../useMatchedNotes';
 import { useAddToFilter } from './useAddToFilter';
 
-const ROW_HEIGHT_PX = 56;
+const ROW_HEIGHT_PX = 64;
 const HEADER_HEIGHT_PX = 40;
 const OVERSCAN_ROWS = 10;
 const SHOWN_VALUE_LIMIT = 20;
