@@ -1,6 +1,6 @@
 import { useAppStore, type ScanState } from '../appStore';
 import { SOURCE_URL } from '../siteLinks';
-import { effectiveColorScheme, oppositeColorScheme } from '../theme';
+import { effectiveColorScheme, oppositeColorScheme, preferenceAfterToggle } from '../theme';
 import { FolderIcon, GearIcon, GitHubIcon, MoonIcon, RefreshIcon, SunIcon } from './icons';
 import { useFolderChooser } from './useFolderChooser';
 import { useSystemScheme } from './useSystemScheme';
@@ -125,7 +125,7 @@ export function TopBar() {
         className="icon-button"
         title={themeButtonName}
         aria-label={themeButtonName}
-        onClick={() => setThemePreference(nextScheme)}
+        onClick={() => setThemePreference(preferenceAfterToggle(themePreference, systemScheme))}
       >
         {shownScheme === 'dark' ? <MoonIcon /> : <SunIcon />}
       </button>

@@ -37,6 +37,15 @@ export function oppositeColorScheme(preference: ThemePreference, systemScheme: C
 }
 
 /**
+ * The preference after the header toggle flips the scheme. Flipping to the system's own scheme
+ * returns to `system`, so a visitor is not left pinned to what the system already shows.
+ */
+export function preferenceAfterToggle(preference: ThemePreference, systemScheme: ColorScheme): ThemePreference {
+  const nextScheme = oppositeColorScheme(preference, systemScheme);
+  return nextScheme === systemScheme ? 'system' : nextScheme;
+}
+
+/**
  * Pins the page to one scheme through `color-scheme`, which every `light-dark()` token in
  * the stylesheet follows. `system` leaves the scheme to the browser.
  */

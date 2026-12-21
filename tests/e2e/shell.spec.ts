@@ -135,7 +135,7 @@ test('the header buttons keep their names, and the source link opens the reposit
   await expect(sourceLink).toHaveAttribute('rel', 'noopener noreferrer');
 });
 
-test('the theme toggle can pin the scheme that matches the system', async ({ page }) => {
+test('the theme toggle returns to following the system when it flips to the system scheme', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await openObsidianFixture(page);
   const themeButton = page.getByRole('button', { name: /^Theme:/ });
@@ -144,23 +144,22 @@ test('the theme toggle can pin the scheme that matches the system', async ({ pag
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await themeButton.click();
 
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await expect(themeButton).toHaveAccessibleName(/^Theme: Light/);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'system');
+  await expect(themeButton).toHaveAccessibleName('Theme: Light. Switch to Dark');
 });
 
-test('the Settings page can return the theme to following the system', async ({ page }) => {
+test('the Settings page radios show and change the theme preference', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await openObsidianFixture(page);
-  const followSystem = page.getByRole('checkbox', { name: 'Follow the system color scheme' });
   await page.getByRole('button', { name: /^Theme:/ }).click();
   await page.getByRole('button', { name: 'Settings' }).click();
-  await expect(followSystem).not.toBeChecked();
+  const appearance = page.getByRole('group', { name: 'Appearance' });
+  await expect(appearance.getByRole('radio', { name: 'Dark' })).toBeChecked();
 
-  await followSystem.check();
-
+  await appearance.getByRole('radio', { name: 'System' }).check();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'system');
-  await expect(page.getByRole('button', { name: /^Theme:/ })).toHaveAccessibleName('Theme: Light. Switch to Dark');
-  await followSystem.uncheck();
+  await appearance.getByRole('radio', { name: 'Light' }).check();
+
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });
 

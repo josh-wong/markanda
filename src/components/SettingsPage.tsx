@@ -1,8 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAppStore } from '../appStore';
 import type { ScanSettings } from '../ingestion/scanSettings';
-import { effectiveColorScheme } from '../theme';
-import { useSystemScheme } from './useSystemScheme';
+import type { ThemePreference } from '../theme';
+
+const THEME_CHOICES: { preference: ThemePreference; label: string }[] = [
+  { preference: 'system', label: 'System' },
+  { preference: 'light', label: 'Light' },
+  { preference: 'dark', label: 'Dark' },
+];
 
 /** The page that replaces the views while open. Saving rescans the open folder under the new rules. */
 export function SettingsPage() {
@@ -12,7 +17,6 @@ export function SettingsPage() {
   const clearCache = useAppStore((state) => state.clearCache);
   const themePreference = useAppStore((state) => state.themePreference);
   const setThemePreference = useAppStore((state) => state.setThemePreference);
-  const systemScheme = useSystemScheme();
   const [draft, setDraft] = useState(scanSettings);
   const [cacheStatus, setCacheStatus] = useState<string | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -58,19 +62,21 @@ export function SettingsPage() {
         Settings
       </h1>
       {/* Outside the form because the theme applies at once, while the form's fields wait for Save and rescan. */}
-      <h2>Appearance</h2>
-      <label className="checkbox-label">
-        <input
-          type="checkbox"
-          checked={themePreference === 'system'}
-          // Unchecking pins the scheme now in force, so the page does not change under the visitor.
-          onChange={(event) =>
-            setThemePreference(event.target.checked ? 'system' : effectiveColorScheme(themePreference, systemScheme))
-          }
-        />
-        Follow the system color scheme
-      </label>
-      <p className="hint">The header button pins the light or dark theme. Check this to follow your system again.</p>
+      <fieldset className="theme-choice">
+        <legend>Appearance</legend>
+        {THEME_CHOICES.map(({ preference, label }) => (
+          <label key={preference} className="checkbox-label">
+            <input
+              type="radio"
+              name="theme"
+              checked={themePreference === preference}
+              onChange={() => setThemePreference(preference)}
+            />
+            {label}
+          </label>
+        ))}
+        <p className="hint">System follows your device. The header button switches between light and dark.</p>
+      </fieldset>
 
       <form onSubmit={saveAndClose}>
         <h2>Ignore list</h2>

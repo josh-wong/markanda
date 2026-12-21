@@ -1352,3 +1352,76 @@ dialog .consent-panel {
   content-visibility: auto;
   contain-intrinsic-size: auto 30rem;
 }
+
+/* The Settings page: a readable column, each label stacked over its field. */
+.settings-page {
+  max-inline-size: 40rem;
+}
+
+.settings-page form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.settings-page h2,
+.settings-page legend {
+  margin: 1rem 0 0;
+  padding: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.settings-page fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.settings-page .hint {
+  margin: 0;
+}
+
+.settings-page label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.settings-page .checkbox-label {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.settings-page input[type='text'],
+.settings-page select,
+.settings-page textarea {
+  box-sizing: border-box;
+  inline-size: 100%;
+  padding: 0.5rem;
+  border: 1px solid var(--border-color);
+  border-radius: 0.375rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.settings-page input[type='text'],
+.settings-page select {
+  min-height: 2.5rem;
+}
+
+.settings-page input[type='radio'],
+.settings-page input[type='checkbox'] {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+.settings-page .checkbox-label {
+  min-height: 2.5rem;
+}
