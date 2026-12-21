@@ -57,7 +57,7 @@ export function SiteFooter({ isOnPrivacyNotice = false, hasOpenFolder = false }:
           <AnalyticsSettings isOnPrivacyNotice={isOnPrivacyNotice} hasOpenFolder={hasOpenFolder} />
         </>
       )}
-      {/* The header carries this link on the app, which has no header on this page. */}
+      {/* The app's header carries this link; the privacy notice page has no header, so the footer does. */}
       {isOnPrivacyNotice && <a href={SOURCE_URL}>Source on GitHub</a>}
     </footer>
   );
