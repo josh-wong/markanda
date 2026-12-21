@@ -58,6 +58,18 @@ test('the Overview folder tree lists 10 folders and keeps the rest behind a Show
   await expect.element(lastFolder.last()).toBeVisible();
 });
 
+test('the Overview folder tree shows the largest folders first, not the first by name', async () => {
+  const tree = folderAndTagTree();
+  tree['folder12/Second.md'] = 'A second note in the last folder';
+  tree['folder12/Third.md'] = 'A third note in the last folder';
+  await openTree(tree);
+  const screen = await render(<Overview />);
+
+  const folderTreePanel = screen.getByRole('heading', { name: 'Folder tree' }).element().parentElement!;
+
+  expect(folderTreePanel.querySelector('button')?.getAttribute('aria-label')).toBe('Add folder folder12 to the filter');
+});
+
 test('the Tags tab keeps tags past the top 20 behind a Show control', async () => {
   const screen = await render(<Tags />);
   const lastTag = screen.getByRole('region', { name: 'Most used tags' }).getByRole('button', { name: 'Add tag tag22 to the filter' });

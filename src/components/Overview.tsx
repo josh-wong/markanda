@@ -158,7 +158,10 @@ export function Overview() {
   const matched = useMatchedNotes();
   const totals = filterEngine.aggregate('overviewTotals', matched);
   const folderCounts = filterEngine.aggregate('folderCounts', matched);
-  const folderTree = useMemo(() => buildFolderTree(folderCounts), [folderCounts]);
+  const folderTree = useMemo(
+    () => buildFolderTree(folderCounts).sort((first, second) => second.noteCount - first.noteCount),
+    [folderCounts],
+  );
   const largestCount = Math.max(1, ...folderTree.map((node) => node.noteCount));
   const minutesToRead = Math.max(1, Math.round(totals.medianWords / WORDS_PER_MINUTE));
 
