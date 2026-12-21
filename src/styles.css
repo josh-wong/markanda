@@ -71,13 +71,19 @@ main {
   scroll-padding-inline: var(--tab-fade-size);
   list-style: none;
   border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent);
-  mask:
-    linear-gradient(black, black) no-clip subtract,
-    linear-gradient(to right, black, transparent) left 0 / var(--tab-fade-start) 100% no-repeat no-clip,
-    linear-gradient(to right, transparent, black) right 0 / var(--tab-fade-end) 100% no-repeat no-clip;
-  animation: reveal-tab-fade-start linear both, hide-tab-fade-end linear both;
-  animation-timeline: scroll(self inline);
-  animation-range: 0 var(--tab-fade-size), calc(100% - var(--tab-fade-size)) 100%;
+}
+
+/* A time-based animation with no duration would hold its end state, leaving the start fade on at scroll position 0. */
+@supports (animation-timeline: scroll()) {
+  .tab-list {
+    mask:
+      linear-gradient(black, black) no-clip subtract,
+      linear-gradient(to right, black, transparent) left 0 / var(--tab-fade-start) 100% no-repeat no-clip,
+      linear-gradient(to right, transparent, black) right 0 / var(--tab-fade-end) 100% no-repeat no-clip;
+    animation: reveal-tab-fade-start linear both, hide-tab-fade-end linear both;
+    animation-timeline: scroll(self inline);
+    animation-range: 0 var(--tab-fade-size), calc(100% - var(--tab-fade-size)) 100%;
+  }
 }
 
 .tab-list button {
@@ -91,6 +97,11 @@ main {
   color: inherit;
   font: inherit;
   cursor: pointer;
+}
+
+/* Inset, because the strip's overflow would clip an outset ring. */
+.tab-list button:focus-visible {
+  outline-offset: -2px;
 }
 
 .tab-list button[aria-current='page'] {
