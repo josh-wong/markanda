@@ -74,6 +74,13 @@ export function App() {
 
   useEffect(preventBrowserFileDrop, []);
 
+  // The tab strip scrolls sideways at narrow widths, so a tab picked from a link or the keyboard can sit off screen.
+  useEffect(() => {
+    document
+      .querySelector('.tab-list [aria-current="page"]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [activeTab, openedFolder, isSettingsOpen]);
+
   const hasFinishedScan = scan.status === 'done' && !isStale && (openedFolder?.files.length ?? 0) > 0;
 
   return (

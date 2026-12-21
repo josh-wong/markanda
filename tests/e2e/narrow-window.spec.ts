@@ -94,3 +94,15 @@ test.describe('on a desktop window', () => {
     for (let depth = 2; depth <= 20; depth += 1) expect(indentByDepth.get(depth), `depth ${depth}`).toBeGreaterThan(0);
   });
 });
+
+test('at 390 px the tab bar stays on one row and scrolls the current tab into view', async ({ page }) => {
+  await page.goto('/');
+  await openFixtureThroughFolderInput(page, 'deep-tree');
+  const lastTab = page.getByRole('button', { name: TAB_NAMES[TAB_NAMES.length - 1], exact: true });
+  await lastTab.click();
+
+  const tabList = page.locator('.tab-list');
+  const tabTops = await tabList.locator('button').evaluateAll((buttons) => new Set(buttons.map((button) => button.getBoundingClientRect().top)).size);
+  expect(tabTops).toBe(1);
+  await expect(lastTab).toBeInViewport();
+});
