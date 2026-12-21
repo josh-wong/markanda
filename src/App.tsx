@@ -76,9 +76,14 @@ export function App() {
 
   // The tab strip scrolls sideways at narrow widths, so a tab picked from a link or the keyboard can sit off screen.
   useEffect(() => {
-    document
-      .querySelector('.tab-list [aria-current="page"]')
-      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const currentTab = document.querySelector<HTMLElement>('.tab-list [aria-current="page"]');
+    const tabList = currentTab?.parentElement?.closest<HTMLElement>('.tab-list');
+    if (!currentTab || !tabList) return;
+    // Scrolls the strip only: scrollIntoView would also move the page when the strip is off screen.
+    const tabBox = currentTab.getBoundingClientRect();
+    const listBox = tabList.getBoundingClientRect();
+    if (tabBox.left < listBox.left) tabList.scrollBy({ left: tabBox.left - listBox.left });
+    else if (tabBox.right > listBox.right) tabList.scrollBy({ left: tabBox.right - listBox.right });
   }, [activeTab, openedFolder, isSettingsOpen]);
 
   const hasFinishedScan = scan.status === 'done' && !isStale && (openedFolder?.files.length ?? 0) > 0;

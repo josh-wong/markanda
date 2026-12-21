@@ -99,10 +99,12 @@ test('at 390 px the tab bar stays on one row and scrolls the current tab into vi
   await page.goto('/');
   await openFixtureThroughFolderInput(page, 'deep-tree');
   const lastTab = page.getByRole('button', { name: TAB_NAMES[TAB_NAMES.length - 1], exact: true });
-  await lastTab.click();
+  // A script click, because Playwright's own click would scroll the tab into view and hide a missing effect.
+  await lastTab.evaluate((button) => (button as HTMLElement).click());
 
   const tabList = page.locator('.tab-list');
   const tabTops = await tabList.locator('button').evaluateAll((buttons) => new Set(buttons.map((button) => button.getBoundingClientRect().top)).size);
   expect(tabTops).toBe(1);
   await expect(lastTab).toBeInViewport();
+  expect(await tabList.evaluate((list) => list.scrollLeft)).toBeGreaterThan(0);
 });
