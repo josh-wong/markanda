@@ -106,7 +106,7 @@ test('at 390 px the tab bar stays on one row and scrolls the current tab into vi
   const tabTops = await tabList.locator('button').evaluateAll((buttons) => new Set(buttons.map((button) => button.getBoundingClientRect().top)).size);
   expect(tabTops).toBe(1);
   await expect(lastTab).toBeInViewport();
-  expect(await tabList.evaluate((list) => list.scrollLeft)).toBeGreaterThan(0);
+  await expect.poll(() => tabList.evaluate((list) => list.scrollLeft)).toBeGreaterThan(0);
 });
 
 test('at 390 px a picked middle tab sits clear of the edge fades, and the first tab scrolls back', async ({ page }) => {
