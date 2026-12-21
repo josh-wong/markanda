@@ -85,7 +85,8 @@ test('a Links jump button focuses its list heading and leaves the URL hash for t
   const hashBefore = window.location.hash;
   const screen = await render(<Links />);
 
-  await screen.getByRole('button', { name: 'Orphans (34)' }).click();
+  // The fixture has no links, so every note is an orphan.
+  await screen.getByRole('button', { name: `Orphans (${FOLDER_COUNT + TAG_COUNT})` }).click();
 
   await expect.element(screen.getByRole('heading', { name: 'Orphans' })).toHaveFocus();
   expect(window.location.hash).toBe(hashBefore);
