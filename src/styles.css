@@ -995,6 +995,27 @@ dialog .consent-panel {
   flex: 1 1 12rem;
 }
 
+.warning-callout summary,
+.show-more > summary {
+  gap: 0.5rem;
+}
+
+.warning-callout summary::before,
+.show-more > summary::before {
+  content: '';
+  flex: none;
+  inline-size: 0.4rem;
+  block-size: 0.4rem;
+  border-inline-end: 2px solid currentcolor;
+  border-block-end: 2px solid currentcolor;
+  transform: rotate(-45deg);
+}
+
+.warning-callout details[open] > summary::before,
+.show-more[open] > summary::before {
+  transform: rotate(45deg);
+}
+
 .warning-callout summary {
   display: flex;
   align-items: center;
