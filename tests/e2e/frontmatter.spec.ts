@@ -47,3 +47,26 @@ test('the Frontmatter tab passes axe', async ({ page }) => {
 
   expect(violations).toEqual([]);
 });
+
+test('choosing a frontmatter value again removes it, from the keyboard, and the tab passes axe in both themes', async ({ page }) => {
+  await openFrontmatterTab(page);
+  await page.getByRole('row', { name: /^status/ }).getByRole('button').click();
+  const detail = page.getByRole('region', { name: 'status' });
+  const appliedFilters = page.getByRole('list', { name: 'Applied filters' }).getByRole('listitem');
+
+  await detail.getByRole('button', { name: 'Add status draft to the filter' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(appliedFilters).toHaveCount(1);
+  const chosen = detail.getByRole('button', { name: 'Remove status draft from the filter' });
+  await expect(chosen).toHaveAttribute('aria-pressed', 'true');
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  }
+
+  await chosen.focus();
+  await page.keyboard.press('Space');
+
+  await expect(appliedFilters).toHaveCount(0);
+  await expect(detail.getByRole('button', { name: 'Add status draft to the filter' })).toHaveAttribute('aria-pressed', 'false');
+});

@@ -92,6 +92,16 @@ export function withDateRange(filter: FilterState, field: 'created' | 'modified'
   return { ...rest, date: { field, ...(earliest !== '' && { from: earliest }), ...(latest !== '' && { to: latest }) } };
 }
 
+/** True when the date range is exactly `from` to `to` on `field`, which is what choosing that range again undoes. */
+export function holdsDateRange(date: FilterState['date'], field: 'created' | 'modified', from: string, to: string): boolean {
+  return date?.field === field && date.from === from && date.to === to;
+}
+
+/** Sets the date range, or removes the date filter when it already holds exactly that range. */
+export function toggleDateRange(filter: FilterState, field: 'created' | 'modified', from: string, to: string): FilterState {
+  return holdsDateRange(filter.date, field, from, to) ? withDateRange(filter, field, '', '') : withDateRange(filter, field, from, to);
+}
+
 /** Blank, non-numeric, negative and fractional bounds are open. Two open bounds remove the word-count filter. Bounds in the wrong order swap. */
 export function withWordRange(filter: FilterState, minText: string, maxText: string): FilterState {
   const rest = { ...filter };
@@ -107,4 +117,114 @@ export function withWordRange(filter: FilterState, minText: string, maxText: str
 function parseBound(text: string): number | undefined {
   const bound = text.trim() === '' ? NaN : Number(text);
   return Number.isInteger(bound) && bound >= 0 ? bound : undefined;
+}
+
+/**
+ * The removals and toggles below undo what a click on a chart or list added. A `holds` function says
+ * whether the filter already has the choice, and a `toggle` function adds it or, when held, removes it.
+ */
+
+export function holdsFolder(filter: FilterState, folder: string): boolean {
+  return filter.folders.includes(folder);
+}
+
+export function toggleFolder(filter: FilterState, folder: string): FilterState {
+  return holdsFolder(filter, folder) ? { ...filter, folders: filter.folders.filter((candidate) => candidate !== folder) } : addFolder(filter, folder);
+}
+
+export function holdsTag(filter: FilterState, tag: string): boolean {
+  return filter.tags.values.some((existing) => existing.toLowerCase() === tag.toLowerCase());
+}
+
+/** Adds the tag in the filter's current mode, or removes it, whatever its letter case, and keeps the other tags and the mode. */
+export function toggleTag(filter: FilterState, tag: string): FilterState {
+  if (!holdsTag(filter, tag)) {
+    return addTag(filter, tag, filter.tags.mode);
+  }
+  const values = filter.tags.values.filter((existing) => existing.toLowerCase() !== tag.toLowerCase());
+  return { ...filter, tags: { ...filter.tags, values } };
+}
+
+export function holdsTagPair(filter: FilterState, firstTag: string, secondTag: string): boolean {
+  return holdsTag(filter, firstTag) && holdsTag(filter, secondTag);
+}
+
+/** Removes both tags when the filter holds both, and otherwise adds the pair as `addTagPair` does. */
+export function toggleTagPair(filter: FilterState, firstTag: string, secondTag: string): FilterState {
+  return holdsTagPair(filter, firstTag, secondTag) ? toggleTag(toggleTag(filter, firstTag), secondTag) : addTagPair(filter, firstTag, secondTag);
+}
+
+function wordsOf(text: string): string[] {
+  return text.split(/\s+/).filter((part) => part !== '');
+}
+
+/** True when the text search has every word of `word`, whatever its letter case. */
+export function holdsTextWord(filter: FilterState, word: string): boolean {
+  const held = new Set(wordsOf(filter.text ?? '').map((part) => part.toLowerCase()));
+  return wordsOf(word).every((part) => held.has(part.toLowerCase()));
+}
+
+/**
+ * Takes the words of `word` out of the text search and leaves its other words, in order. A text with no
+ * word left is dropped, so the filter compares equal to one that never had a search.
+ */
+export function removeTextWord(filter: FilterState, word: string): FilterState {
+  const removed = new Set(wordsOf(word).map((part) => part.toLowerCase()));
+  const kept = wordsOf(filter.text ?? '').filter((part) => !removed.has(part.toLowerCase()));
+  const rest = { ...filter };
+  delete rest.text;
+  return kept.length > 0 ? { ...rest, text: kept.join(' ') } : rest;
+}
+
+export function toggleTextWord(filter: FilterState, word: string): FilterState {
+  return holdsTextWord(filter, word) ? removeTextWord(filter, word) : addTextWord(filter, word);
+}
+
+export function holdsPhrase(filter: FilterState, phrase: string): boolean {
+  return (filter.phrases ?? []).some((existing) => normalizePhrase(existing) === normalizePhrase(phrase));
+}
+
+/** Drops the `phrases` property with its last phrase, so the filter compares equal to one that never had any. */
+export function removePhrase(filter: FilterState, phrase: string): FilterState {
+  const { phrases: previousPhrases = [], ...rest } = filter;
+  const kept = previousPhrases.filter((candidate) => normalizePhrase(candidate) !== normalizePhrase(phrase));
+  return kept.length > 0 ? { ...rest, phrases: kept } : rest;
+}
+
+export function togglePhrase(filter: FilterState, phrase: string): FilterState {
+  return holdsPhrase(filter, phrase) ? removePhrase(filter, phrase) : addPhrase(filter, phrase);
+}
+
+function conditionHoldsValue(condition: FilterState['fm'][number], key: string, value: FrontmatterScalar): boolean {
+  if (condition.key !== key) {
+    return false;
+  }
+  if (condition.op === 'eq') {
+    return scalarKey(condition.value) === scalarKey(value);
+  }
+  return condition.op === 'in' && condition.value.some((candidate) => scalarKey(candidate) === scalarKey(value));
+}
+
+export function holdsFrontmatterValue(filter: FilterState, key: string, value: FrontmatterScalar): boolean {
+  return filter.fm.some((condition) => conditionHoldsValue(condition, key, value));
+}
+
+/**
+ * Takes one value out of an either-or choice and leaves the other values: two left become one value,
+ * and the last value takes the whole condition out. Leaves the filter alone when it does not hold the value.
+ */
+export function removeFrontmatterValue(filter: FilterState, key: string, value: FrontmatterScalar): FilterState {
+  const position = filter.fm.findIndex((condition) => conditionHoldsValue(condition, key, value));
+  const condition = filter.fm[position];
+  if (!condition) {
+    return filter;
+  }
+  const remaining = condition.op === 'in' ? condition.value.filter((candidate) => scalarKey(candidate) !== scalarKey(value)) : [];
+  const [onlyValue] = remaining;
+  const replacement = remaining.length === 0 ? [] : [remaining.length === 1 && onlyValue !== undefined ? { key, op: 'eq' as const, value: onlyValue } : { key, op: 'in' as const, value: remaining }];
+  return { ...filter, fm: [...filter.fm.slice(0, position), ...replacement, ...filter.fm.slice(position + 1)] };
+}
+
+export function toggleFrontmatterValue(filter: FilterState, key: string, value: FrontmatterScalar): FilterState {
+  return holdsFrontmatterValue(filter, key, value) ? removeFrontmatterValue(filter, key, value) : addFrontmatterValue(filter, key, value);
 }

@@ -1,4 +1,5 @@
 import type { FrontmatterScalar } from '../indexing/frontmatterValues';
+import { removePhrase } from './filterEdits';
 import { HYGIENE_LABELS } from './hygiene';
 import { normalizePhrase, type FilterState, type FrontmatterCondition } from './filterState';
 
@@ -66,6 +67,14 @@ export function describeFilterChips(filter: FilterState): FilterChip[] {
   return chips;
 }
 
+/** The filter with every choice of `facet` taken out, by the same removal each chip of the facet uses. */
+export function clearFacet(filter: FilterState, facet: FilterChip['facet']): FilterState {
+  // Frontmatter chips remove by position, so the last one goes first to leave the positions of the rest alone.
+  return describeFilterChips(filter)
+    .filter((chip) => chip.facet === facet)
+    .reduceRight((remaining, chip) => chip.removeFrom(remaining), filter);
+}
+
 /** True when any facet narrows the notes, the text search included. */
 export function isFilterApplied(filter: FilterState): boolean {
   return describeFilterChips(filter).length > 0 || (filter.text?.trim() ?? '') !== '';
@@ -86,14 +95,6 @@ function removeHygiene(filter: FilterState): FilterState {
   const rest = { ...filter };
   delete rest.hygiene;
   return rest;
-}
-
-/** Drops the `phrases` property with its last phrase, so the filter compares equal to one that never had any. */
-function removePhrase(filter: FilterState, phrase: string): FilterState {
-  const rest = { ...filter };
-  delete rest.phrases;
-  const kept = (filter.phrases ?? []).filter((candidate) => normalizePhrase(candidate) !== normalizePhrase(phrase));
-  return kept.length > 0 ? { ...rest, phrases: kept } : rest;
 }
 
 function removeWords(filter: FilterState): FilterState {

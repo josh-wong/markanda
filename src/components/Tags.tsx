@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useAppStore } from '../appStore';
-import { addTag, addTagPair } from '../filtering/filterEdits';
+import { holdsTag, holdsTagPair, toggleTag, toggleTagPair } from '../filtering/filterEdits';
 import { MAX_PAIRED_TAGS_PER_NOTE, MIN_NOTES_PER_PAIR, type TagPair } from '../filtering/tagPairs';
 import type { TagTreeNode } from '../filtering/tagTree';
 import { formatCount } from '../formatting/formatNumbers';
@@ -12,31 +12,35 @@ import { useAddToFilter } from './useAddToFilter';
 const TOP_TAG_LIMIT = 20;
 const TOP_PAIR_LIMIT = 20;
 
-/** A tag is added in the filter's current mode, so choosing one never flips an "all of" filter to "any of". */
+/** A tag is added in the filter's current mode, so choosing one never flips an "all of" filter to "any of". A held tag is removed. */
 function TagButton({ tag }: { tag: string }) {
   const addToFilter = useAddToFilter();
+  const isChosen = useAppStore((state) => holdsTag(state.filter, tag));
   return (
     <button
       type="button"
       className="link-button value-name"
       title={tag}
-      aria-label={`Add tag ${tag} to the filter`}
-      onClick={() => addToFilter((filter) => addTag(filter, tag, filter.tags.mode))}
+      aria-label={isChosen ? `Remove tag ${tag} from the filter` : `Add tag ${tag} to the filter`}
+      aria-pressed={isChosen}
+      onClick={() => addToFilter((filter) => toggleTag(filter, tag))}
     >
       {tag}
     </button>
   );
 }
 
-/** Both tags are added together; see `addTagPair` for which mode they get. */
+/** Both tags are added together, or both removed; see `addTagPair` for which mode they get. */
 function TagPairButton({ pair: { tags } }: { pair: TagPair }) {
   const addToFilter = useAddToFilter();
+  const isChosen = useAppStore((state) => holdsTagPair(state.filter, tags[0], tags[1]));
   return (
     <button
       type="button"
       className="link-button value-name"
-      aria-label={`${tags[0]} + ${tags[1]}, add both tags to the filter`}
-      onClick={() => addToFilter((filter) => addTagPair(filter, tags[0], tags[1]))}
+      aria-label={`${tags[0]} + ${tags[1]}, ${isChosen ? 'remove both tags from' : 'add both tags to'} the filter`}
+      aria-pressed={isChosen}
+      onClick={() => addToFilter((filter) => toggleTagPair(filter, tags[0], tags[1]))}
     >
       {tags[0]} + {tags[1]}
     </button>
@@ -78,6 +82,7 @@ function TagPairBars({ pairs, largestCount }: { pairs: TagPair[]; largestCount: 
 /** Mounts the children only while the branch is open, so a collapsed tree stays cheap to rebuild on every filter change. */
 function TagItem({ node, largestCount }: { node: TagTreeNode; largestCount: number }) {
   const addToFilter = useAddToFilter();
+  const isChosen = useAppStore((state) => holdsTag(state.filter, node.path));
   const [isOpen, setIsOpen] = useState(false);
   return (
     <li>
@@ -86,8 +91,9 @@ function TagItem({ node, largestCount }: { node: TagTreeNode; largestCount: numb
         path={node.path}
         noteCount={node.noteCount}
         share={node.noteCount / largestCount}
-        choiceLabel={`Add tag ${node.path} to the filter`}
-        onChoose={() => addToFilter((filter) => addTag(filter, node.path, filter.tags.mode))}
+        choiceLabel={isChosen ? `Remove tag ${node.path} from the filter` : `Add tag ${node.path} to the filter`}
+        isChosen={isChosen}
+        onChoose={() => addToFilter((filter) => toggleTag(filter, node.path))}
         branch={node.children.length === 0 ? undefined : { isOpen, onToggle: () => setIsOpen(!isOpen) }}
       />
       {isOpen && <TagBranch nodes={node.children} />}

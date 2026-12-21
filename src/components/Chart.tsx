@@ -11,6 +11,9 @@ export interface ChartTable {
 /** The class a mark carries to make each of its shapes a choice, in the order of the data the mark was given. */
 export const CHART_CHOICE_CLASS = 'chart-choice';
 
+/** Added to the shapes whose choice the filter already holds, for the outline that does not rely on colour. */
+const CHOSEN_SHAPE_CLASS = 'chart-chosen';
+
 export interface ChartChoices {
   /**
    * One per shape of the mark with `CHART_CHOICE_CLASS`, in data order. It names what choosing the
@@ -20,6 +23,13 @@ export interface ChartChoices {
   labels: string[];
   /** Runs with the position of the shape clicked, or activated with Enter or Space. */
   onChoose: (position: number) => void;
+  /**
+   * True for a shape whose choice the filter already holds, so choosing it again undoes it. The shape is
+   * marked pressed and outlined. The label must change with it, because the label change draws the chart again.
+   */
+  isChosen?: (position: number) => boolean;
+  /** A header button that clears this chart's own facet of the filter. Leave it out while the facet is not set. */
+  reset?: { label: string; onReset: () => void };
 }
 
 interface ChartProps {
@@ -68,6 +78,7 @@ function setActiveChoice(shapes: Element[], activePosition: number) {
 export function Chart({ title, description, table, plotOptions, heightPx = CHART_HEIGHT_PX, choices, controls }: ChartProps) {
   const palette = useChartPalette();
   const choiceLabels = choices?.labels;
+  const isChosen = choices?.isChosen;
   const [isTableShown, setIsTableShown] = useState(false);
   const plotBoxRef = useRef<HTMLDivElement>(null);
   const [widthPx, setWidthPx] = useState(0);
@@ -114,6 +125,11 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
       shapes.forEach((shape, position) => {
         shape.setAttribute('role', 'button');
         shape.setAttribute('aria-label', choiceLabels[position]!);
+        if (isChosen) {
+          const isShapeChosen = isChosen(position);
+          shape.setAttribute('aria-pressed', String(isShapeChosen));
+          shape.classList.toggle(CHOSEN_SHAPE_CLASS, isShapeChosen);
+        }
       });
       // A filter change draws the chart again, and focus would fall to the page without this.
       // The same bar keeps focus by its label, because a filter can reorder or drop bars.
@@ -128,7 +144,7 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
       plotHadFocusRef.current = plotBox.contains(document.activeElement);
       plot.remove();
     };
-  }, [palette, plotOptions, heightPx, widthPx, isTableShown, choiceLabels]);
+  }, [palette, plotOptions, heightPx, widthPx, isTableShown, choiceLabels, isChosen]);
 
   function choicePositionOf(target: EventTarget): number {
     const plotBox = plotBoxRef.current;
@@ -176,6 +192,11 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
           {description}
         </p>
         {controls}
+        {choices?.reset && (
+          <button type="button" className="chart-reset" onClick={choices.reset.onReset}>
+            {choices.reset.label}
+          </button>
+        )}
       </figcaption>
       {isTableShown ? (
         <div className="chart-table-scroll" id={tableId} tabIndex={0} role="region" aria-labelledby={titleId}>

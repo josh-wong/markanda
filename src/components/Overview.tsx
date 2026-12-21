@@ -1,7 +1,8 @@
 import * as Plot from '@observablehq/plot';
 import { useCallback, useMemo, useState } from 'react';
 import { useAppStore } from '../appStore';
-import { addFolder } from '../filtering/filterEdits';
+import { holdsFolder, toggleFolder } from '../filtering/filterEdits';
+import { clearFacet } from '../filtering/filterChips';
 import type { FolderCount } from '../filtering/filterEngine';
 import { formatBytes, formatCount } from '../formatting/formatNumbers';
 import { useMatchedNotes } from '../useMatchedNotes';
@@ -86,13 +87,16 @@ function TopFoldersChart({ folderCounts, matchedCount }: { folderCounts: FolderC
     [topFolders],
   );
 
-  const choices = useMemo(
-    () => ({
-      labels: topFolders.map(({ folder }) => `Add folder ${folder} to the filter`),
-      onChoose: (position: number) => addToFilter((filter) => addFolder(filter, topFolders[position]!.folder)),
-    }),
-    [topFolders, addToFilter],
-  );
+  const heldFolders = useAppStore((state) => state.filter.folders);
+  const choices = useMemo(() => {
+    const isChosen = (position: number) => heldFolders.includes(topFolders[position]!.folder);
+    return {
+      labels: topFolders.map(({ folder }, position) => (isChosen(position) ? `Remove folder ${folder} from the filter` : `Add folder ${folder} to the filter`)),
+      isChosen,
+      reset: heldFolders.length === 0 ? undefined : { label: 'Clear folder filter', onReset: () => addToFilter((filter) => clearFacet(filter, 'folder')) },
+      onChoose: (position: number) => addToFilter((filter) => toggleFolder(filter, topFolders[position]!.folder)),
+    };
+  }, [topFolders, addToFilter, heldFolders]);
 
   return (
     <Chart
@@ -118,6 +122,7 @@ function StatCard({ label, value, detail }: { label: string; value: string; deta
 /** Mounts the children only while the branch is open, so a collapsed tree stays cheap to rebuild on every filter change. */
 function FolderItem({ node, largestCount }: { node: FolderNode; largestCount: number }) {
   const addToFilter = useAddToFilter();
+  const isChosen = useAppStore((state) => holdsFolder(state.filter, node.path));
   const [isOpen, setIsOpen] = useState(false);
   return (
     <li>
@@ -126,8 +131,9 @@ function FolderItem({ node, largestCount }: { node: FolderNode; largestCount: nu
         path={node.path}
         noteCount={node.noteCount}
         share={node.noteCount / largestCount}
-        choiceLabel={`Add folder ${node.path} to the filter`}
-        onChoose={() => addToFilter((filter) => addFolder(filter, node.path))}
+        choiceLabel={isChosen ? `Remove folder ${node.path} from the filter` : `Add folder ${node.path} to the filter`}
+        isChosen={isChosen}
+        onChoose={() => addToFilter((filter) => toggleFolder(filter, node.path))}
         branch={node.children.length === 0 ? undefined : { isOpen, onToggle: () => setIsOpen(!isOpen) }}
       />
       {isOpen && <FolderBranch nodes={node.children} largestCount={largestCount} />}
