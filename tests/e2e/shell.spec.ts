@@ -192,6 +192,23 @@ test('the Settings page hides Rescan and Open another folder, and the Markanda n
   await expect(page.getByText('4 of 4 notes match')).toBeVisible();
 });
 
+test('the Settings page closes from its Close button and from Escape without saving edits', async ({ page }) => {
+  await openObsidianFixture(page);
+  const overviewHeading = page.getByRole('heading', { name: 'Overview', level: 1 });
+  await page.getByRole('button', { name: 'Settings' }).click();
+
+  await page.getByRole('main').getByRole('button', { name: 'Close' }).click();
+  await expect(overviewHeading).toBeVisible();
+
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByLabel('Folders to ignore, one per line').fill('drafts');
+  await page.keyboard.press('Escape');
+  await expect(overviewHeading).toBeVisible();
+
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await expect(page.getByLabel('Folders to ignore, one per line')).not.toHaveValue('drafts');
+});
+
 test('the header and the Settings page pass axe in the light and the dark theme', async ({ page }) => {
   await openObsidianFixture(page);
   await page.getByRole('button', { name: 'Settings' }).click();

@@ -57,10 +57,22 @@ export function SettingsPage() {
   }
 
   return (
-    <main className="settings-page">
-      <h1 ref={headingRef} tabIndex={-1}>
-        Settings
-      </h1>
+    <main
+      className="settings-page"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && !event.defaultPrevented) {
+          setSettingsOpen(false);
+        }
+      }}
+    >
+      <div className="settings-heading-row">
+        <h1 ref={headingRef} tabIndex={-1}>
+          Settings
+        </h1>
+        <button type="button" onClick={() => setSettingsOpen(false)}>
+          Close
+        </button>
+      </div>
       {/* Outside the form because the theme applies at once, while the form's fields wait for Save and rescan. */}
       <fieldset>
         <legend>Appearance</legend>

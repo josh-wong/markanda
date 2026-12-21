@@ -1358,6 +1358,18 @@ dialog .consent-panel {
   max-inline-size: 40rem;
 }
 
+.settings-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-block-end: 1rem;
+}
+
+.settings-heading-row h1 {
+  margin: 0;
+}
+
 .settings-page form {
   display: flex;
   flex-direction: column;
