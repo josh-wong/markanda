@@ -149,7 +149,7 @@ interface AppState {
   retryPhraseBuild: () => void;
   themePreference: ThemePreference;
   setThemePreference: (preference: ThemePreference) => void;
-  /** True while the settings page replaces the views. */
+  /** True while the settings drawer is open over the views. */
   isSettingsOpen: boolean;
   setSettingsOpen: (isSettingsOpen: boolean) => void;
   scanSettings: ScanSettings;
@@ -317,7 +317,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   openSource: async (source) => {
     const openRequestId = ++latestOpenRequestId;
     sourceBeingListed = source;
-    // The result of a scan is shown by the views, which the settings page covers.
+    // The views show the result of a scan, so the drawer must not stay open over it.
     set({ openFolderError: null, isOpeningFolder: true, isSettingsOpen: false });
     try {
       // Dialect detection reads the top-level names before the ignore rules drop any of them.
