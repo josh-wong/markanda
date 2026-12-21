@@ -850,20 +850,59 @@ dialog textarea {
 }
 
 .frontmatter-layout {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(16rem, 22rem) 1fr;
   gap: 1rem;
-  align-items: flex-start;
+  align-items: start;
 }
 
-.frontmatter-layout > .panel:first-child {
-  flex: 2 1 40rem;
+.frontmatter-container {
+  container-type: inline-size;
+}
+
+.frontmatter-layout > .panel {
   min-width: 0;
 }
 
-.key-detail {
-  flex: 1 1 20rem;
+@container (max-width: 40rem) {
+  .frontmatter-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.key-cell-button {
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
   min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  text-decoration: none;
+}
+
+.key-cell-button:focus-visible {
+  outline-offset: -2px;
+}
+
+.key-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-decoration: underline;
+}
+
+.key-meta {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  /* The row sets nowrap for its cells, and this line has to wrap to show every flag. */
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: CanvasText;
+  font-size: 0.75rem;
+  opacity: 0.8;
 }
 
 .key-detail h2,
