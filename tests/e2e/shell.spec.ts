@@ -213,3 +213,18 @@ for (const widthPx of [390, 360]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(widthPx);
   });
 }
+
+test('the folder chip stays inside the viewport at 360 px while a scan is stale or running', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 844 });
+  await openObsidianFixture(page);
+  // A long name and a long status are the widest the chip gets; the name must truncate instead of widening the page.
+  await page.locator('.folder-name').evaluate((name) => {
+    name.textContent = 'a-very-long-folder-name-'.repeat(8);
+    name.nextElementSibling!.textContent = 'Parsing 12,345 of 50,000 notes…';
+  });
+
+  const chipRightPx = await page.locator('.folder-status').evaluate((chip) => chip.getBoundingClientRect().right);
+
+  expect(chipRightPx).toBeLessThanOrEqual(360);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});
