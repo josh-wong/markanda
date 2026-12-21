@@ -173,15 +173,17 @@ test('the header and the Settings page pass axe in the light and the dark theme'
   }
 });
 
-test('the header controls stay on one row at 390 px and do not scroll sideways', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await openObsidianFixture(page);
+for (const widthPx of [390, 360]) {
+  test(`the header controls stay on one row at ${widthPx} px and do not scroll sideways`, async ({ page }) => {
+    await page.setViewportSize({ width: widthPx, height: 844 });
+    await openObsidianFixture(page);
 
-  const buttonTops = await page
-    .getByRole('banner')
-    .locator('button, a')
-    .evaluateAll((controls) => controls.map((control) => Math.round(control.getBoundingClientRect().top)));
+    const buttonTops = await page
+      .getByRole('banner')
+      .locator('button, a')
+      .evaluateAll((controls) => controls.map((control) => Math.round(control.getBoundingClientRect().top)));
 
-  expect(new Set(buttonTops).size).toBe(1);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-});
+    expect(new Set(buttonTops).size).toBe(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(widthPx);
+  });
+}

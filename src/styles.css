@@ -32,10 +32,13 @@ main {
 }
 
 .app-title {
-  padding: 0 0.5rem;
-  border: 0;
   font-size: 1.25rem;
   font-weight: 700;
+}
+
+button.app-title {
+  padding: 0 0.5rem;
+  border: 0;
 }
 
 .icon-button {
@@ -69,11 +72,11 @@ main {
   flex: none;
 }
 
-/* The icon alone says it at narrow widths, so the header keeps to one row. */
+/* The icon alone says it at narrow widths, so the header keeps to one row down to 360 px. */
 @media (max-width: 47.5rem) {
   .top-bar {
-    gap: 0.5rem;
-    padding-inline: 0.75rem;
+    gap: 0.25rem;
+    padding-inline: 0.5rem;
   }
 
   /* No room beside five buttons, so the folder chip takes the row below them. */
