@@ -90,6 +90,23 @@ export function App() {
     else if (tabBox.right > clearEnd) tabList.scrollBy({ left: tabBox.right - clearEnd });
   }, [activeTab, openedFolder, isSettingsOpen]);
 
+  // A plain mouse wheel only moves the page, and the strip has no scrollbar, so turn its vertical wheel movement sideways.
+  useEffect(() => {
+    const tabList = document.querySelector<HTMLElement>('.tab-list');
+    if (!tabList) return;
+    const scrollSideways = (event: WheelEvent) => {
+      const isMostlyVertical = Math.abs(event.deltaY) > Math.abs(event.deltaX);
+      const maxScrollLeft = tabList.scrollWidth - tabList.clientWidth;
+      const canScrollThatWay = event.deltaY < 0 ? tabList.scrollLeft > 0 : tabList.scrollLeft < maxScrollLeft;
+      if (!isMostlyVertical || !canScrollThatWay) return;
+      event.preventDefault();
+      tabList.scrollBy({ left: event.deltaY });
+    };
+    // Not passive, because preventDefault is what stops the page from scrolling too.
+    tabList.addEventListener('wheel', scrollSideways, { passive: false });
+    return () => tabList.removeEventListener('wheel', scrollSideways);
+  }, [openedFolder, isSettingsOpen]);
+
   const hasFinishedScan = scan.status === 'done' && !isStale && (openedFolder?.files.length ?? 0) > 0;
 
   return (

@@ -130,5 +130,16 @@ test('at 390 px a picked middle tab sits clear of the edge fades, and the first 
   expect(middleClearance.fromEnd).toBeGreaterThanOrEqual(-1);
 
   await page.getByRole('button', { name: TAB_NAMES[0], exact: true }).evaluate((button) => (button as HTMLElement).click());
-  expect(await tabList.evaluate((list) => list.scrollLeft)).toBe(0);
+  await expect.poll(() => tabList.evaluate((list) => list.scrollLeft)).toBe(0);
+});
+
+test('at 390 px the mouse wheel over the tab bar scrolls it sideways, not the page', async ({ page }) => {
+  await page.goto('/');
+  await openFixtureThroughFolderInput(page, 'deep-tree');
+  const tabList = page.locator('.tab-list');
+  // Hovering waits for the strip to stop moving while the page settles.
+  await tabList.hover();
+  await page.mouse.wheel(0, 120);
+
+  await expect.poll(() => tabList.evaluate((list) => list.scrollLeft)).toBeGreaterThan(0);
 });
