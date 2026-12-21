@@ -1354,7 +1354,9 @@ dialog .consent-panel {
 }
 
 /* The Settings page: a readable column, each label stacked over its field. */
-.settings-page {
+/* Only the form column is narrow; the heading row spans the page so Close sits at its right edge. */
+.settings-page > fieldset,
+.settings-page > form {
   max-inline-size: 40rem;
 }
 
