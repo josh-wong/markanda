@@ -94,7 +94,7 @@ function NoteLinks({ note }: { note: NoteRecord }) {
             );
           })}
         </ul>
-        <MoreRows total={ids.length} shown={SHOWN_LINK_ROWS} />
+        <MoreRows total={ids.length} shown={SHOWN_LINK_ROWS} isFilterable={false} />
       </>
     );
   }
@@ -114,7 +114,7 @@ function NoteLinks({ note }: { note: NoteRecord }) {
             ))}
           </ul>
         )}
-        <MoreRows total={brokenLinks.length} shown={SHOWN_LINK_ROWS} />
+        <MoreRows total={brokenLinks.length} shown={SHOWN_LINK_ROWS} isFilterable={false} />
         {externalCount > 0 && <p className="hint">{formatCount(externalCount)} external {externalCount === 1 ? 'link' : 'links'}</p>}
       </dd>
     </>

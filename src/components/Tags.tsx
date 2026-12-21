@@ -5,6 +5,7 @@ import { MAX_PAIRED_TAGS_PER_NOTE, MIN_NOTES_PER_PAIR, type TagPair } from '../f
 import type { TagTreeNode } from '../filtering/tagTree';
 import { formatCount } from '../formatting/formatNumbers';
 import { useMatchedNotes } from '../useMatchedNotes';
+import { ShowMore } from './ShowMore';
 import { TreeRow } from './TreeRow';
 import { useAddToFilter } from './useAddToFilter';
 
@@ -39,6 +40,38 @@ function TagPairButton({ pair: { tags } }: { pair: TagPair }) {
     >
       {tags[0]} + {tags[1]}
     </button>
+  );
+}
+
+function TagBars({ tags, largestCount }: { tags: { tag: string; noteCount: number }[]; largestCount: number }) {
+  return (
+    <ul className="value-bars">
+      {tags.map(({ tag, noteCount }) => (
+        <li key={tag}>
+          <TagButton tag={tag} />
+          <span className="folder-bar" aria-hidden="true">
+            <span style={{ width: `${(noteCount / largestCount) * 100}%` }} />
+          </span>
+          <span className="folder-count">{formatCount(noteCount)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function TagPairBars({ pairs, largestCount }: { pairs: TagPair[]; largestCount: number }) {
+  return (
+    <ul className="value-bars">
+      {pairs.map((pair) => (
+        <li key={pair.tags.join('\0')}>
+          <TagPairButton pair={pair} />
+          <span className="folder-bar" aria-hidden="true">
+            <span style={{ width: `${(pair.noteCount / largestCount) * 100}%` }} />
+          </span>
+          <span className="folder-count">{formatCount(pair.noteCount)}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -95,21 +128,11 @@ export function Tags() {
         <p className="hint">
           {formatCount(tagCounts.length)} different {tagCounts.length === 1 ? 'tag' : 'tags'} across the {formatCount(matched.ids.size)} notes in the current filter.
         </p>
-        <ul className="value-bars">
-          {tagCounts.slice(0, TOP_TAG_LIMIT).map(({ tag, noteCount }) => (
-            <li key={tag}>
-              <TagButton tag={tag} />
-              <span className="folder-bar" aria-hidden="true">
-                <span style={{ width: `${(noteCount / largestTopCount) * 100}%` }} />
-              </span>
-              <span className="folder-count">{formatCount(noteCount)}</span>
-            </li>
-          ))}
-        </ul>
+        <TagBars tags={tagCounts.slice(0, TOP_TAG_LIMIT)} largestCount={largestTopCount} />
         {tagCounts.length > TOP_TAG_LIMIT && (
-          <p className="hint">
-            and {formatCount(tagCounts.length - TOP_TAG_LIMIT)} more {tagTree.length > 0 ? 'tags in the tree below' : 'tags'}
-          </p>
+          <ShowMore summary={`Show the other ${formatCount(tagCounts.length - TOP_TAG_LIMIT)} tags`}>
+            <TagBars tags={tagCounts.slice(TOP_TAG_LIMIT)} largestCount={largestTopCount} />
+          </ShowMore>
         )}
       </section>
       <section className="panel" aria-labelledby="tag-pairs-title">
@@ -119,18 +142,12 @@ export function Tags() {
           <p>No two tags appear together on at least {MIN_NOTES_PER_PAIR} notes.</p>
         ) : (
           <>
-            <ul className="value-bars">
-              {tagPairs.slice(0, TOP_PAIR_LIMIT).map((pair) => (
-                <li key={pair.tags.join('\0')}>
-                  <TagPairButton pair={pair} />
-                  <span className="folder-bar" aria-hidden="true">
-                    <span style={{ width: `${(pair.noteCount / largestPairCount) * 100}%` }} />
-                  </span>
-                  <span className="folder-count">{formatCount(pair.noteCount)}</span>
-                </li>
-              ))}
-            </ul>
-            {tagPairs.length > TOP_PAIR_LIMIT && <p className="hint">and {formatCount(tagPairs.length - TOP_PAIR_LIMIT)} more pairs</p>}
+            <TagPairBars pairs={tagPairs.slice(0, TOP_PAIR_LIMIT)} largestCount={largestPairCount} />
+            {tagPairs.length > TOP_PAIR_LIMIT && (
+              <ShowMore summary={`Show the other ${formatCount(tagPairs.length - TOP_PAIR_LIMIT)} pairs`}>
+                <TagPairBars pairs={tagPairs.slice(TOP_PAIR_LIMIT)} largestCount={largestPairCount} />
+              </ShowMore>
+            )}
           </>
         )}
       </section>

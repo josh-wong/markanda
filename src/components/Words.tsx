@@ -108,6 +108,7 @@ export function Words() {
 
   return (
     <>
+      <PhraseSection matched={matched} />
       <section className="panel" aria-labelledby="top-words-title">
         <h2 id="top-words-title">Top words</h2>
         <p className="hint">
@@ -157,7 +158,6 @@ export function Words() {
           </table>
         )}
       </section>
-      <PhraseSection matched={matched} />
     </>
   );
 }

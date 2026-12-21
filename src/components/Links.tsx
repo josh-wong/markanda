@@ -2,7 +2,15 @@ import { useAppStore } from '../appStore';
 import { SHOWN_BROKEN_LINKS } from '../filtering/linkSummary';
 import { formatCount } from '../formatting/formatNumbers';
 import { useMatchedNotes } from '../useMatchedNotes';
-import { LinkPanel, MoreRows, NoteButton, pluralize } from './LinkParts';
+import { JumpToLists, LinkPanel, MoreRows, NoteButton, pluralize } from './LinkParts';
+
+/** Each list's heading id, shared by its panel and its jump button so the two cannot drift apart. */
+const LIST_HEADING_IDS = {
+  MOST_LINKED: 'most-linked-title',
+  ORPHANS: 'orphans-title',
+  BROKEN_LINKS: 'broken-links-title',
+  EXTERNAL_DOMAINS: 'external-domains-title',
+} as const;
 
 /** Backlinks, orphans, broken links and external domains for the filtered notes (V6). */
 export function Links() {
@@ -26,9 +34,17 @@ export function Links() {
           {scanStatus === 'scanning' && ' The scan is still running, so backlinks, orphans and broken links are incomplete until it finishes.'}
         </p>
         {!hasAnyLink && <p>No matching note has a link.</p>}
+        <JumpToLists
+          lists={[
+            { id: LIST_HEADING_IDS.MOST_LINKED, label: 'Most linked notes', count: summary.linkedNoteCount },
+            { id: LIST_HEADING_IDS.ORPHANS, label: 'Orphans', count: summary.orphanCount },
+            { id: LIST_HEADING_IDS.BROKEN_LINKS, label: 'Broken links', count: summary.brokenLinkCount },
+            { id: LIST_HEADING_IDS.EXTERNAL_DOMAINS, label: 'External domains', count: summary.externalDomainCount },
+          ]}
+        />
       </section>
       <LinkPanel
-        id="most-linked-title"
+        id={LIST_HEADING_IDS.MOST_LINKED}
         title="Most linked notes"
         hint="Notes ranked by how many notes link to them, from anywhere in the folder."
       >
@@ -56,7 +72,7 @@ export function Links() {
         <MoreRows total={summary.linkedNoteCount} shown={summary.mostLinked.length} />
       </LinkPanel>
       <LinkPanel
-        id="orphans-title"
+        id={LIST_HEADING_IDS.ORPHANS}
         title="Orphans"
         hint="Notes that no note links to and that link to no note."
       >
@@ -72,7 +88,7 @@ export function Links() {
         <MoreRows total={summary.orphanCount} shown={summary.orphans.length} />
       </LinkPanel>
       <LinkPanel
-        id="broken-links-title"
+        id={LIST_HEADING_IDS.BROKEN_LINKS}
         title="Broken links"
         hint="Links whose target matches no note. Images and other files that are not Markdown notes are not checked."
       >
@@ -100,7 +116,7 @@ export function Links() {
         <MoreRows total={summary.brokenLinkCount} shown={summary.brokenLinks.length} limit={SHOWN_BROKEN_LINKS} />
       </LinkPanel>
       <LinkPanel
-        id="external-domains-title"
+        id={LIST_HEADING_IDS.EXTERNAL_DOMAINS}
         title="External domains"
         hint="Websites the matching notes link to. Only the domain is shown."
       >

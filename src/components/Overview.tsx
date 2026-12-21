@@ -7,6 +7,7 @@ import { formatBytes, formatCount } from '../formatting/formatNumbers';
 import { useMatchedNotes } from '../useMatchedNotes';
 import { Chart, CHART_CHOICE_CLASS } from './Chart';
 import type { ChartPalette } from './chartPalette';
+import { ShowMore } from './ShowMore';
 import { TreeRow } from './TreeRow';
 import { useAddToFilter } from './useAddToFilter';
 
@@ -23,6 +24,7 @@ interface FolderNode {
 
 /**
  * Nests the flat folder counts, which arrive in path order, so a parent is always seen before its children.
+ * Siblings come back largest first at every level.
  * Returns no nodes for no folders.
  */
 export function buildFolderTree(folderCounts: readonly FolderCount[]): FolderNode[] {
@@ -35,7 +37,14 @@ export function buildFolderTree(folderCounts: readonly FolderCount[]): FolderNod
     const siblings = lastSlash === -1 ? roots : nodesByPath.get(folder.slice(0, lastSlash))?.children;
     siblings?.push(node);
   }
+  sortLargestFirst(roots);
   return roots;
+}
+
+/** Orders every level by note count, largest first, so a tree reads like the chart above it. */
+function sortLargestFirst(nodes: FolderNode[]): void {
+  nodes.sort((first, second) => second.noteCount - first.noteCount);
+  for (const node of nodes) sortLargestFirst(node.children);
 }
 
 /** Why no folder is listed: no matching notes, or matching notes that all sit in the root. */
@@ -183,7 +192,14 @@ export function Overview() {
         {folderTree.length === 0 ? (
           <p>{describeNoFolders(totals.noteCount)}</p>
         ) : (
-          <FolderBranch nodes={folderTree} largestCount={largestCount} />
+          <>
+            <FolderBranch nodes={folderTree.slice(0, TOP_FOLDER_LIMIT)} largestCount={largestCount} />
+            {folderTree.length > TOP_FOLDER_LIMIT && (
+              <ShowMore summary={`Show the other ${formatCount(folderTree.length - TOP_FOLDER_LIMIT)} top-level folders`}>
+                <FolderBranch nodes={folderTree.slice(TOP_FOLDER_LIMIT)} largestCount={largestCount} />
+              </ShowMore>
+            )}
+          </>
         )}
       </section>
     </>

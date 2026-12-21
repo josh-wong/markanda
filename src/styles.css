@@ -1135,3 +1135,35 @@ dialog .consent-panel {
 .saved-views li {
   display: contents;
 }
+
+.show-more {
+  margin-top: 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.show-more > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  cursor: pointer;
+}
+
+.show-more[open] > summary {
+  margin-bottom: 0.5rem;
+}
+
+.panel .jump-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+}
+
+/* Below-screen lists skip layout until scrolled near. The size guess keeps the scrollbar from jumping. */
+.link-panel {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 30rem;
+}
