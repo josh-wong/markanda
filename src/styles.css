@@ -1409,11 +1409,18 @@ dialog .consent-panel {
   margin: 0.75rem 0 0;
 }
 
-.settings-drawer h3,
-.settings-drawer legend {
+.settings-drawer h3 {
   padding: 0;
   font-size: 1rem;
   font-weight: 600;
+}
+
+.settings-drawer legend {
+  padding: 0;
+}
+
+.settings-drawer legend h3 {
+  margin: 0;
 }
 
 .settings-drawer fieldset {
@@ -1441,6 +1448,7 @@ dialog .consent-panel {
   flex-direction: row;
   align-items: center;
   gap: 0.5rem;
+  min-height: 2.5rem;
 }
 
 .settings-drawer input[type='text'],
@@ -1465,8 +1473,4 @@ dialog .consent-panel {
 .settings-drawer input[type='checkbox'] {
   inline-size: 1.25rem;
   block-size: 1.25rem;
-}
-
-.settings-drawer .checkbox-label {
-  min-height: 2.5rem;
 }

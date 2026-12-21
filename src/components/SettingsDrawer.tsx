@@ -79,7 +79,9 @@ export function SettingsDrawer() {
       <DialogHeader title="Settings" titleId="settings-title" dialogRef={dialogRef} />
       {/* Outside the form because the theme applies at once, while the form's fields wait for Save and rescan. */}
       <fieldset>
-        <legend>Appearance</legend>
+        <legend>
+          <h3>Appearance</h3>
+        </legend>
         {THEME_CHOICES.map(({ preference, label }) => (
           <label key={preference} className="checkbox-label">
             <input
