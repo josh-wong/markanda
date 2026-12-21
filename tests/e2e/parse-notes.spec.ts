@@ -30,7 +30,7 @@ test('an empty ignore result shows no progress line', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByLabel('Folders to ignore').fill('logseq\njournals\npages');
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save and rescan' }).click();
 
   await expect(page.getByText('Opened logseq: 0 files to scan.')).toBeVisible();
   await expect(page.getByRole('progressbar')).toHaveCount(0);

@@ -139,7 +139,7 @@ test('listing the folder again after a settings change keeps a link for another 
 
   await newTab.getByRole('button', { name: 'Settings' }).click();
   await newTab.getByLabel('Folders to ignore, one per line').fill('archive');
-  await newTab.getByRole('button', { name: 'Save' }).click();
+  await newTab.getByRole('button', { name: 'Save and rescan' }).click();
 
   // The folder has four notes, so three means it was listed again without the ignored folder.
   await expect(newTab.getByText('Parsed 3 notes.')).toBeAttached();

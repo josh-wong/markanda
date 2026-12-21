@@ -62,5 +62,6 @@ describe('oppositeColorScheme', () => {
   test('is the other scheme when one is pinned, even when it matches the system', () => {
     expect(oppositeColorScheme('dark', 'light')).toBe('light');
     expect(oppositeColorScheme('light', 'dark')).toBe('dark');
+    expect(oppositeColorScheme('dark', 'dark')).toBe('light');
   });
 });

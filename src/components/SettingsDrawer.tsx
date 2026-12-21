@@ -1,32 +1,47 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAppStore } from '../appStore';
 import type { ScanSettings } from '../ingestion/scanSettings';
-import { effectiveColorScheme } from '../theme';
-import { useSystemScheme } from './useSystemScheme';
+import type { ThemePreference } from '../theme';
+import { DialogHeader } from './DialogHeader';
 
-/** The page that replaces the views while open. Saving rescans the open folder under the new rules. */
-export function SettingsPage() {
+const THEME_CHOICES: { preference: ThemePreference; label: string }[] = [
+  { preference: 'system', label: 'System' },
+  { preference: 'light', label: 'Light' },
+  { preference: 'dark', label: 'Dark' },
+];
+
+/**
+ * A modal side panel for the scan rules and the theme. It stays mounted so it can slide out as well as in.
+ * Saving rescans the open folder under the new rules.
+ */
+export function SettingsDrawer() {
   const scanSettings = useAppStore((state) => state.scanSettings);
   const updateScanSettings = useAppStore((state) => state.updateScanSettings);
+  const isSettingsOpen = useAppStore((state) => state.isSettingsOpen);
   const setSettingsOpen = useAppStore((state) => state.setSettingsOpen);
   const clearCache = useAppStore((state) => state.clearCache);
   const themePreference = useAppStore((state) => state.themePreference);
   const setThemePreference = useAppStore((state) => state.setThemePreference);
-  const systemScheme = useSystemScheme();
   const [draft, setDraft] = useState(scanSettings);
   const [cacheStatus, setCacheStatus] = useState<string | null>(null);
-  const headingRef = useRef<HTMLHeadingElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
-    // The page replaces the views without a navigation, so focus moves in and returns to the Settings button on close.
-    const buttonThatOpenedPage = document.activeElement;
-    headingRef.current?.focus();
-    return () => {
-      if (buttonThatOpenedPage instanceof HTMLElement && buttonThatOpenedPage.isConnected) {
-        buttonThatOpenedPage.focus();
-      }
-    };
-  }, []);
+    const dialog = dialogRef.current;
+    if (!dialog) {
+      return;
+    }
+    if (isSettingsOpen && !dialog.open) {
+      // Each opening starts from the saved settings, so edits that were closed without saving do not linger.
+      setDraft(scanSettings);
+      setCacheStatus(null);
+      dialog.showModal();
+    } else if (!isSettingsOpen && dialog.open) {
+      dialog.close();
+    }
+    // scanSettings is read only when the drawer opens; a later save must not reset a drawer being edited.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSettingsOpen]);
 
   async function clearCacheAndReport() {
     try {
@@ -53,27 +68,36 @@ export function SettingsPage() {
   }
 
   return (
-    <main className="settings-page">
-      <h1 ref={headingRef} tabIndex={-1}>
-        Settings
-      </h1>
+    <dialog
+      ref={dialogRef}
+      className="settings-drawer"
+      aria-labelledby="settings-title"
+      // Escape and Close discard the draft on purpose; a backdrop click does not, so a stray click cannot lose typed edits.
+      closedby="closerequest"
+      onClose={() => setSettingsOpen(false)}
+    >
+      <DialogHeader title="Settings" titleId="settings-title" dialogRef={dialogRef} />
       {/* Outside the form because the theme applies at once, while the form's fields wait for Save and rescan. */}
-      <h2>Appearance</h2>
-      <label className="checkbox-label">
-        <input
-          type="checkbox"
-          checked={themePreference === 'system'}
-          // Unchecking pins the scheme now in force, so the page does not change under the visitor.
-          onChange={(event) =>
-            setThemePreference(event.target.checked ? 'system' : effectiveColorScheme(themePreference, systemScheme))
-          }
-        />
-        Follow the system color scheme
-      </label>
-      <p className="hint">The header button pins the light or dark theme. Check this to follow your system again.</p>
+      <fieldset>
+        <legend>
+          <h3>Appearance</h3>
+        </legend>
+        {THEME_CHOICES.map(({ preference, label }) => (
+          <label key={preference} className="checkbox-label">
+            <input
+              type="radio"
+              name="theme"
+              checked={themePreference === preference}
+              onChange={() => setThemePreference(preference)}
+            />
+            {label}
+          </label>
+        ))}
+        <p className="hint">Theme changes apply at once and are not undone by Cancel. System follows your device. The header button pins light or dark; choose System here to follow your device again.</p>
+      </fieldset>
 
       <form onSubmit={saveAndClose}>
-        <h2>Ignore list</h2>
+        <h3>Ignore list</h3>
         <label>
           Folders to ignore, one per line
           <textarea
@@ -95,7 +119,7 @@ export function SettingsPage() {
           Ignore every folder whose name starts with a dot
         </label>
 
-        <h2>Date keys</h2>
+        <h3>Date keys</h3>
         <label>
           Frontmatter key for the created date
           <input
@@ -115,7 +139,7 @@ export function SettingsPage() {
           />
         </label>
 
-        <h2>Stopwords</h2>
+        <h3>Stopwords</h3>
         <label>
           Stopword language
           <select value="en" onChange={() => undefined}>
@@ -124,7 +148,7 @@ export function SettingsPage() {
         </label>
         <p className="hint">English is the only bundled list for now. More languages will appear here.</p>
 
-        <h2>Cache</h2>
+        <h3>Cache</h3>
         <p className="hint">
           Summaries of parsed notes are kept in this browser so an unchanged folder reopens faster. They never include
           note text and never leave your device.
@@ -145,6 +169,6 @@ export function SettingsPage() {
           </button>
         </div>
       </form>
-    </main>
+    </dialog>
   );
 }
