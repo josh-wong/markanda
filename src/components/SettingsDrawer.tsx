@@ -93,7 +93,7 @@ export function SettingsDrawer() {
             {label}
           </label>
         ))}
-        <p className="hint">System follows your device. The header button pins light or dark; choose System here to follow your device again.</p>
+        <p className="hint">Theme changes apply at once and are not undone by Cancel. System follows your device. The header button pins light or dark; choose System here to follow your device again.</p>
       </fieldset>
 
       <form onSubmit={saveAndClose}>
