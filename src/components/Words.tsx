@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useAppStore, type PhraseState, type ScanState } from '../appStore';
-import { addPhrase, addTextWord } from '../filtering/filterEdits';
+import { holdsPhrase, holdsTextWord, togglePhrase, toggleTextWord } from '../filtering/filterEdits';
 import { summarizePhrases } from '../filtering/phraseCounts';
 import type { MatchedNotes } from '../filtering/filterEngine';
 import { formatCount } from '../formatting/formatNumbers';
@@ -10,6 +10,7 @@ import { useAddToFilter } from './useAddToFilter';
 /** Two and three word phrases used at least 3 times in the folder, counted over the filtered notes. */
 function PhrasePanel({ phrases, matched }: { phrases: Extract<PhraseState, { status: 'ready' }>; matched: MatchedNotes }) {
   const addToFilter = useAddToFilter();
+  const filter = useAppStore((state) => state.filter);
   const topPhrases = useMemo(() => summarizePhrases(phrases.index, matched.ids), [phrases, matched]);
   const largestCount = topPhrases[0]?.occurrences ?? 1;
   if (topPhrases.length === 0) {
@@ -27,28 +28,32 @@ function PhrasePanel({ phrases, matched }: { phrases: Extract<PhraseState, { sta
         </tr>
       </thead>
       <tbody>
-        {topPhrases.map(({ phrase, occurrences, noteCount }) => (
-          <tr key={phrase}>
-            <th scope="row">
-              <button
-                type="button"
-                className="link-button value-name"
-                title={phrase}
-                aria-label={`Show only notes that use the phrase ${phrase}`}
-                onClick={() => addToFilter((filter) => addPhrase(filter, phrase))}
-              >
-                {phrase}
-              </button>
-            </th>
-            <td>
-              <span className="folder-bar" aria-hidden="true">
-                <span style={{ width: `${(occurrences / largestCount) * 100}%` }} />
-              </span>
-            </td>
-            <td className="numeric-cell">{formatCount(occurrences)}</td>
-            <td className="numeric-cell">{formatCount(noteCount)}</td>
-          </tr>
-        ))}
+        {topPhrases.map(({ phrase, occurrences, noteCount }) => {
+          const isChosen = holdsPhrase(filter, phrase);
+          return (
+            <tr key={phrase}>
+              <th scope="row">
+                <button
+                  type="button"
+                  className="link-button value-name"
+                  title={phrase}
+                  aria-label={`Show only notes that use the phrase ${phrase}`}
+                  aria-pressed={isChosen}
+                  onClick={() => addToFilter((current) => togglePhrase(current, phrase))}
+                >
+                  {phrase}
+                </button>
+              </th>
+              <td>
+                <span className="folder-bar" aria-hidden="true">
+                  <span style={{ width: `${(occurrences / largestCount) * 100}%` }} />
+                </span>
+              </td>
+              <td className="numeric-cell">{formatCount(occurrences)}</td>
+              <td className="numeric-cell">{formatCount(noteCount)}</td>
+            </tr>
+          );
+        })}
       </tbody>
     </table>
   );
@@ -101,6 +106,7 @@ export function Words() {
   const matched = useMatchedNotes();
   const wordSummary = filterEngine.aggregate('wordCounts', matched);
   const addToFilter = useAddToFilter();
+  const filter = useAppStore((state) => state.filter);
   const hideStopwords = useAppStore((state) => state.hideStopwords);
   const setHideStopwords = useAppStore((state) => state.setHideStopwords);
   const shownWords = hideStopwords ? wordSummary.topWordsWithoutStopwords : wordSummary.topWords;
@@ -132,28 +138,32 @@ export function Words() {
               </tr>
             </thead>
             <tbody>
-              {shownWords.map(({ word, occurrences, noteCount }) => (
-                <tr key={word}>
-                  <th scope="row">
-                    <button
-                      type="button"
-                      className="link-button value-name"
-                      title={word}
-                      aria-label={`Add word ${word} to the text search`}
-                      onClick={() => addToFilter((filter) => addTextWord(filter, word))}
-                    >
-                      {word}
-                    </button>
-                  </th>
-                  <td>
-                    <span className="folder-bar" aria-hidden="true">
-                      <span style={{ width: `${(occurrences / largestCount) * 100}%` }} />
-                    </span>
-                  </td>
-                  <td className="numeric-cell">{formatCount(occurrences)}</td>
-                  <td className="numeric-cell">{formatCount(noteCount)}</td>
-                </tr>
-              ))}
+              {shownWords.map(({ word, occurrences, noteCount }) => {
+                const isChosen = holdsTextWord(filter, word);
+                return (
+                  <tr key={word}>
+                    <th scope="row">
+                      <button
+                        type="button"
+                        className="link-button value-name"
+                        title={word}
+                        aria-label={`Add word ${word} to the text search`}
+                        aria-pressed={isChosen}
+                        onClick={() => addToFilter((current) => toggleTextWord(current, word))}
+                      >
+                        {word}
+                      </button>
+                    </th>
+                    <td>
+                      <span className="folder-bar" aria-hidden="true">
+                        <span style={{ width: `${(occurrences / largestCount) * 100}%` }} />
+                      </span>
+                    </td>
+                    <td className="numeric-cell">{formatCount(occurrences)}</td>
+                    <td className="numeric-cell">{formatCount(noteCount)}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         )}

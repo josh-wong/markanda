@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { describeFilterChips, isFilterApplied } from './filterChips';
+import { clearFacet, describeFilterChips, isFilterApplied } from './filterChips';
 import { EMPTY_FILTER, type FilterState } from './filterState';
 
 const labelsOf = (filter: FilterState) => describeFilterChips(filter).map((chip) => chip.label);
@@ -126,5 +126,34 @@ describe('phrase chips', () => {
     const chip = describeFilterChips(filter).find(({ facet }) => facet === 'phrase');
 
     expect(chip?.removeFrom(filter)).toEqual({ ...EMPTY_FILTER, folders: ['Daily'] });
+  });
+});
+
+describe('clearing a facet', () => {
+  test('removes every frontmatter condition and leaves the other facets', () => {
+    const filter: FilterState = {
+      ...EMPTY_FILTER,
+      folders: ['Daily'],
+      fm: [
+        { key: 'status', op: 'eq', value: 'draft' },
+        { key: 'title', op: 'exists' },
+        { key: 'owner', op: 'missing' },
+      ],
+    };
+
+    expect(clearFacet(filter, 'frontmatter')).toEqual({ ...EMPTY_FILTER, folders: ['Daily'] });
+  });
+
+  test('removes every tag and every phrase', () => {
+    const filter: FilterState = { ...EMPTY_FILTER, tags: { mode: 'any', values: ['a', 'b'] }, phrases: ['graph database', 'open question'] };
+
+    expect(clearFacet(filter, 'tag').tags.values).toEqual([]);
+    expect(clearFacet(filter, 'phrase').phrases).toBeUndefined();
+  });
+
+  test('returns an equal filter when the facet is not set', () => {
+    const filter: FilterState = { ...EMPTY_FILTER, folders: ['Daily'] };
+
+    expect(clearFacet(filter, 'date')).toEqual(filter);
   });
 });

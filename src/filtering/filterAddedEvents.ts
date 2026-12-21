@@ -15,6 +15,20 @@ const FACET_LABELS: Record<FilterChip['facet'], EventLabel<'filter_added', 'type
   phrase: 'phrase',
 };
 
+function frontmatterValueCount(filter: FilterState, key: string): number {
+  return filter.fm.filter((condition) => condition.key === key).reduce((total, condition) => total + (condition.op === 'in' ? condition.value.length : 1), 0);
+}
+
+/** Taking one value out of an either-or choice turns its `in` chip into an `eq` chip, which is no new filter. */
+function isFrontmatterChipShrunk(chip: FilterChip, before: FilterState, after: FilterState): boolean {
+  if (chip.facet !== 'frontmatter') {
+    return false;
+  }
+  // The id is `fm:<key>:<op>` and a key may hold colons, so cut at the first and last one.
+  const key = chip.id.slice('fm:'.length, chip.id.lastIndexOf(':'));
+  return frontmatterValueCount(after, key) < frontmatterValueCount(before, key);
+}
+
 function hasText(filter: FilterState): boolean {
   return (filter.text?.trim() ?? '') !== '';
 }
@@ -28,7 +42,7 @@ function hasText(filter: FilterState): boolean {
 export function filterAddedEvents(before: FilterState, after: FilterState, source: FilterSource): EventNamed<'filter_added'>[] {
   const chipIdsBefore = new Set(describeFilterChips(before).map((chip) => chip.id));
   const chipsAfter = describeFilterChips(after);
-  const addedTypes = chipsAfter.filter((chip) => !chipIdsBefore.has(chip.id)).map((chip) => FACET_LABELS[chip.facet]);
+  const addedTypes = chipsAfter.filter((chip) => !chipIdsBefore.has(chip.id) && !isFrontmatterChipShrunk(chip, before, after)).map((chip) => FACET_LABELS[chip.facet]);
   if (!hasText(before) && hasText(after)) {
     addedTypes.push('text');
   }

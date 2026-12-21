@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { filterAddedEvents } from './filterAddedEvents';
-import { addFolder, addFrontmatterValue, addPhrase, addTag, withDateRange, withWordRange } from './filterEdits';
+import { addFolder, addFrontmatterValue, addPhrase, addTag, removeFrontmatterValue, withDateRange, withWordRange } from './filterEdits';
 import { EMPTY_FILTER, type FilterState } from './filterState';
 
 const ONE_FOLDER: FilterState = addFolder(EMPTY_FILTER, 'Daily');
@@ -29,6 +29,24 @@ describe('filterAddedEvents', () => {
     const [event] = filterAddedEvents(before, addTag(before, 'b', 'any'), 'bar');
 
     expect(event).toMatchObject({ type: 'tag', active: '4' });
+  });
+
+  test('reports nothing when one of two either-or frontmatter values is taken out', () => {
+    const before = addFrontmatterValue(addFrontmatterValue(EMPTY_FILTER, 'status', 'draft'), 'status', 'done');
+
+    expect(filterAddedEvents(before, removeFrontmatterValue(before, 'status', 'done'), 'chart')).toEqual([]);
+  });
+
+  test('reports nothing when an either-or value is taken out of a key that contains a colon', () => {
+    const before = addFrontmatterValue(addFrontmatterValue(EMPTY_FILTER, 'a:b', 'x'), 'a:b', 'y');
+
+    expect(filterAddedEvents(before, removeFrontmatterValue(before, 'a:b', 'y'), 'chart')).toEqual([]);
+  });
+
+  test('reports a frontmatter event when a second value joins the first', () => {
+    const before = addFrontmatterValue(EMPTY_FILTER, 'status', 'draft');
+
+    expect(filterAddedEvents(before, addFrontmatterValue(before, 'status', 'done'), 'chart')).toMatchObject([{ type: 'frontmatter' }]);
   });
 
   test('reports nothing when a filter is removed', () => {

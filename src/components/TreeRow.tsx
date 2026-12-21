@@ -9,6 +9,8 @@ interface TreeRowProps {
   share: number;
   /** What choosing the name does, for a screen reader, such as "Add folder Daily to the filter". */
   choiceLabel: string;
+  /** True when the filter already holds this row, so choosing it removes it. It is the button's pressed state; `choiceLabel` stays the same. */
+  isChosen: boolean;
   onChoose: () => void;
   /** Undefined for a row with nothing below it. */
   branch?: { isOpen: boolean; onToggle: () => void };
@@ -18,7 +20,7 @@ interface TreeRowProps {
  * One row of a folder or tag tree. The chevron that opens the branch and the name that adds it
  * to the filter are separate buttons, because a button inside a `<summary>` is nested interactive content.
  */
-export function TreeRow({ name, path, noteCount, share, choiceLabel, onChoose, branch }: TreeRowProps) {
+export function TreeRow({ name, path, noteCount, share, choiceLabel, isChosen, onChoose, branch }: TreeRowProps) {
   return (
     <span className="folder-row">
       {branch ? (
@@ -34,7 +36,7 @@ export function TreeRow({ name, path, noteCount, share, choiceLabel, onChoose, b
       ) : (
         <span aria-hidden="true" />
       )}
-      <button type="button" className="link-button folder-name-cell" title={path} aria-label={choiceLabel} onClick={onChoose}>
+      <button type="button" className="link-button folder-name-cell" title={path} aria-label={choiceLabel} aria-pressed={isChosen} onClick={onChoose}>
         {name}
       </button>
       <span className="folder-bar" aria-hidden="true">

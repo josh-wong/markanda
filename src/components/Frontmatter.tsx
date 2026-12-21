@@ -1,7 +1,7 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useMemo, useRef, useState } from 'react';
 import { useAppStore } from '../appStore';
-import { addFrontmatterPresence, addFrontmatterValue } from '../filtering/filterEdits';
+import { addFrontmatterPresence, holdsFrontmatterValue, toggleFrontmatterValue } from '../filtering/filterEdits';
 import {
   hasMostlyUniqueValues,
   type FrontmatterKeyStats,
@@ -139,6 +139,7 @@ function KeyTable({ summary, matchedCount, selectedKey, onSelectKey }: KeyTableP
 function KeyDetail({ stats, matchedCount }: { stats: FrontmatterKeyStats; matchedCount: number }) {
   const filterEngine = useAppStore((state) => state.scan.filterEngine);
   const addToFilter = useAddToFilter();
+  const filter = useAppStore((state) => state.filter);
   const matched = useMatchedNotes();
   const missingCount = matchedCount - stats.noteCount;
   const hasListedValues = stats.distinctValueCount > 0 && !hasMostlyUniqueValues(stats);
@@ -157,23 +158,27 @@ function KeyDetail({ stats, matchedCount }: { stats: FrontmatterKeyStats; matche
       <h3>Values</h3>
       {hasListedValues ? (
         <ul className="value-bars">
-          {valueCounts.slice(0, SHOWN_VALUE_LIMIT).map(({ value, noteCount }) => (
-            <li key={scalarKey(value)}>
-              <button
-                type="button"
-                className="link-button value-name"
-                title={describeScalar(value)}
-                aria-label={`Add ${stats.key} ${describeScalar(value)} to the filter`}
-                onClick={() => addToFilter((current) => addFrontmatterValue(current, stats.key, value))}
-              >
-                {describeScalar(value)}
-              </button>
-              <span className="folder-bar" aria-hidden="true">
-                <span style={{ width: `${(noteCount / largestCount) * 100}%` }} />
-              </span>
-              <span className="folder-count">{formatCount(noteCount)}</span>
-            </li>
-          ))}
+          {valueCounts.slice(0, SHOWN_VALUE_LIMIT).map(({ value, noteCount }) => {
+            const isChosen = holdsFrontmatterValue(filter, stats.key, value);
+            return (
+              <li key={scalarKey(value)}>
+                <button
+                  type="button"
+                  className="link-button value-name"
+                  title={describeScalar(value)}
+                  aria-label={`Add ${stats.key} ${describeScalar(value)} to the filter`}
+                  aria-pressed={isChosen}
+                  onClick={() => addToFilter((current) => toggleFrontmatterValue(current, stats.key, value))}
+                >
+                  {describeScalar(value)}
+                </button>
+                <span className="folder-bar" aria-hidden="true">
+                  <span style={{ width: `${(noteCount / largestCount) * 100}%` }} />
+                </span>
+                <span className="folder-count">{formatCount(noteCount)}</span>
+              </li>
+            );
+          })}
         </ul>
       ) : (
         <p>{describeUnlistedValues(stats)}</p>

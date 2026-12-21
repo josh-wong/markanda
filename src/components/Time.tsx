@@ -1,7 +1,8 @@
 import * as Plot from '@observablehq/plot';
 import { useCallback, useMemo, useState } from 'react';
 import { useAppStore } from '../appStore';
-import { withDateRange } from '../filtering/filterEdits';
+import { holdsDateRange, toggleDateRange } from '../filtering/filterEdits';
+import { describeFilterChips } from '../filtering/filterChips';
 import type { CreatedNote, CreatedPeriodCount, DatedNote, ModifiedPeriodCount, SharedFileTime } from '../filtering/timeSummary';
 import { formatCount, formatUtcDate } from '../formatting/formatNumbers';
 import { useMatchedNotes } from '../useMatchedNotes';
@@ -64,14 +65,39 @@ export function monthBounds(monthStart: Date): { first: string; last: string } {
 }
 
 /**
+ * The header button that clears the date filter, or undefined while the filter holds no date range on `field`.
+ * It runs the date chip's own removal, so the button and the chip cannot drift apart.
+ */
+function useDateReset(field: 'created' | 'modified'): ChartChoices['reset'] {
+  const addToFilter = useAddToFilter();
+  const dateField = useAppStore((state) => state.filter.date?.field);
+  return useMemo(() => {
+    if (dateField !== field) {
+      return undefined;
+    }
+    return {
+      label: `Clear ${field} date filter`,
+      onReset: () => addToFilter((filter) => describeFilterChips(filter).find((chip) => chip.facet === 'date')?.removeFrom(filter) ?? filter),
+    };
+  }, [dateField, field, addToFilter]);
+}
+
+/**
  * Choices for the bars of a monthly chart, each of which sets the date filter to its month, replacing any
- * date filter already set. Every segment of a stack sets the whole month, so labels do not name the segment.
- * `bars` must be in the order of the mark.
+ * date filter already set, and removes it when the month is already the filter. Every segment of a stack
+ * acts on the whole month, so labels do not name the segment. `bars` must be in the order of the mark.
  */
 function useMonthChoices(bars: readonly { monthStart: Date; source?: CreatedSourceLabel }[], field: 'created' | 'modified'): ChartChoices {
   const addToFilter = useAddToFilter();
+  const heldDate = useAppStore((state) => state.filter.date);
+  const reset = useDateReset(field);
   return useMemo(() => {
     const hasStackedSegments = new Set(bars.map((bar) => bar.source)).size > 1;
+    const boundsOf = bars.map((bar) => monthBounds(bar.monthStart));
+    const isChosen = (position: number) => {
+      const { first, last } = boundsOf[position]!;
+      return holdsDateRange(heldDate, field, first, last);
+    };
     return {
       labels: bars.map(({ monthStart, source }) => {
         const month = monthStart.toLocaleString('en', { month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -79,12 +105,14 @@ function useMonthChoices(bars: readonly { monthStart: Date; source?: CreatedSour
         const segment = hasStackedSegments ? ` (${source!.toLowerCase()} segment)` : '';
         return `Set the ${field} date filter to ${month}${segment}`;
       }),
+      isChosen,
+      reset,
       onChoose: (position: number) => {
-        const { first, last } = monthBounds(bars[position]!.monthStart);
-        addToFilter((filter) => withDateRange(filter, field, first, last));
+        const { first, last } = boundsOf[position]!;
+        addToFilter((filter) => toggleDateRange(filter, field, first, last));
       },
     };
-  }, [bars, field, addToFilter]);
+  }, [bars, field, addToFilter, heldDate, reset]);
 }
 
 /** `2026-03` as `March 2026`. */
@@ -352,17 +380,24 @@ function ActivityHeatmap({ createdByDay }: { createdByDay: CreatedPeriodCount[] 
   const year = chosenYear !== null && years.includes(chosenYear) ? chosenYear : years[0];
   const cells = useMemo(() => (year === undefined ? [] : heatmapCells(year, countsByDay)), [year, countsByDay]);
   const addToFilter = useAddToFilter();
+  const heldDate = useAppStore((state) => state.filter.date);
+  const reset = useDateReset('created');
   const activeCells = useMemo(() => cells.filter((cell) => cell.noteCount > 0), [cells]);
-  const choices = useMemo(
-    () => ({
+  const choices = useMemo(() => {
+    const isChosen = (position: number) => {
+      const { day } = activeCells[position]!;
+      return holdsDateRange(heldDate, 'created', day, day);
+    };
+    return {
       labels: activeCells.map((cell) => `Set the created date filter to ${cell.day}`),
+      isChosen,
+      reset,
       onChoose: (position: number) => {
         const { day } = activeCells[position]!;
-        addToFilter((filter) => withDateRange(filter, 'created', day, day));
+        addToFilter((filter) => toggleDateRange(filter, 'created', day, day));
       },
-    }),
-    [activeCells, addToFilter],
-  );
+    };
+  }, [activeCells, addToFilter, heldDate, reset]);
 
   const plotOptions = useCallback(
     (palette: ChartPalette): Plot.PlotOptions => {
