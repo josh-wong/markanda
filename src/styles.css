@@ -992,14 +992,18 @@ dialog .consent-panel {
 }
 
 .warning-callout details {
-  flex: 1 1 auto;
+  flex: 1 1 12rem;
 }
 
 .warning-callout summary {
+  display: flex;
+  align-items: center;
+  min-height: 2.5rem;
   cursor: pointer;
 }
 
 .warning-callout details p {
+  max-inline-size: 70ch;
   margin: 0.5rem 0 0;
 }
 
