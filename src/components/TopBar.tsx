@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { useAppStore, type ScanState } from '../appStore';
 import { SOURCE_URL } from '../siteLinks';
-import { effectiveColorScheme, toggleThemePreference, type ColorScheme } from '../theme';
+import { effectiveColorScheme, oppositeColorScheme, type ColorScheme } from '../theme';
 import { FolderIcon, GearIcon, GitHubIcon, MoonIcon, RefreshIcon, SunIcon } from './icons';
 import { useFolderChooser } from './useFolderChooser';
 
@@ -52,7 +52,8 @@ export function TopBar() {
   const { chooseFolder, folderInput } = useFolderChooser();
   const systemScheme = useSyncExternalStore(subscribeToSystemScheme, readSystemScheme);
   const shownScheme = effectiveColorScheme(themePreference, systemScheme);
-  const themeButtonName = `Theme: ${shownScheme === 'dark' ? 'Dark' : 'Light'}. Switch to ${shownScheme === 'dark' ? 'light' : 'dark'}`;
+  const nextScheme = oppositeColorScheme(themePreference, systemScheme);
+  const themeButtonName = `Theme: ${shownScheme === 'dark' ? 'Dark' : 'Light'}. Switch to ${nextScheme}`;
 
   function rescan() {
     if (!openedFolder) {
@@ -124,7 +125,7 @@ export function TopBar() {
         className="icon-button"
         title={themeButtonName}
         aria-label={themeButtonName}
-        onClick={() => setThemePreference(toggleThemePreference(themePreference, systemScheme))}
+        onClick={() => setThemePreference(nextScheme)}
       >
         {shownScheme === 'dark' ? <MoonIcon /> : <SunIcon />}
       </button>

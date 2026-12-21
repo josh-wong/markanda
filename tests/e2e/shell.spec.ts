@@ -135,7 +135,7 @@ test('the header buttons keep their names, and the source link opens the reposit
   await expect(sourceLink).toHaveAttribute('rel', 'noopener noreferrer');
 });
 
-test('the theme toggle returns to the system scheme when it flips to match it', async ({ page }) => {
+test('the theme toggle can pin the scheme that matches the system', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await openObsidianFixture(page);
   const themeButton = page.getByRole('button', { name: /^Theme:/ });
@@ -144,7 +144,7 @@ test('the theme toggle returns to the system scheme when it flips to match it', 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await themeButton.click();
 
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'system');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await expect(themeButton).toHaveAccessibleName(/^Theme: Light/);
 });
 

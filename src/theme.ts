@@ -31,13 +31,9 @@ export function effectiveColorScheme(preference: ThemePreference, systemScheme: 
   return preference === 'system' ? systemScheme : preference;
 }
 
-/**
- * The preference to store when the header toggle flips the scheme in force. Returns `system`
- * when the opposite scheme is the one the system already uses, so the page keeps following it.
- */
-export function toggleThemePreference(preference: ThemePreference, systemScheme: ColorScheme): ThemePreference {
-  const oppositeScheme: ColorScheme = effectiveColorScheme(preference, systemScheme) === 'dark' ? 'light' : 'dark';
-  return oppositeScheme === systemScheme ? 'system' : oppositeScheme;
+/** The scheme the header toggle switches to: always the opposite of the one in force. */
+export function oppositeColorScheme(preference: ThemePreference, systemScheme: ColorScheme): ColorScheme {
+  return effectiveColorScheme(preference, systemScheme) === 'dark' ? 'light' : 'dark';
 }
 
 /**
