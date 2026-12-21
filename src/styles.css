@@ -879,6 +879,10 @@ dialog textarea {
   text-decoration: none;
 }
 
+.key-cell-button:focus-visible {
+  outline-offset: -2px;
+}
+
 .key-name {
   overflow: hidden;
   text-overflow: ellipsis;
