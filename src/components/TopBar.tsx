@@ -72,6 +72,7 @@ export function TopBar() {
       <button
         type="button"
         className="app-title"
+        // Acts as a home link: leaves Settings and returns to Overview, keeping the filter.
         onClick={() => {
           setSettingsOpen(false);
           selectTab('Overview');
