@@ -25,8 +25,9 @@ export interface ChartChoices {
   onChoose: (position: number) => void;
   /**
    * True for a shape whose choice the filter already holds, so choosing it again undoes it. The shape is
-   * marked pressed and outlined, while its label stays the same. Wrap it in `useMemo` or `useCallback` so it
-   * changes only with the filter: a new function each render draws the chart again, and so does a change in the filter.
+   * marked pressed and outlined, while its label stays the same. Nothing is marked when the drawing has a
+   * different number of shapes than `labels`. Wrap it in `useMemo` or `useCallback` so it changes only with
+   * the filter: a new function each render draws the chart again.
    */
   isChosen?: (position: number) => boolean;
   /** A header button that clears this chart's own facet of the filter. Leave it out while the facet is not set. */
@@ -86,6 +87,7 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
   const activeChoiceLabelRef = useRef<string | undefined>(undefined);
   const plotHadFocusRef = useRef(false);
   const isFocusReturnedAfterResetRef = useRef(false);
+  const tableRegionRef = useRef<HTMLDivElement>(null);
   const ids = useId();
   const titleId = `${ids}-title`;
   const descriptionId = `${ids}-description`;
@@ -107,7 +109,14 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
     const hadFocus = plotHadFocusRef.current || isFocusReturnedAfterResetRef.current;
     plotHadFocusRef.current = false;
     isFocusReturnedAfterResetRef.current = false;
-    if (!plotBox || isTableShown || widthPx === 0) {
+    if (isTableShown) {
+      // The table has no bars to take focus, so it keeps focus in the chart where the reset button was.
+      if (hadFocus) {
+        tableRegionRef.current?.focus();
+      }
+      return;
+    }
+    if (!plotBox || widthPx === 0) {
       return;
     }
     const plot = Plot.plot({
@@ -208,7 +217,7 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
         )}
       </figcaption>
       {isTableShown ? (
-        <div className="chart-table-scroll" id={tableId} tabIndex={0} role="region" aria-labelledby={titleId}>
+        <div ref={tableRegionRef} className="chart-table-scroll" id={tableId} tabIndex={0} role="region" aria-labelledby={titleId}>
           <table>
             <caption className="visually-hidden">{title}</caption>
             <thead>

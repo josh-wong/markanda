@@ -124,10 +124,12 @@ function parseBound(text: string): number | undefined {
  * whether the filter already has the choice, and a `toggle` function adds it or, when held, removes it.
  */
 
+/** True when the filter already has `folder`. */
 export function holdsFolder(filter: FilterState, folder: string): boolean {
   return filter.folders.includes(folder);
 }
 
+/** Adds `folder`, or removes it when the filter holds it. */
 export function toggleFolder(filter: FilterState, folder: string): FilterState {
   return holdsFolder(filter, folder) ? { ...filter, folders: filter.folders.filter((candidate) => candidate !== folder) } : addFolder(filter, folder);
 }
@@ -159,6 +161,7 @@ function wordsOf(text: string): string[] {
 }
 
 /** True when the text search has every word of `word`, whatever its letter case. */
+/** True when every word of `word` is in the text search. A blank `word` has no words, so it is always held and toggling it changes nothing. */
 export function holdsTextWord(filter: FilterState, word: string): boolean {
   const held = new Set(wordsOf(filter.text ?? '').map((part) => part.toLowerCase()));
   return wordsOf(word).every((part) => held.has(part.toLowerCase()));
@@ -176,10 +179,12 @@ export function removeTextWord(filter: FilterState, word: string): FilterState {
   return kept.length > 0 ? { ...rest, text: kept.join(' ') } : rest;
 }
 
+/** Adds the words of `word` to the text search, or removes them when all are held. A blank `word` returns the filter unchanged. */
 export function toggleTextWord(filter: FilterState, word: string): FilterState {
   return holdsTextWord(filter, word) ? removeTextWord(filter, word) : addTextWord(filter, word);
 }
 
+/** True when the filter has `phrase`, ignoring case and extra spaces. */
 export function holdsPhrase(filter: FilterState, phrase: string): boolean {
   return (filter.phrases ?? []).some((existing) => normalizePhrase(existing) === normalizePhrase(phrase));
 }
@@ -205,6 +210,7 @@ function conditionHoldsValue(condition: FilterState['fm'][number], key: string, 
   return condition.op === 'in' && condition.value.some((candidate) => scalarKey(candidate) === scalarKey(value));
 }
 
+/** True when an `eq` condition on `key` has `value`, or an `in` condition on `key` lists it. */
 export function holdsFrontmatterValue(filter: FilterState, key: string, value: FrontmatterScalar): boolean {
   return filter.fm.some((condition) => conditionHoldsValue(condition, key, value));
 }
@@ -225,6 +231,7 @@ export function removeFrontmatterValue(filter: FilterState, key: string, value: 
   return { ...filter, fm: [...filter.fm.slice(0, position), ...replacement, ...filter.fm.slice(position + 1)] };
 }
 
+/** Adds `value` to the choices for `key`, or removes it when the filter holds it. */
 export function toggleFrontmatterValue(filter: FilterState, key: string, value: FrontmatterScalar): FilterState {
   return holdsFrontmatterValue(filter, key, value) ? removeFrontmatterValue(filter, key, value) : addFrontmatterValue(filter, key, value);
 }

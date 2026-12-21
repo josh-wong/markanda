@@ -107,6 +107,18 @@ test('the Clear created date filter button removes the date filter and hides its
   await expect(chart.getByRole('button').and(page.locator(':focus'))).toHaveCount(1);
 });
 
+test('the Clear created date filter button hands focus to the data table when the chart is shown as a table', async ({ page }) => {
+  await openObsidianFixture(page, 'Time');
+  const chart = page.getByRole('group', { name: 'Notes created per month' });
+  const figure = page.getByRole('figure').filter({ has: page.getByRole('heading', { name: 'Notes created per month' }) });
+  await chart.getByRole('button', { name: 'Set the created date filter to January 2026' }).click();
+  await figure.getByRole('button', { name: 'Show data table' }).click();
+
+  await figure.getByRole('button', { name: 'Clear created date filter' }).click();
+
+  await expect(figure.getByRole('region', { name: 'Notes created per month' })).toBeFocused();
+});
+
 test('choosing a folder, tag or word again removes it, and the Clear folder filter button clears the folders', async ({ page }) => {
   await openObsidianFixture(page);
   const folders = page.getByRole('group', { name: 'Notes per top-level folder' });
