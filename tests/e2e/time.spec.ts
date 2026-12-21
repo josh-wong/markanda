@@ -98,11 +98,16 @@ test.describe('on a folder whose files all share one modified time', () => {
     await page.getByRole('button', { name: 'Time', exact: true }).click();
 
     const warning = page.getByRole('region', { name: 'File dates look copied' });
-    await expect(warning.getByText(`${COPIED_NOTE_COUNT} of ${COPIED_NOTE_COUNT} notes have file dates`)).toBeHidden();
-    await warning.getByText('Why?').click();
+    const explanation = warning.getByText(`${COPIED_NOTE_COUNT} of ${COPIED_NOTE_COUNT} notes have file dates`);
+    const toggle = warning.getByText('Why do these dates look copied?');
+    await expect(warning.getByRole('heading', { name: 'File dates look copied' })).toBeVisible();
+    await expect(explanation).toBeHidden();
+    await toggle.click();
     await expect(warning).toContainText(
       `${COPIED_NOTE_COUNT} of ${COPIED_NOTE_COUNT} notes have file dates within one minute of each other, on 2026-06-01`,
     );
+    await toggle.click();
+    await expect(explanation).toBeHidden();
   });
 });
 
