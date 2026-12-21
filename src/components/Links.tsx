@@ -2,7 +2,7 @@ import { useAppStore } from '../appStore';
 import { SHOWN_BROKEN_LINKS } from '../filtering/linkSummary';
 import { formatCount } from '../formatting/formatNumbers';
 import { useMatchedNotes } from '../useMatchedNotes';
-import { LinkPanel, MoreRows, NoteButton, pluralize } from './LinkParts';
+import { JumpToLists, LinkPanel, MoreRows, NoteButton, pluralize } from './LinkParts';
 
 /** Backlinks, orphans, broken links and external domains for the filtered notes (V6). */
 export function Links() {
@@ -26,6 +26,14 @@ export function Links() {
           {scanStatus === 'scanning' && ' The scan is still running, so backlinks, orphans and broken links are incomplete until it finishes.'}
         </p>
         {!hasAnyLink && <p>No matching note has a link.</p>}
+        <JumpToLists
+          lists={[
+            { id: 'most-linked-title', label: 'Most linked notes', count: summary.linkedNoteCount },
+            { id: 'orphans-title', label: 'Orphans', count: summary.orphanCount },
+            { id: 'broken-links-title', label: 'Broken links', count: summary.brokenLinkCount },
+            { id: 'external-domains-title', label: 'External domains', count: summary.externalDomainCount },
+          ]}
+        />
       </section>
       <LinkPanel
         id="most-linked-title"

@@ -16,15 +16,42 @@ export function pluralize(count: number, singular: string, plural = `${singular}
   return `${formatCount(count)} ${count === 1 ? singular : plural}`;
 }
 
-/** Says how many rows a list left out; renders nothing when all of them are shown. */
+/** Says how many rows a list left out and how to reach them; renders nothing when all of them are shown. */
 export function MoreRows({ total, shown, limit = SHOWN_LINK_ROWS }: { total: number; shown: number; limit?: number }) {
-  return total > shown ? <p className="hint">and {formatCount(total - shown)} more, first {limit} shown</p> : null;
+  return total > shown ? (
+    <p className="hint">and {formatCount(total - shown)} more, first {limit} shown. Narrow the filter to list the rest.</p>
+  ) : null;
+}
+
+/**
+ * Scrolls to a list by id with buttons, because the URL hash holds the filter and a `#` link would replace it.
+ * Focus moves to the heading so a keyboard or screen reader visitor lands in the list.
+ */
+export function JumpToLists({ lists }: { lists: { id: string; label: string; count: number }[] }) {
+  const jumpTo = (headingId: string) => {
+    const heading = document.getElementById(headingId);
+    heading?.scrollIntoView({ block: 'start' });
+    heading?.focus({ preventScroll: true });
+  };
+  return (
+    <nav aria-label="Lists on this tab">
+      <ul className="jump-list">
+        {lists.map(({ id, label, count }) => (
+          <li key={id}>
+            <button type="button" className="link-button" onClick={() => jumpTo(id)}>
+              {label} ({formatCount(count)})
+            </button>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
 }
 
 export function LinkPanel({ id, title, hint, children }: { id: string; title: string; hint: string; children: ReactNode }) {
   return (
-    <section className="panel" aria-labelledby={id}>
-      <h2 id={id}>{title}</h2>
+    <section className="panel link-panel" aria-labelledby={id}>
+      <h2 id={id} tabIndex={-1}>{title}</h2>
       <p className="hint">{hint}</p>
       {children}
     </section>

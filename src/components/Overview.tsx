@@ -7,6 +7,7 @@ import { formatBytes, formatCount } from '../formatting/formatNumbers';
 import { useMatchedNotes } from '../useMatchedNotes';
 import { Chart, CHART_CHOICE_CLASS } from './Chart';
 import type { ChartPalette } from './chartPalette';
+import { ShowMore } from './ShowMore';
 import { TreeRow } from './TreeRow';
 import { useAddToFilter } from './useAddToFilter';
 
@@ -183,7 +184,14 @@ export function Overview() {
         {folderTree.length === 0 ? (
           <p>{describeNoFolders(totals.noteCount)}</p>
         ) : (
-          <FolderBranch nodes={folderTree} largestCount={largestCount} />
+          <>
+            <FolderBranch nodes={folderTree.slice(0, TOP_FOLDER_LIMIT)} largestCount={largestCount} />
+            {folderTree.length > TOP_FOLDER_LIMIT && (
+              <ShowMore summary={`Show the other ${formatCount(folderTree.length - TOP_FOLDER_LIMIT)} top-level folders`}>
+                <FolderBranch nodes={folderTree.slice(TOP_FOLDER_LIMIT)} largestCount={largestCount} />
+              </ShowMore>
+            )}
+          </>
         )}
       </section>
     </>
