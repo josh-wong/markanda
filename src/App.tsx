@@ -58,6 +58,9 @@ export function ScanProgress({ scan }: { scan: ScanState }) {
   );
 }
 
+// Firefox and some mice report wheel movement in lines, not pixels. A page-sized notch is treated as a line, because the strip is short.
+const WHEEL_LINE_HEIGHT_PX = 16;
+
 export function App() {
   const activeTab = useAppStore((state) => state.activeTab);
   const selectTab = useAppStore((state) => state.selectTab);
@@ -100,7 +103,8 @@ export function App() {
       const canScrollThatWay = event.deltaY < 0 ? tabList.scrollLeft > 0 : tabList.scrollLeft < maxScrollLeft;
       if (!isMostlyVertical || !canScrollThatWay) return;
       event.preventDefault();
-      tabList.scrollBy({ left: event.deltaY });
+      const wheelDeltaPx = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? event.deltaY : event.deltaY * WHEEL_LINE_HEIGHT_PX;
+      tabList.scrollBy({ left: wheelDeltaPx });
     };
     // Not passive, because preventDefault is what stops the page from scrolling too.
     tabList.addEventListener('wheel', scrollSideways, { passive: false });

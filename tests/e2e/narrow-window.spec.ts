@@ -143,3 +143,15 @@ test('at 390 px the mouse wheel over the tab bar scrolls it sideways, not the pa
 
   await expect.poll(() => tabList.evaluate((list) => list.scrollLeft)).toBeGreaterThan(0);
 });
+
+test('at 390 px a wheel notch reported in lines still scrolls the tab bar by a usable distance', async ({ page }) => {
+  await page.goto('/');
+  await openFixtureThroughFolderInput(page, 'deep-tree');
+  const tabList = page.locator('.tab-list');
+  await tabList.hover();
+  await tabList.evaluate((list) => {
+    list.dispatchEvent(new WheelEvent('wheel', { deltaY: 3, deltaMode: WheelEvent.DOM_DELTA_LINE, bubbles: true, cancelable: true }));
+  });
+
+  await expect.poll(() => tabList.evaluate((list) => list.scrollLeft)).toBeGreaterThan(20);
+});
