@@ -123,3 +123,14 @@ test('Overview keeps the folder data table open and redraws the chart after a fi
 
   await expect.element(screen.getByRole('figure', { name: 'Notes per top-level folder' }).getByRole('button', { name: 'Add folder folder to the filter' })).toBeVisible();
 });
+
+test('Overview focuses a folder bar after the clear button redraws a chart that mounted empty', async () => {
+  await openTree({ 'a/Note.md': LONG_BODY, 'b/Tagged.md': `---\ntags: [only-b]\n---\n${LONG_BODY}` });
+  useAppStore.setState({ filter: { ...EMPTY_FILTER, folders: ['a'], tags: { mode: 'any', values: ['only-b'] } } });
+  const screen = await render(<Overview />);
+
+  await screen.getByRole('button', { name: 'Clear folder filter' }).click();
+
+  const chart = screen.getByRole('figure', { name: 'Notes per top-level folder' });
+  await expect.element(chart.getByRole('button', { name: 'Add folder b to the filter' })).toHaveFocus();
+});

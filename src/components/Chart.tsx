@@ -110,15 +110,20 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
     const plotBox = plotBoxRef.current;
     // Clearing the facet removes the reset button, which held focus, so the redraw gives it to the chart.
     const hadFocus = plotHadFocusRef.current || isFocusReturnedAfterResetRef.current;
-    plotHadFocusRef.current = false;
-    isFocusReturnedAfterResetRef.current = false;
+    // Called once focus has somewhere to go, so a redraw that waits for the plot box width still has it.
+    const forgetFocus = () => {
+      plotHadFocusRef.current = false;
+      isFocusReturnedAfterResetRef.current = false;
+    };
     if (emptyMessage !== undefined) {
+      forgetFocus();
       if (hadFocus) {
         emptyMessageRef.current?.focus();
       }
       return;
     }
     if (isTableShown) {
+      forgetFocus();
       // The table has no bars to take focus, so it keeps focus in the chart where the reset button was.
       if (hadFocus) {
         tableRegionRef.current?.focus();
@@ -128,6 +133,7 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
     if (!plotBox || widthPx === 0) {
       return;
     }
+    forgetFocus();
     const plot = Plot.plot({
       height: heightPx,
       style: { background: 'transparent', color: palette.text, fontSize: '12px' },
