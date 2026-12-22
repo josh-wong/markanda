@@ -9,6 +9,7 @@ import { createPickerSource } from '../ingestion/pickerSource';
 import { createInProcessBatchParser } from '../parsing/workerPool';
 import { Content } from './Content';
 import { Hygiene } from './Hygiene';
+import { Time } from './Time';
 
 async function openTree(tree: Record<string, string>) {
   useAppStore.setState({
@@ -53,4 +54,26 @@ test('Content puts the empty code language message in a panel with a heading', a
 
   await expect.element(screen.getByRole('heading', { name: 'Code blocks by language' })).toBeVisible();
   await expect.element(screen.getByText('No matching note has a code block with a language.')).toBeVisible();
+});
+
+test('Hygiene says no note has any of the problems when every group is clean', async () => {
+  await openTree({ 'Framed.md': `---\ntitle: Framed\n---\n${LONG_BODY}` });
+  const screen = await render(<Hygiene />);
+
+  await expect.element(screen.getByText(/No matching note has any of these problems:/)).toBeVisible();
+});
+
+test('Content keeps the image row and leaves out the table row when a note has only an image', async () => {
+  await openTree({ 'Pictured.md': `---\ntitle: Pictured\n---\n![alt](a.png)\n${LONG_BODY}` });
+  const screen = await render(<Content />);
+
+  await expect.element(screen.getByRole('rowheader', { name: 'Images' })).toBeVisible();
+  await expect.element(screen.getByRole('rowheader', { name: 'Tables' })).not.toBeInTheDocument();
+});
+
+test('Time keeps the last modified chart and its clear button while a modified date filter holds one month', async () => {
+  useAppStore.setState({ filter: { ...EMPTY_FILTER, date: { field: 'modified', from: '2000-01-01', to: '2100-12-31' } } });
+  const screen = await render(<Time />);
+
+  await expect.element(screen.getByRole('button', { name: 'Clear modified date filter' })).toBeVisible();
 });

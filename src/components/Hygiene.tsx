@@ -59,8 +59,11 @@ export function Hygiene() {
       ) : (
         <>
           {groupsWithNotes.map((group) => <HygieneList key={group.flag} group={group} />)}
-          {cleanLabels.length > 0 && (
-            <p className="hint">No matching note has these problems: {cleanLabels.join(', ')}.</p>
+          {cleanLabels.length === groups.length && <p>No matching note has any of these problems: {cleanLabels.join(', ')}.</p>}
+          {cleanLabels.length > 0 && cleanLabels.length < groups.length && (
+            <p className="hint">
+              No matching note has {cleanLabels.length === 1 ? 'this problem' : 'these problems'}: {cleanLabels.join(', ')}.
+            </p>
           )}
         </>
       )}
