@@ -51,7 +51,7 @@ interface ChartProps {
   choices?: ChartChoices;
   /** Inputs that change what the chart shows, such as a year picker, placed under the description. */
   controls?: ReactNode;
-  /** Set when there is nothing to plot. It replaces the plot, the table and their toggle, and keeps the header and its reset button. */
+  /** Set when there is nothing to plot. It replaces the description, plot, table and toggle, and keeps the title, controls and reset button. */
   emptyMessage?: string;
 }
 
