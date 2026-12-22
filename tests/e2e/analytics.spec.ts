@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { openFixtureThroughFolderInput } from './openFolder';
+import { decodeLinkedFavicon } from './favicon';
 
 // Runs against the hosted build (see playwright.config.ts) with the real gtag.js, which is
 // fetched from Google. Every request to a Google Analytics collection endpoint is answered
@@ -361,4 +362,18 @@ test('the privacy notice passes axe in every color theme and scheme', async ({ p
       expect(titleColor, `${palette} ${scheme}`).not.toBe(headerBackground);
     }
   }
+});
+
+test('the privacy notice keeps the mark beside its title at 360 px', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 844 });
+
+  await page.goto('/privacy.html');
+
+  await expect(page.getByRole('banner').locator('.app-mark')).toBeVisible();
+});
+
+test('the favicon linked from the privacy notice loads under its policy', async ({ page }) => {
+  await page.goto('/privacy.html');
+
+  await decodeLinkedFavicon(page);
 });

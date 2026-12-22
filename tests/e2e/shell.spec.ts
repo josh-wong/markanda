@@ -227,7 +227,8 @@ test('the Settings drawer and the header pass axe in the light and the dark them
   }
 });
 
-for (const widthPx of [390, 360]) {
+// 385 px is the narrowest width that shows the mark beside the title, so it has the least room to spare.
+for (const widthPx of [390, 385, 375, 360]) {
   test(`the header controls stay on one row at ${widthPx} px and do not scroll sideways`, async ({ page }) => {
     await page.setViewportSize({ width: widthPx, height: 844 });
     await openObsidianFixture(page);
@@ -239,8 +240,16 @@ for (const widthPx of [390, 360]) {
 
     expect(new Set(buttonTops).size).toBe(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(widthPx);
+    await expect(page.locator('.app-mark')).toBeVisible({ visible: widthPx >= 385 });
   });
 }
+
+test('the start screen shows the mark beside the title at 360 px', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 844 });
+  await page.goto('/');
+
+  await expect(page.locator('.app-mark')).toBeVisible();
+});
 
 test('the folder chip stays inside the viewport at 360 px while a scan is stale or running', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 844 });

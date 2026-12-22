@@ -25,6 +25,16 @@ function Icon({ children, isFilled = false }: IconProps) {
   );
 }
 
+/** The favicon's mark without its tile, in `currentColor` so it stays legible on every color theme's header. */
+export function AppMarkIcon() {
+  return (
+    <svg className="app-mark" viewBox="2.9 9.9 25.6 12.7" aria-hidden="true" focusable="false">
+      <path d="M4.5 21V11.5l5 5.5 5-5.5V21" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M19 16h4v6.6h-4zM24.5 9.9h4v12.7h-4z" fill="currentColor" />
+    </svg>
+  );
+}
+
 export function RefreshIcon() {
   return (
     <Icon>

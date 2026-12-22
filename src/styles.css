@@ -49,9 +49,35 @@ main {
   font-weight: 700;
 }
 
+/* As tall as a capital letter and inline, so it rests on the same baseline as the name. */
+.app-mark {
+  /* Browsers older than the cap unit, some of which the build still targets, keep the first height. */
+  height: 0.7em;
+  height: 1cap;
+  aspect-ratio: 25.6 / 12.7;
+  margin-inline-end: 0.4em;
+  vertical-align: baseline;
+}
+
+/* An open folder adds buttons, and the narrowest phones then have no room for the mark without a second row. */
+@media (max-width: 24rem) {
+  .top-bar.has-folder .app-mark {
+    display: none;
+  }
+}
+
 button.app-title {
   padding: 0 0.5rem;
   border: 0;
+  /* Centers the text on a whole pixel, so the name and the mark round to the same baseline. */
+  line-height: 1.2;
+}
+
+/* Frees enough width for the mark on the phones that are wide enough to show it. */
+@media (max-width: 47.5rem) {
+  button.app-title {
+    padding-inline: 0.25rem;
+  }
 }
 
 button.app-title[aria-disabled="true"] {

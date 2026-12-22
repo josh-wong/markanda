@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { TAB_NAMES, TAB_SUMMARIES } from '../../src/tabs';
+import { decodeLinkedFavicon } from './favicon';
 import { openFixtureThroughFolderInput } from './openFolder';
 
 test('app shell shows the title and every view tab once a folder is open', async ({ page }) => {
@@ -36,4 +37,10 @@ test('a finished scan hides the opened line', async ({ page }) => {
 
   await expect(page.getByRole('status').filter({ hasText: /^4 of 4 notes match$/ })).toBeVisible();
   await expect(page.getByText(/^Opened plain: /)).toHaveCount(0);
+});
+
+test('the linked favicon loads under the page policy', async ({ page }) => {
+  await page.goto('/');
+
+  await decodeLinkedFavicon(page);
 });
