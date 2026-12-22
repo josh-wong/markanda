@@ -82,7 +82,8 @@ test('Time keeps the last modified chart and its clear button while a modified d
 test('Overview draws no folder chart or table toggle when every note sits in the root', async () => {
   const screen = await render(<Overview />);
 
-  await expect.element(screen.getByRole('heading', { name: 'Notes per top-level folder' })).toBeVisible();
+  const chart = screen.getByRole('figure', { name: 'Notes per top-level folder' });
+  await expect.element(chart.getByText('No matching note sits in a folder. Notes in the root are not counted.')).toBeVisible();
   await expect.element(screen.getByRole('group', { name: 'Notes per top-level folder' })).not.toBeInTheDocument();
   await expect.element(screen.getByText('Show data table')).not.toBeInTheDocument();
 });
@@ -92,7 +93,8 @@ test('Overview draws no folder chart when the filter matches no notes', async ()
   useAppStore.setState({ filter: { ...EMPTY_FILTER, date: { field: 'modified', from: '1900-01-01', to: '1900-12-31' } } });
   const screen = await render(<Overview />);
 
-  await expect.element(screen.getByText('No notes match the filter.').first()).toBeVisible();
+  const chart = screen.getByRole('figure', { name: 'Notes per top-level folder' });
+  await expect.element(chart.getByText('No notes match the filter.')).toBeVisible();
   await expect.element(screen.getByText('Show data table')).not.toBeInTheDocument();
 });
 
