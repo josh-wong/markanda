@@ -9,6 +9,7 @@ import { createPickerSource } from '../ingestion/pickerSource';
 import { createInProcessBatchParser } from '../parsing/workerPool';
 import { Content } from './Content';
 import { Hygiene } from './Hygiene';
+import { Overview } from './Overview';
 import { Time } from './Time';
 
 async function openTree(tree: Record<string, string>) {
@@ -76,4 +77,21 @@ test('Time keeps the last modified chart and its clear button while a modified d
   const screen = await render(<Time />);
 
   await expect.element(screen.getByRole('button', { name: 'Clear modified date filter' })).toBeVisible();
+});
+
+test('Overview draws no folder chart or table toggle when every note sits in the root', async () => {
+  const screen = await render(<Overview />);
+
+  await expect.element(screen.getByRole('heading', { name: 'Notes per top-level folder' })).toBeVisible();
+  await expect.element(screen.getByRole('group', { name: 'Notes per top-level folder' })).not.toBeInTheDocument();
+  await expect.element(screen.getByText('Show data table')).not.toBeInTheDocument();
+});
+
+test('Overview draws no folder chart when the filter matches no notes', async () => {
+  await openTree({ 'folder/Note.md': LONG_BODY });
+  useAppStore.setState({ filter: { ...EMPTY_FILTER, date: { field: 'modified', from: '1900-01-01', to: '1900-12-31' } } });
+  const screen = await render(<Overview />);
+
+  await expect.element(screen.getByText('No notes match the filter.').first()).toBeVisible();
+  await expect.element(screen.getByText('Show data table')).not.toBeInTheDocument();
 });
