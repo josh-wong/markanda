@@ -1219,10 +1219,6 @@ dialog .consent-panel {
 }
 
 .warning-callout {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 1rem;
   margin: 0 0 1rem;
   border-color: var(--warning-color);
   background: var(--warning-background);
@@ -1230,10 +1226,6 @@ dialog .consent-panel {
 
 .warning-callout h2 {
   margin: 0;
-}
-
-.warning-callout details {
-  flex: 1 1 12rem;
 }
 
 .warning-callout summary,
@@ -1262,11 +1254,6 @@ dialog .consent-panel {
   align-items: center;
   min-height: 2.5rem;
   cursor: pointer;
-}
-
-/* Beside the heading, the explanation would get only the rest of that row. */
-.warning-callout details[open] {
-  flex-basis: 100%;
 }
 
 .warning-callout details p {
