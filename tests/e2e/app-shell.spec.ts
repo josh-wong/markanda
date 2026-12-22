@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { TAB_NAMES, TAB_SUMMARIES } from '../../src/tabs';
+import { decodeLinkedFavicon } from './favicon';
 import { openFixtureThroughFolderInput } from './openFolder';
 
 test('app shell shows the title and every view tab once a folder is open', async ({ page }) => {
@@ -38,19 +39,8 @@ test('a finished scan hides the opened line', async ({ page }) => {
   await expect(page.getByText(/^Opened plain: /)).toHaveCount(0);
 });
 
-test('the page links an SVG favicon that the server returns, with no failing request', async ({ page }) => {
-  const failedUrls: string[] = [];
-  page.on('response', (response) => {
-    if (response.status() >= 400) {
-      failedUrls.push(response.url());
-    }
-  });
+test('the linked favicon loads under the page policy', async ({ page }) => {
   await page.goto('/');
 
-  const iconUrl = await page.locator('link[rel="icon"]').evaluate((link: HTMLLinkElement) => link.href);
-  const icon = await page.request.get(iconUrl);
-
-  expect(icon.status()).toBe(200);
-  expect(icon.headers()['content-type']).toContain('image/svg+xml');
-  expect(failedUrls).toEqual([]);
+  await decodeLinkedFavicon(page);
 });
