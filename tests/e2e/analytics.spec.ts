@@ -362,3 +362,11 @@ test('the privacy notice passes axe in every color theme and scheme', async ({ p
     }
   }
 });
+
+test('the privacy notice keeps the mark beside its title at 360 px', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 844 });
+
+  await page.goto('/privacy.html');
+
+  await expect(page.getByRole('banner').locator('.app-mark')).toBeVisible();
+});

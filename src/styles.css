@@ -59,7 +59,7 @@ main {
 
 /* The narrowest phones have no room for the mark beside five header buttons without a second row. */
 @media (max-width: 24rem) {
-  .app-mark {
+  button.app-title .app-mark {
     display: none;
   }
 }
