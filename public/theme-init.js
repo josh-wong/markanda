@@ -1,7 +1,7 @@
 /* global document, localStorage */
 // A classic script that blocks parsing on purpose: it sets the saved theme and colour theme before the
 // first paint, which the deferred app bundle cannot. The Content Security Policy bans an inline script, so
-// this is a file. Keep the keys and values in step with src/theme.ts and src/palette.ts; theme-init.test.ts checks.
+// this is a file. Keep the keys and values in step with src/theme.ts and src/palette.ts; themeInit.test.ts checks.
 (function applySavedTheme() {
   var root = document.documentElement;
   try {

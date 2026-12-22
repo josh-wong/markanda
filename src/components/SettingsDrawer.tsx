@@ -121,7 +121,7 @@ export function SettingsDrawer() {
             {choice.label}
           </label>
         ))}
-        <p className="hint">Color themes change the header, page and cards, and work in light and dark mode. Chart colors stay the same.</p>
+        <p className="hint">Color themes change the header, page, cards and chart grid lines, and work in light and dark mode. Chart data colors stay the same. Like Theme, a color theme applies at once and is not undone by Cancel.</p>
       </fieldset>
 
       <form onSubmit={saveAndClose}>
