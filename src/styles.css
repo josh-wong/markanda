@@ -1404,6 +1404,10 @@ dialog .consent-panel {
 }
 
 /* Without this a name takes the page-wide button padding, which indents it and spaces the rows 2.5rem apart. */
+.link-list li:not(:has(.link-button)) {
+  min-height: 2rem;
+}
+
 .link-list .link-button {
   min-height: 2rem;
   padding: 0;
