@@ -51,6 +51,8 @@ interface ChartProps {
   choices?: ChartChoices;
   /** Inputs that change what the chart shows, such as a year picker, placed under the description. */
   controls?: ReactNode;
+  /** Set when there is nothing to plot. It replaces the description, plot, table and toggle, and keeps the title, controls and reset button. */
+  emptyMessage?: string;
 }
 
 const MIN_CHART_WIDTH_PX = 240;
@@ -77,7 +79,7 @@ function setActiveChoice(shapes: Element[], activePosition: number) {
  * The one way a view draws a chart: a titled figure whose picture has a text alternative
  * and whose numbers are one button away as a table.
  */
-export function Chart({ title, description, table, plotOptions, heightPx = CHART_HEIGHT_PX, choices, controls }: ChartProps) {
+export function Chart({ title, description, table, plotOptions, heightPx = CHART_HEIGHT_PX, choices, controls, emptyMessage }: ChartProps) {
   const palette = useChartPalette();
   const choiceLabels = choices?.labels;
   const isChosen = choices?.isChosen;
@@ -86,8 +88,9 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
   const [widthPx, setWidthPx] = useState(0);
   const activeChoiceLabelRef = useRef<string | undefined>(undefined);
   const plotHadFocusRef = useRef(false);
-  const isFocusReturnedAfterResetRef = useRef(false);
+  const isFocusOwedRef = useRef(false);
   const tableRegionRef = useRef<HTMLDivElement>(null);
+  const emptyMessageRef = useRef<HTMLParagraphElement>(null);
   const ids = useId();
   const titleId = `${ids}-title`;
   const descriptionId = `${ids}-description`;
@@ -101,15 +104,26 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
     const observer = new ResizeObserver(([entry]) => setWidthPx(entry?.contentRect.width ?? 0));
     observer.observe(plotBox);
     return () => observer.disconnect();
-  }, [isTableShown]);
+  }, [isTableShown, emptyMessage]);
 
   useEffect(() => {
     const plotBox = plotBoxRef.current;
-    // Clearing the facet removes the reset button, which held focus, so the redraw gives it to the chart.
-    const hadFocus = plotHadFocusRef.current || isFocusReturnedAfterResetRef.current;
-    plotHadFocusRef.current = false;
-    isFocusReturnedAfterResetRef.current = false;
+    // A reset removes its button and a choice can remove the whole plot, both while holding focus.
+    const hadFocus = plotHadFocusRef.current || isFocusOwedRef.current;
+    // Called once focus has somewhere to go, so a redraw that waits for the plot box width still has it.
+    const forgetFocus = () => {
+      plotHadFocusRef.current = false;
+      isFocusOwedRef.current = false;
+    };
+    if (emptyMessage !== undefined) {
+      forgetFocus();
+      if (hadFocus) {
+        emptyMessageRef.current?.focus();
+      }
+      return;
+    }
     if (isTableShown) {
+      forgetFocus();
       // The table has no bars to take focus, so it keeps focus in the chart where the reset button was.
       if (hadFocus) {
         tableRegionRef.current?.focus();
@@ -119,6 +133,7 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
     if (!plotBox || widthPx === 0) {
       return;
     }
+    forgetFocus();
     const plot = Plot.plot({
       height: heightPx,
       style: { background: 'transparent', color: palette.text, fontSize: '12px' },
@@ -157,13 +172,23 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
       plotHadFocusRef.current = plotBox.contains(document.activeElement);
       plot.remove();
     };
-  }, [palette, plotOptions, heightPx, widthPx, isTableShown, choiceLabels, isChosen]);
+  }, [palette, plotOptions, heightPx, widthPx, isTableShown, choiceLabels, isChosen, emptyMessage]);
 
   function choicePositionOf(target: EventTarget): number {
     const plotBox = plotBoxRef.current;
     const shape = target instanceof Element ? target.closest('[role="button"]') : null;
     // Shapes only get the button role when the drawing matched the labels, so a bare shape is never a choice.
     return plotBox && shape ? choiceShapes(plotBox).indexOf(shape) : -1;
+  }
+
+  /** Notes whether the plot has focus now, because an emptied chart removes it before the effect cleanup can look. */
+  function choose(position: number) {
+    if (!choices) {
+      return;
+    }
+    isFocusOwedRef.current = plotBoxRef.current?.contains(document.activeElement) ?? false;
+    activeChoiceLabelRef.current = choices.labels[position];
+    choices.onChoose(position);
   }
 
   function handleChoiceKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -175,8 +200,7 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
     }
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
-      activeChoiceLabelRef.current = choices.labels[position];
-      choices.onChoose(position);
+      choose(position);
       return;
     }
     const shapes = choiceShapes(plotBox);
@@ -190,25 +214,26 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
   }
 
   function handleReset() {
-    isFocusReturnedAfterResetRef.current = true;
+    isFocusOwedRef.current = true;
     choices?.reset?.onReset();
   }
 
   function handleChoiceClick(event: MouseEvent<HTMLDivElement>) {
     const position = choicePositionOf(event.target);
-    if (choices && position !== -1) {
-      activeChoiceLabelRef.current = choices.labels[position];
-      choices.onChoose(position);
+    if (position !== -1) {
+      choose(position);
     }
   }
 
   return (
-    <figure className="chart">
+    <figure className="chart" aria-labelledby={titleId}>
       <figcaption>
         <h2 id={titleId}>{title}</h2>
-        <p id={descriptionId} className="chart-description">
-          {description}
-        </p>
+        {emptyMessage === undefined && (
+          <p id={descriptionId} className="chart-description">
+            {description}
+          </p>
+        )}
         {controls}
         {choices?.reset && (
           <button type="button" className="chart-reset" onClick={handleReset}>
@@ -216,57 +241,65 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
           </button>
         )}
       </figcaption>
-      {isTableShown ? (
-        <div ref={tableRegionRef} className="chart-table-scroll" id={tableId} tabIndex={0} role="region" aria-labelledby={titleId}>
-          <table>
-            <caption className="visually-hidden">{title}</caption>
-            <thead>
-              <tr>
-                {table.columns.map((column) => (
-                  <th key={column} scope="col">
-                    {column}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {table.rows.map((row, rowPosition) => (
-                <tr key={rowPosition}>
-                  {row.map((cell, cellPosition) =>
-                    cellPosition === 0 ? (
-                      <th key={cellPosition} scope="row">
-                        {cell}
+      {emptyMessage === undefined ? (
+        <>
+          {isTableShown ? (
+            <div ref={tableRegionRef} className="chart-table-scroll" id={tableId} tabIndex={0} role="region" aria-labelledby={titleId}>
+              <table>
+                <caption className="visually-hidden">{title}</caption>
+                <thead>
+                  <tr>
+                    {table.columns.map((column) => (
+                      <th key={column} scope="col">
+                        {column}
                       </th>
-                    ) : (
-                      <td key={cellPosition}>{typeof cell === 'number' ? cell.toLocaleString('en') : cell}</td>
-                    ),
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {table.rows.map((row, rowPosition) => (
+                    <tr key={rowPosition}>
+                      {row.map((cell, cellPosition) =>
+                        cellPosition === 0 ? (
+                          <th key={cellPosition} scope="row">
+                            {cell}
+                          </th>
+                        ) : (
+                          <td key={cellPosition}>{typeof cell === 'number' ? cell.toLocaleString('en') : cell}</td>
+                        ),
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            // A role="img" box would make the choices inside it presentational, so a chart with choices is a group of buttons.
+            <div
+              ref={plotBoxRef}
+              className="chart-plot"
+              style={{ minHeight: heightPx }}
+              role={choices ? 'group' : 'img'}
+              aria-labelledby={titleId}
+              aria-describedby={descriptionId}
+              onClick={choices && handleChoiceClick}
+              onKeyDown={choices && handleChoiceKeyDown}
+            />
+          )}
+          <button
+            type="button"
+            className="link-button chart-toggle"
+            aria-controls={isTableShown ? tableId : undefined}
+            onClick={() => setIsTableShown((current) => !current)}
+          >
+            {isTableShown ? 'Show chart' : 'Show data table'}
+          </button>
+        </>
       ) : (
-        // A role="img" box would make the choices inside it presentational, so a chart with choices is a group of buttons.
-        <div
-          ref={plotBoxRef}
-          className="chart-plot"
-          style={{ minHeight: heightPx }}
-          role={choices ? 'group' : 'img'}
-          aria-labelledby={titleId}
-          aria-describedby={descriptionId}
-          onClick={choices && handleChoiceClick}
-          onKeyDown={choices && handleChoiceKeyDown}
-        />
+        <p ref={emptyMessageRef} tabIndex={-1}>
+          {emptyMessage}
+        </p>
       )}
-      <button
-        type="button"
-        className="link-button chart-toggle"
-        aria-controls={isTableShown ? tableId : undefined}
-        onClick={() => setIsTableShown((current) => !current)}
-      >
-        {isTableShown ? 'Show chart' : 'Show data table'}
-      </button>
     </figure>
   );
 }

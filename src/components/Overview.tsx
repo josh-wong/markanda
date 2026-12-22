@@ -53,13 +53,13 @@ function describeNoFolders(matchedCount: number): string {
   return matchedCount === 0 ? 'No notes match the filter.' : 'No matching note sits in a folder. Notes in the root are not counted.';
 }
 
-/** Says what the chart shows, or why it is empty. */
-function describeTopFolders(topFolders: FolderCount[], matchedCount: number): string {
+/** Says what the chart shows. Returns an empty string for no folders, where the chart shows its empty message instead. */
+function describeTopFolders(topFolders: FolderCount[]): string {
   const largest = topFolders[0];
-  if (largest) {
-    return `${largest.folder} holds the most notes, ${largest.noteCount.toLocaleString('en')}, of ${topFolders.length} top-level ${topFolders.length === 1 ? 'folder' : 'folders'} shown.`;
+  if (!largest) {
+    return '';
   }
-  return describeNoFolders(matchedCount);
+  return `${largest.folder} holds the most notes, ${largest.noteCount.toLocaleString('en')}, of ${topFolders.length} top-level ${topFolders.length === 1 ? 'folder' : 'folders'} shown.`;
 }
 
 function TopFoldersChart({ folderCounts, matchedCount }: { folderCounts: FolderCount[]; matchedCount: number }) {
@@ -101,10 +101,11 @@ function TopFoldersChart({ folderCounts, matchedCount }: { folderCounts: FolderC
   return (
     <Chart
       title="Notes per top-level folder"
-      description={describeTopFolders(topFolders, matchedCount)}
+      description={describeTopFolders(topFolders)}
       table={{ columns: ['Folder', 'Notes'], rows: topFolders.map(({ folder, noteCount }) => [folder, noteCount]) }}
       plotOptions={plotOptions}
       choices={choices}
+      emptyMessage={topFolders.length === 0 ? describeNoFolders(matchedCount) : undefined}
     />
   );
 }
