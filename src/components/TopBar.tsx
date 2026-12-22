@@ -59,7 +59,7 @@ export function TopBar() {
   const isAlreadyHome = activeTab === 'Overview';
 
   return (
-    <header className="top-bar">
+    <header className={openedFolder ? 'top-bar has-folder' : 'top-bar'}>
       <button
         type="button"
         className="app-title"

@@ -59,9 +59,9 @@ main {
   vertical-align: baseline;
 }
 
-/* The narrowest phones have no room for the mark beside five header buttons without a second row. */
+/* An open folder adds buttons, and the narrowest phones then have no room for the mark without a second row. */
 @media (max-width: 24rem) {
-  button.app-title .app-mark {
+  .top-bar.has-folder .app-mark {
     display: none;
   }
 }
