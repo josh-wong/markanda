@@ -95,3 +95,29 @@ test('Overview draws no folder chart when the filter matches no notes', async ()
   await expect.element(screen.getByText('No notes match the filter.').first()).toBeVisible();
   await expect.element(screen.getByText('Show data table')).not.toBeInTheDocument();
 });
+
+const MATCHES_NOTHING = { field: 'modified', from: '1900-01-01', to: '1900-12-31' } as const;
+
+test('Overview keeps the folder clear button when a held folder filter matches no notes', async () => {
+  await openTree({ 'folder/Note.md': LONG_BODY });
+  useAppStore.setState({ filter: { ...EMPTY_FILTER, folders: ['folder'], date: MATCHES_NOTHING } });
+  const screen = await render(<Overview />);
+
+  await screen.getByRole('button', { name: 'Clear folder filter' }).click();
+
+  await expect.element(screen.getByRole('button', { name: 'Clear folder filter' })).not.toBeInTheDocument();
+  expect(useAppStore.getState().filter.folders).toEqual([]);
+});
+
+test('Overview keeps the folder data table open and redraws the chart after a filter that matches no notes', async () => {
+  await openTree({ 'folder/Note.md': LONG_BODY });
+  const screen = await render(<Overview />);
+  await screen.getByText('Show data table').click();
+
+  useAppStore.setState({ filter: { ...EMPTY_FILTER, date: MATCHES_NOTHING } });
+  await expect.element(screen.getByText('Show chart')).not.toBeInTheDocument();
+  useAppStore.setState({ filter: EMPTY_FILTER });
+  await screen.getByText('Show chart').click();
+
+  await expect.element(screen.getByRole('figure', { name: 'Notes per top-level folder' }).getByRole('button', { name: 'Add folder folder to the filter' })).toBeVisible();
+});
