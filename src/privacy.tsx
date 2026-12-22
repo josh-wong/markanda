@@ -15,6 +15,7 @@ if (!footerRoot) {
   throw new Error('privacy.html is missing the #footer-root element.');
 }
 
+// public/theme-init.js already set these before first paint. This is the fallback if that script is blocked or fails to load.
 applyThemePreference(loadThemePreference(browserLocalStorage()));
 applyPalette(loadPalette(browserLocalStorage()));
 
