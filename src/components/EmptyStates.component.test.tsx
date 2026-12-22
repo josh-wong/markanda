@@ -1,5 +1,6 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
+import { userEvent } from 'vitest/browser';
 import { createIdleScan, useAppStore } from '../appStore';
 import { createMemoryCacheBackend } from '../caching/cacheBackend';
 import { NoteCache } from '../caching/noteCache';
@@ -133,4 +134,18 @@ test('Overview focuses a folder bar after the clear button redraws a chart that 
 
   const chart = screen.getByRole('figure', { name: 'Notes per top-level folder' });
   await expect.element(chart.getByRole('button', { name: 'Add folder b to the filter' })).toHaveFocus();
+});
+
+test('Overview focuses the empty message when choosing the last bar empties the folder chart', async () => {
+  await openTree({ 'a/Tagged.md': `---\ntags: [only-a]\n---\n${LONG_BODY}`, 'c/Note.md': LONG_BODY });
+  useAppStore.setState({ filter: { ...EMPTY_FILTER, folders: ['a', 'c'], tags: { mode: 'any', values: ['only-a'] } } });
+  const screen = await render(<Overview />);
+  const chart = screen.getByRole('figure', { name: 'Notes per top-level folder' });
+  const bar = chart.getByRole('button', { name: 'Add folder a to the filter' });
+  await expect.element(bar).toBeVisible();
+
+  (bar.element() as SVGElement).focus();
+  await userEvent.keyboard('{Enter}');
+
+  await expect.element(chart.getByText('No notes match the filter.')).toHaveFocus();
 });

@@ -88,7 +88,7 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
   const [widthPx, setWidthPx] = useState(0);
   const activeChoiceLabelRef = useRef<string | undefined>(undefined);
   const plotHadFocusRef = useRef(false);
-  const isFocusReturnedAfterResetRef = useRef(false);
+  const isFocusOwedRef = useRef(false);
   const tableRegionRef = useRef<HTMLDivElement>(null);
   const emptyMessageRef = useRef<HTMLParagraphElement>(null);
   const ids = useId();
@@ -108,12 +108,12 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
 
   useEffect(() => {
     const plotBox = plotBoxRef.current;
-    // Clearing the facet removes the reset button, which held focus, so the redraw gives it to the chart.
-    const hadFocus = plotHadFocusRef.current || isFocusReturnedAfterResetRef.current;
+    // A reset removes its button and a choice can remove the whole plot, both while holding focus.
+    const hadFocus = plotHadFocusRef.current || isFocusOwedRef.current;
     // Called once focus has somewhere to go, so a redraw that waits for the plot box width still has it.
     const forgetFocus = () => {
       plotHadFocusRef.current = false;
-      isFocusReturnedAfterResetRef.current = false;
+      isFocusOwedRef.current = false;
     };
     if (emptyMessage !== undefined) {
       forgetFocus();
@@ -181,6 +181,16 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
     return plotBox && shape ? choiceShapes(plotBox).indexOf(shape) : -1;
   }
 
+  /** Notes whether the plot has focus now, because an emptied chart removes it before the effect cleanup can look. */
+  function choose(position: number) {
+    if (!choices) {
+      return;
+    }
+    isFocusOwedRef.current = plotBoxRef.current?.contains(document.activeElement) ?? false;
+    activeChoiceLabelRef.current = choices.labels[position];
+    choices.onChoose(position);
+  }
+
   function handleChoiceKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const plotBox = plotBoxRef.current;
     const position = choicePositionOf(event.target);
@@ -190,8 +200,7 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
     }
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
-      activeChoiceLabelRef.current = choices.labels[position];
-      choices.onChoose(position);
+      choose(position);
       return;
     }
     const shapes = choiceShapes(plotBox);
@@ -205,15 +214,14 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
   }
 
   function handleReset() {
-    isFocusReturnedAfterResetRef.current = true;
+    isFocusOwedRef.current = true;
     choices?.reset?.onReset();
   }
 
   function handleChoiceClick(event: MouseEvent<HTMLDivElement>) {
     const position = choicePositionOf(event.target);
-    if (choices && position !== -1) {
-      activeChoiceLabelRef.current = choices.labels[position];
-      choices.onChoose(position);
+    if (position !== -1) {
+      choose(position);
     }
   }
 
