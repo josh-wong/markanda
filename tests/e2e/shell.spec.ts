@@ -227,7 +227,8 @@ test('the Settings drawer and the header pass axe in the light and the dark them
   }
 });
 
-for (const widthPx of [390, 360]) {
+// 385 px is the narrowest width that shows the mark beside the title, so it has the least room to spare.
+for (const widthPx of [390, 385, 375, 360]) {
   test(`the header controls stay on one row at ${widthPx} px and do not scroll sideways`, async ({ page }) => {
     await page.setViewportSize({ width: widthPx, height: 844 });
     await openObsidianFixture(page);
