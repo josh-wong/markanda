@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useAppStore } from '../appStore';
 
 /** The colours a chart needs, read from the theme's CSS tokens. */
 export interface ChartPalette {
@@ -23,8 +24,11 @@ function readPalette(): ChartPalette {
 /**
  * The tokens are `light-dark()` expressions, which `getPropertyValue` returns unresolved. Plot
  * writes them into SVG attributes, where the browser resolves them against `color-scheme`, so a
- * chart follows the theme without drawing again and the palette is read once.
+ * chart follows light and dark mode without drawing again. The colour theme changes the
+ * token values themselves, so the palette is read again when the colour theme changes.
  */
 export function useChartPalette(): ChartPalette {
-  return useMemo(() => readPalette(), []);
+  const colorTheme = useAppStore((state) => state.palette);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- colorTheme is a trigger, not an input of readPalette
+  return useMemo(() => readPalette(), [colorTheme]);
 }

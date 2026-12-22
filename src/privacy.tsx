@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { SiteFooter } from './components/SiteFooter';
 import { browserLocalStorage } from './ingestion/browserStorage';
+import { applyPalette, loadPalette } from './palette';
 import { applyThemePreference, loadThemePreference } from './theme';
 import './styles.css';
 
@@ -14,7 +15,9 @@ if (!footerRoot) {
   throw new Error('privacy.html is missing the #footer-root element.');
 }
 
+// public/theme-init.js already set these before first paint. This is the fallback if that script is blocked or fails to load.
 applyThemePreference(loadThemePreference(browserLocalStorage()));
+applyPalette(loadPalette(browserLocalStorage()));
 
 createRoot(footerRoot).render(
   <StrictMode>

@@ -15,7 +15,7 @@
 body {
   margin: 0;
   /* Explicit, so tools that cannot see the browser's themed canvas still read the page as dark. */
-  background: Canvas;
+  background: var(--page-background);
   color: CanvasText;
 }
 
@@ -29,9 +29,22 @@ main {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 1rem;
+  background: var(--header-background);
+  color: var(--on-header-color);
+}
+
+/* The page accent is the header colour in light mode, so a ring in it would vanish on the header. */
+.top-bar :focus-visible {
+  outline-color: var(--on-header-color);
+}
+
+/* The warning colour is tuned for the page, not for the coloured headers. Classic's header is the page surface, so it keeps the warning colour. */
+:root:not([data-palette='classic']) .top-bar .stale-count {
+  color: inherit;
 }
 
 .app-title {
+  color: inherit;
   font-size: 1.25rem;
   font-weight: 700;
 }
@@ -59,11 +72,6 @@ button.app-title[aria-disabled="true"] {
   border-radius: 0.5rem;
   color: inherit;
   text-decoration: none;
-}
-
-.icon-button[aria-pressed='true'] {
-  border-color: var(--accent-color);
-  color: var(--accent-color);
 }
 
 .icon-button:disabled {
@@ -182,19 +190,14 @@ button.app-title[aria-disabled="true"] {
 }
 
 .tab-list button[aria-current='page'] {
-  border-bottom-color: currentColor;
+  border-bottom-color: var(--accent-color);
   font-weight: 600;
 }
 
 :root {
   --border-color: color-mix(in srgb, currentColor 25%, transparent);
-  --accent-color: light-dark(#2457d6, #8fb0ff);
-  --on-accent-color: light-dark(#ffffff, #10131a);
-  --callout-background: light-dark(#eaf0ff, #1c2740);
   --warning-color: light-dark(#8a4b00, #ffc46b);
   --warning-background: light-dark(#fff4e0, #33260f);
-  --chip-background: light-dark(#e7eeff, #26335a);
-  --chip-color: light-dark(#1b3fa0, #c9d8ff);
 
   /* Okabe-Ito, the colour-blind-safe set, with the darkest hues lifted on the dark theme. */
   --chart-1: light-dark(#0072b2, #56b4e9);
@@ -204,6 +207,73 @@ button.app-title[aria-disabled="true"] {
   --chart-5: light-dark(#d55e00, #ff8c42);
   --chart-6: light-dark(#6b6b6b, #b5b5b5);
   --chart-text: light-dark(#1d1f23, #e6e8ec);
+}
+
+/*
+ * Colour themes. Each sets the same chrome tokens, and none touches --chart-1 to --chart-6.
+ * Petrol is the default, so it is also the :root set. The swatches in Settings reuse a theme's
+ * tokens through .palette-swatch, which keeps each theme's colours in one place.
+ */
+:root,
+:root[data-palette='petrol'],
+.palette-swatch[data-palette='petrol'] {
+  --page-background: light-dark(#f2f6f7, #0f1517);
+  --card-background: light-dark(#ffffff, #131c1f);
+  --header-background: light-dark(#0b4f5c, #0f2a30);
+  --on-header-color: light-dark(#ffffff, #e4f1f3);
+  --accent-color: light-dark(#0b4f5c, #7fd1dc);
+  --on-accent-color: light-dark(#ffffff, #0f1517);
+  --link-color: light-dark(#0b4f5c, #6bbcc8);
+  --callout-background: light-dark(#e2eef0, #172a2e);
+  --chip-background: light-dark(#dcebee, #1f3a40);
+  --chip-color: light-dark(#0b4f5c, #bfeaf0);
+  --chart-grid: light-dark(#d3dfe2, #2c3b3f);
+}
+
+:root[data-palette='slate'],
+.palette-swatch[data-palette='slate'] {
+  --page-background: light-dark(#f3f5f9, #11141a);
+  --card-background: light-dark(#ffffff, #181d27);
+  --header-background: light-dark(#1f2937, #171c27);
+  --on-header-color: light-dark(#ffffff, #e5e7eb);
+  --accent-color: light-dark(#1f2937, #e5e7eb);
+  --on-accent-color: light-dark(#ffffff, #11141a);
+  --link-color: light-dark(#1f2937, #bcc3d1);
+  --callout-background: light-dark(#e8ecf3, #1d222c);
+  --chip-background: light-dark(#e3e8f0, #272d3a);
+  --chip-color: light-dark(#1f2937, #d6dbe6);
+  --chart-grid: light-dark(#d5d9e0, #3a3f4b);
+}
+
+/* The dark page is lighter than the first prototype's, which lost its warmth. */
+:root[data-palette='paper'],
+.palette-swatch[data-palette='paper'] {
+  --page-background: light-dark(#faf6ee, #26211a);
+  --card-background: light-dark(#ffffff, #302a20);
+  --header-background: light-dark(#3b2f2a, #3d3322);
+  --on-header-color: light-dark(#fffaf0, #f3e8d2);
+  --accent-color: light-dark(#3b2f2a, #e9dcc6);
+  --on-accent-color: light-dark(#fffaf0, #26211a);
+  --link-color: light-dark(#3b2f2a, #d2c3a2);
+  --callout-background: light-dark(#f1e9d8, #3a3121);
+  --chip-background: light-dark(#eee3cc, #453a26);
+  --chip-color: light-dark(#4a3a22, #ecdcb8);
+  --chart-grid: light-dark(#e0d6c0, #4d4331);
+}
+
+/* Today's look: the browser's own surfaces and the blue accent. */
+:root[data-palette='classic'],
+.palette-swatch[data-palette='classic'] {
+  --page-background: Canvas;
+  --card-background: Canvas;
+  --header-background: Canvas;
+  --on-header-color: CanvasText;
+  --accent-color: light-dark(#2457d6, #8fb0ff);
+  --on-accent-color: light-dark(#ffffff, #10131a);
+  --link-color: light-dark(#2457d6, #8fb0ff);
+  --callout-background: light-dark(#eaf0ff, #1c2740);
+  --chip-background: light-dark(#e7eeff, #26335a);
+  --chip-color: light-dark(#1b3fa0, #c9d8ff);
   --chart-grid: light-dark(#d5d9e0, #3a3f4b);
 }
 
@@ -508,12 +578,12 @@ button {
 
 .link-button {
   border: 0;
-  color: var(--accent-color);
+  color: var(--link-color);
   text-decoration: underline;
 }
 
 a {
-  color: var(--accent-color);
+  color: var(--link-color);
 }
 
 .first-run {
@@ -586,6 +656,10 @@ main h1:has(+ .tab-summary) {
   border-radius: 0.75rem;
 }
 
+.panel {
+  background: var(--card-background);
+}
+
 .callout {
   background: var(--callout-background);
 }
@@ -607,7 +681,7 @@ dialog {
   padding: var(--dialog-padding);
   border: 1px solid var(--border-color);
   border-radius: 0.75rem;
-  background: Canvas;
+  background: var(--card-background);
   color: CanvasText;
 }
 
@@ -665,7 +739,7 @@ dialog textarea {
   gap: 1rem;
   margin: calc(-1 * var(--dialog-padding)) calc(-1 * var(--dialog-padding)) 1rem;
   padding: 1rem var(--dialog-padding) 0.5rem;
-  background: Canvas;
+  background: var(--card-background);
 }
 
 .dialog-header h2 {
@@ -706,6 +780,7 @@ dialog textarea {
   padding: 1rem 1.25rem;
   border: 1px solid var(--border-color);
   border-radius: 0.75rem;
+  background: var(--card-background);
 }
 
 .stat-card h2 {
@@ -879,7 +954,7 @@ dialog textarea {
   position: sticky;
   top: 0;
   z-index: 1;
-  background: Canvas;
+  background: var(--card-background);
 }
 
 .numeric-cell {
@@ -1441,6 +1516,18 @@ dialog .consent-panel {
   gap: 0.25rem;
 }
 
+.palette-swatch {
+  /* The header band over the page colour, each from the theme's own tokens. */
+  display: inline-block;
+  flex: none;
+  box-sizing: border-box;
+  inline-size: 2.5rem;
+  block-size: 1.5rem;
+  border: 1px solid var(--border-color);
+  border-radius: 0.25rem;
+  background: linear-gradient(var(--header-background) 0 40%, var(--page-background) 40%);
+}
+
 .settings-drawer .checkbox-label {
   flex-direction: row;
   align-items: center;
@@ -1456,7 +1543,7 @@ dialog .consent-panel {
   padding: 0.5rem;
   border: 1px solid var(--border-color);
   border-radius: 0.375rem;
-  background: Canvas;
+  background: var(--card-background);
   color: inherit;
   font: inherit;
 }
@@ -1468,6 +1555,7 @@ dialog .consent-panel {
 
 .settings-drawer input[type='radio'],
 .settings-drawer input[type='checkbox'] {
+  accent-color: var(--accent-color);
   inline-size: 1.25rem;
   block-size: 1.25rem;
 }

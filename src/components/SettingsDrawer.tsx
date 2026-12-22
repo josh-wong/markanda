@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAppStore } from '../appStore';
 import type { ScanSettings } from '../ingestion/scanSettings';
+import type { Palette } from '../palette';
 import type { ThemePreference } from '../theme';
 import { DialogHeader } from './DialogHeader';
 
@@ -8,6 +9,13 @@ const THEME_CHOICES: { preference: ThemePreference; label: string }[] = [
   { preference: 'system', label: 'System' },
   { preference: 'light', label: 'Light' },
   { preference: 'dark', label: 'Dark' },
+];
+
+const PALETTE_CHOICES: { palette: Palette; label: string }[] = [
+  { palette: 'petrol', label: 'Petrol' },
+  { palette: 'slate', label: 'Slate' },
+  { palette: 'paper', label: 'Paper' },
+  { palette: 'classic', label: 'Classic' },
 ];
 
 /**
@@ -22,6 +30,8 @@ export function SettingsDrawer() {
   const clearCache = useAppStore((state) => state.clearCache);
   const themePreference = useAppStore((state) => state.themePreference);
   const setThemePreference = useAppStore((state) => state.setThemePreference);
+  const palette = useAppStore((state) => state.palette);
+  const setPalette = useAppStore((state) => state.setPalette);
   const [draft, setDraft] = useState(scanSettings);
   const [cacheStatus, setCacheStatus] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -94,6 +104,24 @@ export function SettingsDrawer() {
           </label>
         ))}
         <p className="hint">Theme changes apply at once and are not undone by Cancel. System follows your device. The header button pins light or dark; choose System here to follow your device again.</p>
+      </fieldset>
+      <fieldset>
+        <legend>
+          <h3>Color theme</h3>
+        </legend>
+        {PALETTE_CHOICES.map((choice) => (
+          <label key={choice.palette} className="checkbox-label">
+            <input
+              type="radio"
+              name="palette"
+              checked={palette === choice.palette}
+              onChange={() => setPalette(choice.palette)}
+            />
+            <span className="palette-swatch" data-palette={choice.palette} aria-hidden="true" />
+            {choice.label}
+          </label>
+        ))}
+        <p className="hint">Color themes change the header, page, cards and chart grid lines, and work in light and dark mode. Chart data colors stay the same. Like Theme, a color theme applies at once and is not undone by Cancel.</p>
       </fieldset>
 
       <form onSubmit={saveAndClose}>

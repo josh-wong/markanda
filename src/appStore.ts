@@ -29,6 +29,7 @@ import {
   type BatchParser,
 } from './parsing/workerPool';
 import type { TabName } from './tabs';
+import { applyPalette, loadPalette, savePalette, type Palette } from './palette';
 import { applyThemePreference, loadThemePreference, saveThemePreference, type ThemePreference } from './theme';
 
 export interface OpenedFolder {
@@ -149,6 +150,8 @@ interface AppState {
   retryPhraseBuild: () => void;
   themePreference: ThemePreference;
   setThemePreference: (preference: ThemePreference) => void;
+  palette: Palette;
+  setPalette: (palette: Palette) => void;
   /** True while the settings drawer is open over the views. */
   isSettingsOpen: boolean;
   setSettingsOpen: (isSettingsOpen: boolean) => void;
@@ -283,6 +286,14 @@ export const useAppStore = create<AppState>((set, get) => ({
     track({ name: 'feature_used', feature: 'theme' });
     set({ themePreference: preference });
     applyThemePreference(preference);
+  },
+  palette: loadPalette(browserLocalStorage()),
+  // Applies at once and has no analytics event, so the choice never reaches Google.
+  setPalette: (palette) => {
+    savePalette(browserLocalStorage(), palette);
+    applyPalette(palette);
+    // After the attribute changes, so charts that re-read the tokens on this update see the new theme.
+    set({ palette });
   },
 
   isSettingsOpen: false,
