@@ -122,6 +122,19 @@ test.describe('on a folder whose files all share one modified time', () => {
     await expect(panel.getByRole('button', { name: 'Show data table' })).toHaveCount(0);
   });
 
+  test('opening the copied dates explanation leaves the toggle where it was', async ({ page }) => {
+    await page.goto('/');
+    await page.getByLabel('Folder input').setInputFiles(folder);
+    await page.getByRole('button', { name: 'Time', exact: true }).click();
+    const toggle = page.getByRole('region', { name: 'File dates look copied' }).locator('summary');
+    const closedBox = await toggle.boundingBox();
+
+    await toggle.click();
+
+    const openBox = await toggle.boundingBox();
+    expect({ x: openBox?.x, y: openBox?.y }).toEqual({ x: closedBox?.x, y: closedBox?.y });
+  });
+
   test('the copied dates toggle is a full-size tap target and nothing scrolls sideways at 390 px', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
     await page.goto('/');
