@@ -283,7 +283,20 @@ function describeModifiedChart(modifiedByMonth: readonly ModifiedPeriodCount[]):
   return `Notes were last modified from ${formatMonth(first.period)} to ${formatMonth(last.period)}. The busiest month is ${formatMonth(busiest.period)}, with ${pluralNotes(busiest.noteCount)}.`;
 }
 
-function ModifiedChart({ modifiedByMonth }: { modifiedByMonth: ModifiedPeriodCount[] }) {
+/** Stands in for a chart that would be one bar. The sentence holds the month and the count, so nothing the chart showed is lost. */
+function SingleMonthModified({ period, noteCount, hasSharedFileTime }: { period: string; noteCount: number; hasSharedFileTime: boolean }) {
+  return (
+    <section className="panel" aria-labelledby="modified-single-month-title">
+      <h2 id="modified-single-month-title">Notes by month last modified</h2>
+      <p>
+        Every note ({formatCount(noteCount)}) was last modified in {formatMonth(period)}, so there is no spread to chart.
+        {hasSharedFileTime && ' The file dates look copied, as the warning above explains.'}
+      </p>
+    </section>
+  );
+}
+
+function ModifiedChart({ modifiedByMonth, hasSharedFileTime }: { modifiedByMonth: ModifiedPeriodCount[]; hasSharedFileTime: boolean }) {
   const bars = useMemo(
     () => modifiedByMonth.map((period) => ({ monthStart: monthStartOf(period.period), noteCount: period.noteCount })),
     [modifiedByMonth],
@@ -305,6 +318,10 @@ function ModifiedChart({ modifiedByMonth }: { modifiedByMonth: ModifiedPeriodCou
 
   const choices = useMonthChoices(bars, 'modified');
 
+  const [onlyMonth] = modifiedByMonth;
+  if (onlyMonth && modifiedByMonth.length === 1) {
+    return <SingleMonthModified period={onlyMonth.period} noteCount={onlyMonth.noteCount} hasSharedFileTime={hasSharedFileTime} />;
+  }
   return (
     <Chart
       title="Notes by month last modified"
@@ -528,7 +545,7 @@ export function Time() {
       {summary.sharedFileTime && <SharedFileTimeWarning shared={summary.sharedFileTime} noteCount={summary.noteCount} />}
       <CreatedChart createdByMonth={summary.createdByMonth} includeFileDates={includeFileDates} />
       <ActivityHeatmap createdByDay={summary.createdByDay} />
-      <ModifiedChart modifiedByMonth={summary.modifiedByMonth} />
+      <ModifiedChart modifiedByMonth={summary.modifiedByMonth} hasSharedFileTime={summary.sharedFileTime !== null} />
       <div className="time-lists">
         <NoteList
           title="Oldest notes"
