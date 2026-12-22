@@ -256,3 +256,42 @@ test('the folder chip stays inside the viewport at 360 px while a scan is stale 
   expect(chipRightPx).toBeLessThanOrEqual(360);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
+
+test('the color theme chosen in Settings applies at once and survives a reload', async ({ page }) => {
+  await openObsidianFixture(page);
+  await expect(page.locator('html')).toHaveAttribute('data-palette', 'petrol');
+  await page.getByRole('button', { name: 'Settings' }).click();
+
+  await page.getByRole('group', { name: 'Color theme' }).getByRole('radio', { name: 'Paper' }).check();
+  await expect(page.locator('html')).toHaveAttribute('data-palette', 'paper');
+  await page.reload();
+
+  await expect(page.locator('html')).toHaveAttribute('data-palette', 'paper');
+});
+
+test('every color theme passes axe in the light and the dark theme', async ({ page }) => {
+  await openObsidianFixture(page);
+  await expect(page.getByRole('group', { name: 'Notes per top-level folder' })).toBeVisible();
+
+  for (const palette of ['petrol', 'slate', 'paper', 'classic']) {
+    await page.evaluate((name) => (document.documentElement.dataset.palette = name), palette);
+    for (const themeName of ['Light', 'Dark'] as const) {
+      await pickTheme(page, themeName);
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(violations, `${palette} ${themeName}`).toEqual([]);
+    }
+  }
+});
+
+test('the saved color theme and scheme are on the page before the app bundle runs', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('markanda.palette', 'paper');
+    localStorage.setItem('markanda.theme', 'dark');
+  });
+  await page.route('**/assets/*.js', (route) => route.abort());
+
+  await page.goto('/');
+
+  await expect(page.locator('html')).toHaveAttribute('data-palette', 'paper');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+});

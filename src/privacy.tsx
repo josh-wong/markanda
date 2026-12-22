@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { SiteFooter } from './components/SiteFooter';
 import { browserLocalStorage } from './ingestion/browserStorage';
+import { applyPalette, loadPalette } from './palette';
 import { applyThemePreference, loadThemePreference } from './theme';
 import './styles.css';
 
@@ -15,6 +16,7 @@ if (!footerRoot) {
 }
 
 applyThemePreference(loadThemePreference(browserLocalStorage()));
+applyPalette(loadPalette(browserLocalStorage()));
 
 createRoot(footerRoot).render(
   <StrictMode>
