@@ -284,19 +284,43 @@ function describeModifiedChart(modifiedByMonth: readonly ModifiedPeriodCount[]):
 }
 
 /** Stands in for a chart that would be one bar. The sentence holds the month and the count, so nothing the chart showed is lost. */
-function SingleMonthModified({ period, noteCount, hasSharedFileTime }: { period: string; noteCount: number; hasSharedFileTime: boolean }) {
+function SingleMonthModified({
+  period,
+  noteCount,
+  matchedNoteCount,
+  hasSharedFileTime,
+}: {
+  period: string;
+  noteCount: number;
+  matchedNoteCount: number;
+  hasSharedFileTime: boolean;
+}) {
+  const lastModified =
+    noteCount === matchedNoteCount
+      ? `Every note (${formatCount(noteCount)}) was last modified in ${formatMonth(period)}`
+      : `${formatCount(noteCount)} of ${pluralNotes(matchedNoteCount)} have a modified time, and all were last modified in ${formatMonth(period)}`;
   return (
     <section className="panel" aria-labelledby="modified-single-month-title">
       <h2 id="modified-single-month-title">Notes by month last modified</h2>
       <p>
-        Every note ({formatCount(noteCount)}) was last modified in {formatMonth(period)}, so there is no spread to chart.
+        {lastModified}, so there is no spread to chart.
         {hasSharedFileTime && ' The file dates look copied, as the warning above explains.'}
       </p>
     </section>
   );
 }
 
-function ModifiedChart({ modifiedByMonth, hasSharedFileTime }: { modifiedByMonth: ModifiedPeriodCount[]; hasSharedFileTime: boolean }) {
+function ModifiedChart({
+  modifiedByMonth,
+  matchedNoteCount,
+  hasSharedFileTime,
+}: {
+  modifiedByMonth: ModifiedPeriodCount[];
+  matchedNoteCount: number;
+  hasSharedFileTime: boolean;
+}) {
+  // The chart holds the button that clears this filter, so it stays while the filter narrows the data to one month.
+  const modifiedFilterHeld = useAppStore((state) => state.filter.date?.field === 'modified');
   const bars = useMemo(
     () => modifiedByMonth.map((period) => ({ monthStart: monthStartOf(period.period), noteCount: period.noteCount })),
     [modifiedByMonth],
@@ -319,8 +343,15 @@ function ModifiedChart({ modifiedByMonth, hasSharedFileTime }: { modifiedByMonth
   const choices = useMonthChoices(bars, 'modified');
 
   const [onlyMonth] = modifiedByMonth;
-  if (onlyMonth && modifiedByMonth.length === 1) {
-    return <SingleMonthModified period={onlyMonth.period} noteCount={onlyMonth.noteCount} hasSharedFileTime={hasSharedFileTime} />;
+  if (onlyMonth && modifiedByMonth.length === 1 && !modifiedFilterHeld) {
+    return (
+      <SingleMonthModified
+        period={onlyMonth.period}
+        noteCount={onlyMonth.noteCount}
+        matchedNoteCount={matchedNoteCount}
+        hasSharedFileTime={hasSharedFileTime}
+      />
+    );
   }
   return (
     <Chart
@@ -382,11 +413,13 @@ function describeHeatmap(cells: readonly HeatmapCell[], year: number): string {
   return `${pluralNotes(total)} with a reliable created date were created on ${days} in ${year}. The busiest day is ${busiest.day}, with ${pluralNotes(busiest.noteCount)}. File dates are never drawn here.`;
 }
 
-/**
- * Reliable created dates only, whatever the file-dates toggle says: a copy puts every file date on
- * one day, which would make that cell the only one anybody could see.
- */
-const LEGEND_SHADE_OPACITIES = [0.25, 0.5, 0.75, 1];
+const HEATMAP_OPACITY_RANGE: [number, number] = [0.25, 1];
+const LEGEND_SWATCH_COUNT = 4;
+const [LEGEND_LIGHTEST, LEGEND_DARKEST] = HEATMAP_OPACITY_RANGE;
+const LEGEND_SHADE_OPACITIES = Array.from(
+  { length: LEGEND_SWATCH_COUNT },
+  (_, step) => LEGEND_LIGHTEST + ((LEGEND_DARKEST - LEGEND_LIGHTEST) * step) / (LEGEND_SWATCH_COUNT - 1),
+);
 
 /** Explains the heatmap's shades: the same opacity range the cells use, with the busiest day as the top of the scale. */
 function HeatmapLegend({ busiestDayCount }: { busiestDayCount: number }) {
@@ -403,6 +436,10 @@ function HeatmapLegend({ busiestDayCount }: { busiestDayCount: number }) {
   );
 }
 
+/**
+ * Reliable created dates only, whatever the file-dates toggle says: a copy puts every file date on
+ * one day, which would make that cell the only one anybody could see.
+ */
 function ActivityHeatmap({ createdByDay }: { createdByDay: CreatedPeriodCount[] }) {
   const countsByDay = useMemo(
     () => new Map(createdByDay.filter((period) => period.reliableCount > 0).map((period) => [period.period, period.reliableCount])),
@@ -444,7 +481,7 @@ function ActivityHeatmap({ createdByDay }: { createdByDay: CreatedPeriodCount[] 
         padding: 0,
         x: { axis: 'top', label: null, tickSize: 0, ticks: [...labels.keys()], tickFormat: (week: number) => labels.get(week) ?? '' },
         y: { label: null, tickSize: 0, ticks: LABELLED_WEEKDAYS, tickFormat: (weekday: number) => WEEKDAY_LABELS[weekday] ?? '' },
-        opacity: { domain: [0, largestDay], range: [0.25, 1] },
+        opacity: { domain: [0, largestDay], range: HEATMAP_OPACITY_RANGE },
         marks: [
           Plot.cell(cells, { x: 'week', y: 'weekday', fill: palette.grid, inset: 1 }),
           Plot.cell(activeCells, { x: 'week', y: 'weekday', fill: palette.series[0], fillOpacity: 'noteCount', inset: 1, className: CHART_CHOICE_CLASS }),
@@ -545,7 +582,7 @@ export function Time() {
       {summary.sharedFileTime && <SharedFileTimeWarning shared={summary.sharedFileTime} noteCount={summary.noteCount} />}
       <CreatedChart createdByMonth={summary.createdByMonth} includeFileDates={includeFileDates} />
       <ActivityHeatmap createdByDay={summary.createdByDay} />
-      <ModifiedChart modifiedByMonth={summary.modifiedByMonth} hasSharedFileTime={summary.sharedFileTime !== null} />
+      <ModifiedChart modifiedByMonth={summary.modifiedByMonth} matchedNoteCount={summary.noteCount} hasSharedFileTime={summary.sharedFileTime !== null} />
       <div className="time-lists">
         <NoteList
           title="Oldest notes"
