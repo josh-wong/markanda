@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { openFixtureThroughFolderInput } from './openFolder';
 
@@ -332,4 +333,32 @@ test('the privacy notice loads no Google code, even with analytics allowed, and 
   await page.waitForTimeout(2000);
   expect(requests.map((request) => request.url)).toEqual([]);
   await expect(gtagScripts(page)).toHaveCount(0);
+});
+
+test('the privacy notice passes axe in every color theme and scheme', async ({ page }) => {
+  await page.goto('/privacy.html');
+  await expect(page.getByRole('heading', { name: 'Privacy notice', level: 1 })).toBeVisible();
+
+  for (const palette of ['petrol', 'slate', 'paper', 'classic']) {
+    for (const scheme of ['light', 'dark']) {
+      await page.evaluate(
+        ([paletteName, schemeName]) => {
+          document.documentElement.dataset.palette = paletteName;
+          document.documentElement.dataset.theme = schemeName;
+        },
+        [palette, scheme],
+      );
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(violations, `${palette} ${scheme}`).toEqual([]);
+
+      // Axe files light-dark() colours under "incomplete", so it cannot see a title drawn in its own background colour.
+      const { titleColor, headerBackground } = await page.evaluate(() => {
+        const title = document.querySelector('.app-title');
+        const header = title?.closest('header');
+        if (!title || !header) throw new Error('The privacy notice has no header title.');
+        return { titleColor: getComputedStyle(title).color, headerBackground: getComputedStyle(header).backgroundColor };
+      });
+      expect(titleColor, `${palette} ${scheme}`).not.toBe(headerBackground);
+    }
+  }
 });
