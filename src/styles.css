@@ -191,7 +191,6 @@ button.app-title[aria-disabled="true"] {
 
 .tab-list button[aria-current='page'] {
   border-bottom-color: var(--accent-color);
-  font-weight: 600;
 }
 
 :root {
@@ -1254,6 +1253,25 @@ dialog .consent-panel {
   font-size: 0.8125rem;
 }
 
+.heatmap-legend {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
+  font-size: 0.8125rem;
+}
+
+.heatmap-legend-swatches {
+  display: flex;
+  gap: 2px;
+}
+
+.heatmap-legend-swatches span {
+  width: 1rem;
+  height: 1rem;
+  background: var(--chart-1);
+}
+
 .time-lists {
   display: flex;
   flex-wrap: wrap;
@@ -1307,6 +1325,11 @@ dialog .consent-panel {
   margin-top: 0.75rem;
   border-collapse: collapse;
   font-size: 0.8125rem;
+}
+
+/* Past this width the count columns drift far from the word and rows stop reading as rows. */
+.word-table {
+  max-width: 40rem;
 }
 
 .word-table th,
@@ -1369,14 +1392,22 @@ dialog .consent-panel {
   white-space: nowrap;
 }
 
-.link-list {
+.link-list,
+.panel .link-list {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
   font-size: 0.8125rem;
+}
+
+/* Without this a name takes the page-wide button padding, which indents it and spaces the rows 2.5rem apart. */
+.link-list .link-button {
+  min-height: 2rem;
+  padding: 0;
+  text-align: left;
 }
 
 .link-table th.heading-level-row {

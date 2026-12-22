@@ -60,6 +60,7 @@ export function Content() {
   }
   const taskCount = summary.openTaskCount + summary.doneTaskCount;
   const headingCount = summary.headingCounts.reduce((sum, count) => sum + count, 0);
+  const hasStructure = summary.imageCount + summary.tableCount + headingCount > 0;
   return (
     <>
       <LinkPanel
@@ -95,7 +96,9 @@ export function Content() {
       {summary.codeLanguages.length > 0 ? (
         <CodeLanguagesChart codeLanguages={summary.codeLanguages} codeBlockCount={summary.codeBlockCount} />
       ) : (
-        <p className="hint">{describeCodeLanguages(summary.codeLanguages, summary.codeBlockCount)}</p>
+        <LinkPanel id="code-languages-title" title="Code blocks by language" hint="Fenced code blocks that name a language.">
+          <p>{describeCodeLanguages(summary.codeLanguages, summary.codeBlockCount)}</p>
+        </LinkPanel>
       )}
       <MoreRows total={summary.languageCount} shown={summary.codeLanguages.length} limit={SHOWN_CODE_LANGUAGES} />
       <LinkPanel
@@ -103,38 +106,50 @@ export function Content() {
         title="Images, tables and headings"
         hint="Counted in the matching notes."
       >
-        <table className="link-table">
-          <caption className="visually-hidden">Images, tables and headings</caption>
-          <thead>
-            <tr>
-              <th scope="col">Item</th>
-              <th scope="col" className="numeric-cell">Count</th>
-              <th scope="col" className="numeric-cell">Notes</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <th scope="row">Images</th>
-              <td className="numeric-cell">{formatCount(summary.imageCount)}</td>
-              <td className="numeric-cell">{formatCount(summary.noteWithImageCount)}</td>
-            </tr>
-            <tr>
-              <th scope="row">Tables</th>
-              <td className="numeric-cell">{formatCount(summary.tableCount)}</td>
-              <td className="numeric-cell">{formatCount(summary.noteWithTableCount)}</td>
-            </tr>
-            <tr>
-              <th scope="row">Headings</th>
-              <td className="numeric-cell" colSpan={2}>{formatCount(headingCount)}</td>
-            </tr>
-            {summary.headingCounts.map((count, levelIndex) => (
-              <tr key={levelIndex}>
-                <th scope="row" className="heading-level-row">Heading level {levelIndex + 1}</th>
-                <td className="numeric-cell" colSpan={2}>{formatCount(count)}</td>
+        {hasStructure ? (
+          <table className="link-table">
+            <caption className="visually-hidden">Images, tables and headings</caption>
+            <thead>
+              <tr>
+                <th scope="col">Item</th>
+                <th scope="col" className="numeric-cell">Count</th>
+                <th scope="col" className="numeric-cell">Notes</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {summary.imageCount > 0 && (
+                <tr>
+                  <th scope="row">Images</th>
+                  <td className="numeric-cell">{formatCount(summary.imageCount)}</td>
+                  <td className="numeric-cell">{formatCount(summary.noteWithImageCount)}</td>
+                </tr>
+              )}
+              {summary.tableCount > 0 && (
+                <tr>
+                  <th scope="row">Tables</th>
+                  <td className="numeric-cell">{formatCount(summary.tableCount)}</td>
+                  <td className="numeric-cell">{formatCount(summary.noteWithTableCount)}</td>
+                </tr>
+              )}
+              {headingCount > 0 && (
+                <tr>
+                  <th scope="row">Headings</th>
+                  <td className="numeric-cell" colSpan={2}>{formatCount(headingCount)}</td>
+                </tr>
+              )}
+              {summary.headingCounts.map((count, levelIndex) =>
+                count > 0 ? (
+                  <tr key={levelIndex}>
+                    <th scope="row" className="heading-level-row">Heading level {levelIndex + 1}</th>
+                    <td className="numeric-cell" colSpan={2}>{formatCount(count)}</td>
+                  </tr>
+                ) : null,
+              )}
+            </tbody>
+          </table>
+        ) : (
+          <p>No matching note has an image, a table or a heading.</p>
+        )}
       </LinkPanel>
     </>
   );

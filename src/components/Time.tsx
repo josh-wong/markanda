@@ -369,6 +369,23 @@ function describeHeatmap(cells: readonly HeatmapCell[], year: number): string {
  * Reliable created dates only, whatever the file-dates toggle says: a copy puts every file date on
  * one day, which would make that cell the only one anybody could see.
  */
+const LEGEND_SHADE_OPACITIES = [0.25, 0.5, 0.75, 1];
+
+/** Explains the heatmap's shades: the same opacity range the cells use, with the busiest day as the top of the scale. */
+function HeatmapLegend({ busiestDayCount }: { busiestDayCount: number }) {
+  return (
+    <p className="heatmap-legend">
+      <span>Fewer</span>
+      <span className="heatmap-legend-swatches" aria-hidden="true">
+        {LEGEND_SHADE_OPACITIES.map((opacity) => (
+          <span key={opacity} style={{ opacity }} />
+        ))}
+      </span>
+      <span>More (up to {pluralNotes(busiestDayCount)} a day)</span>
+    </p>
+  );
+}
+
 function ActivityHeatmap({ createdByDay }: { createdByDay: CreatedPeriodCount[] }) {
   const countsByDay = useMemo(
     () => new Map(createdByDay.filter((period) => period.reliableCount > 0).map((period) => [period.period, period.reliableCount])),
@@ -435,6 +452,13 @@ function ActivityHeatmap({ createdByDay }: { createdByDay: CreatedPeriodCount[] 
       </select>
     </label>
   );
+  const busiestDayCount = Math.max(1, ...cells.map((cell) => cell.noteCount));
+  const controls = (
+    <>
+      {yearPicker}
+      <HeatmapLegend busiestDayCount={busiestDayCount} />
+    </>
+  );
   return (
     <Chart
       title={`Notes created per day in ${year}`}
@@ -443,7 +467,7 @@ function ActivityHeatmap({ createdByDay }: { createdByDay: CreatedPeriodCount[] 
       plotOptions={plotOptions}
       heightPx={HEATMAP_HEIGHT_PX}
       choices={choices}
-      controls={yearPicker}
+      controls={controls}
     />
   );
 }
