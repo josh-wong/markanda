@@ -49,9 +49,26 @@ main {
   font-weight: 700;
 }
 
+/* As tall as a capital letter and inline, so it rests on the same baseline as the name. */
+.app-mark {
+  height: 1cap;
+  aspect-ratio: 25.6 / 12.7;
+  margin-inline-end: 0.4em;
+  vertical-align: baseline;
+}
+
+/* The narrowest phones have no room for the mark beside five header buttons without a second row. */
+@media (max-width: 23rem) {
+  .app-mark {
+    display: none;
+  }
+}
+
 button.app-title {
   padding: 0 0.5rem;
   border: 0;
+  /* Centers the text on a whole pixel, so the name and the mark round to the same baseline. */
+  line-height: 1.2;
 }
 
 button.app-title[aria-disabled="true"] {

@@ -37,3 +37,20 @@ test('a finished scan hides the opened line', async ({ page }) => {
   await expect(page.getByRole('status').filter({ hasText: /^4 of 4 notes match$/ })).toBeVisible();
   await expect(page.getByText(/^Opened plain: /)).toHaveCount(0);
 });
+
+test('the page links an SVG favicon that the server returns, with no failing request', async ({ page }) => {
+  const failedUrls: string[] = [];
+  page.on('response', (response) => {
+    if (response.status() >= 400) {
+      failedUrls.push(response.url());
+    }
+  });
+  await page.goto('/');
+
+  const iconUrl = await page.locator('link[rel="icon"]').evaluate((link: HTMLLinkElement) => link.href);
+  const icon = await page.request.get(iconUrl);
+
+  expect(icon.status()).toBe(200);
+  expect(icon.headers()['content-type']).toContain('image/svg+xml');
+  expect(failedUrls).toEqual([]);
+});

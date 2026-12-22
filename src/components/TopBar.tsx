@@ -1,7 +1,7 @@
 import { useAppStore, type ScanState } from '../appStore';
 import { SOURCE_URL } from '../siteLinks';
 import { effectiveColorScheme, oppositeColorScheme } from '../theme';
-import { FolderIcon, GearIcon, GitHubIcon, MoonIcon, RefreshIcon, SunIcon } from './icons';
+import { AppMarkIcon, FolderIcon, GearIcon, GitHubIcon, MoonIcon, RefreshIcon, SunIcon } from './icons';
 import { useFolderChooser } from './useFolderChooser';
 import { useSystemScheme } from './useSystemScheme';
 
@@ -74,6 +74,7 @@ export function TopBar() {
           selectTab('Overview');
         }}
       >
+        <AppMarkIcon />
         Markanda
       </button>
       {openedFolder && (
