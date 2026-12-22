@@ -38,8 +38,8 @@ main {
   outline-color: var(--on-header-color);
 }
 
-/* The notice's own words say it is out of date, so the header does not need the warning colour, which is tuned for the page. */
-.top-bar .stale-count {
+/* The warning colour is tuned for the page, not for the coloured headers. Classic's header is the page surface, so it keeps the warning colour. */
+:root:not([data-palette='classic']) .top-bar .stale-count {
   color: inherit;
 }
 
