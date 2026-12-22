@@ -1230,7 +1230,8 @@ dialog .consent-panel {
 }
 
 .warning-callout h2 {
-  margin: 0;
+  /* Room for the summary's focus ring. */
+  margin: 0 0 0.25rem;
 }
 
 .warning-callout summary,
