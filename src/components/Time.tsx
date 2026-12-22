@@ -321,6 +321,21 @@ function ModifiedChart({
 }) {
   // The chart holds the button that clears this filter, so it stays while the filter narrows the data to one month.
   const modifiedFilterHeld = useAppStore((state) => state.filter.date?.field === 'modified');
+  const [onlyMonth] = modifiedByMonth;
+  if (onlyMonth && modifiedByMonth.length === 1 && !modifiedFilterHeld) {
+    return (
+      <SingleMonthModified
+        period={onlyMonth.period}
+        noteCount={onlyMonth.noteCount}
+        matchedNoteCount={matchedNoteCount}
+        hasSharedFileTime={hasSharedFileTime}
+      />
+    );
+  }
+  return <ModifiedBarChart modifiedByMonth={modifiedByMonth} />;
+}
+
+function ModifiedBarChart({ modifiedByMonth }: { modifiedByMonth: ModifiedPeriodCount[] }) {
   const bars = useMemo(
     () => modifiedByMonth.map((period) => ({ monthStart: monthStartOf(period.period), noteCount: period.noteCount })),
     [modifiedByMonth],
@@ -342,17 +357,6 @@ function ModifiedChart({
 
   const choices = useMonthChoices(bars, 'modified');
 
-  const [onlyMonth] = modifiedByMonth;
-  if (onlyMonth && modifiedByMonth.length === 1 && !modifiedFilterHeld) {
-    return (
-      <SingleMonthModified
-        period={onlyMonth.period}
-        noteCount={onlyMonth.noteCount}
-        matchedNoteCount={matchedNoteCount}
-        hasSharedFileTime={hasSharedFileTime}
-      />
-    );
-  }
   return (
     <Chart
       title="Notes by month last modified"
@@ -421,7 +425,7 @@ const LEGEND_SHADE_OPACITIES = Array.from(
   (_, step) => LEGEND_LIGHTEST + ((LEGEND_DARKEST - LEGEND_LIGHTEST) * step) / (LEGEND_SWATCH_COUNT - 1),
 );
 
-/** Explains the heatmap's shades: the same opacity range the cells use, with the busiest day as the top of the scale. */
+/** Explains the heatmap's shades: the same opacity range the cells use, with the busiest day as the top of the scale. The swatches sit on the page background and the cells on the chart's grid fill, so the match is close, not exact. */
 function HeatmapLegend({ busiestDayCount }: { busiestDayCount: number }) {
   return (
     <p className="heatmap-legend">
