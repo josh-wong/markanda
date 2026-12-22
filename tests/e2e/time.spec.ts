@@ -111,6 +111,17 @@ test.describe('on a folder whose files all share one modified time', () => {
     await expect(explanation).toBeHidden();
   });
 
+  test('the last modified chart becomes one sentence that points to the copied dates warning', async ({ page }) => {
+    await page.goto('/');
+    await page.getByLabel('Folder input').setInputFiles(folder);
+    await page.getByRole('button', { name: 'Time', exact: true }).click();
+
+    const panel = page.getByRole('region', { name: 'Notes by month last modified' });
+    await expect(panel).toContainText(`Every note (${COPIED_NOTE_COUNT}) was last modified in June 2026, so there is no spread to chart.`);
+    await expect(panel).toContainText('The file dates look copied');
+    await expect(panel.getByRole('button', { name: 'Show data table' })).toHaveCount(0);
+  });
+
   test('the copied dates toggle is a full-size tap target and nothing scrolls sideways at 390 px', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
     await page.goto('/');

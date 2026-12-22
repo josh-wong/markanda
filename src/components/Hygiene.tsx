@@ -26,21 +26,15 @@ function HygieneList({ group }: { group: HygieneGroup }) {
 
   return (
     <LinkPanel id={`hygiene-${group.flag}-title`} title={`${label} (${formatCount(group.noteCount)})`} hint={HYGIENE_HINTS[group.flag]}>
-      {group.noteCount === 0 ? (
-        <p>No matching note has this problem.</p>
-      ) : (
-        <>
-          <ul className="link-list">
-            {group.notes.map((note) => (
-              <li key={note.path} className="value-name"><NoteButton path={note.path} title={note.title} /></li>
-            ))}
-          </ul>
-          <MoreRows total={group.noteCount} shown={group.notes.length} limit={SHOWN_HYGIENE_NOTES} />
-          <button type="button" onClick={showInNotes}>
-            Show {pluralize(group.noteCount, 'note')} in the Notes list
-          </button>
-        </>
-      )}
+      <ul className="link-list">
+        {group.notes.map((note) => (
+          <li key={note.path} className="value-name"><NoteButton path={note.path} title={note.title} /></li>
+        ))}
+      </ul>
+      <MoreRows total={group.noteCount} shown={group.notes.length} limit={SHOWN_HYGIENE_NOTES} />
+      <button type="button" onClick={showInNotes}>
+        Show {pluralize(group.noteCount, 'note')} in the Notes list
+      </button>
     </LinkPanel>
   );
 }
@@ -52,6 +46,8 @@ export function Hygiene() {
   const matched = useMatchedNotes('hygiene');
   const { groups } = filterEngine.aggregate('hygieneSummary', matched);
   const hygieneFilterActive = useAppStore((state) => state.filter.hygiene !== undefined);
+  const groupsWithNotes = groups.filter((group) => group.noteCount > 0);
+  const cleanLabels = groups.filter((group) => group.noteCount === 0).map((group) => HYGIENE_LABELS[group.flag]);
 
   return (
     <>
@@ -61,7 +57,15 @@ export function Hygiene() {
       {matched.ids.size === 0 ? (
         <p>No notes match the filter.</p>
       ) : (
-        groups.map((group) => <HygieneList key={group.flag} group={group} />)
+        <>
+          {groupsWithNotes.map((group) => <HygieneList key={group.flag} group={group} />)}
+          {cleanLabels.length === groups.length && <p>No matching note has any of these problems: {cleanLabels.join(', ')}.</p>}
+          {cleanLabels.length > 0 && cleanLabels.length < groups.length && (
+            <p className="hint">
+              No matching note has {cleanLabels.length === 1 ? 'this problem' : 'these problems'}: {cleanLabels.join(', ')}.
+            </p>
+          )}
+        </>
       )}
     </>
   );

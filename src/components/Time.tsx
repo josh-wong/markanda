@@ -283,7 +283,59 @@ function describeModifiedChart(modifiedByMonth: readonly ModifiedPeriodCount[]):
   return `Notes were last modified from ${formatMonth(first.period)} to ${formatMonth(last.period)}. The busiest month is ${formatMonth(busiest.period)}, with ${pluralNotes(busiest.noteCount)}.`;
 }
 
-function ModifiedChart({ modifiedByMonth }: { modifiedByMonth: ModifiedPeriodCount[] }) {
+/** Stands in for a chart that would be one bar. The sentence holds the month and the count, so nothing the chart showed is lost. */
+function SingleMonthModified({
+  period,
+  noteCount,
+  matchedNoteCount,
+  hasSharedFileTime,
+}: {
+  period: string;
+  noteCount: number;
+  matchedNoteCount: number;
+  hasSharedFileTime: boolean;
+}) {
+  const lastModified =
+    noteCount === matchedNoteCount
+      ? `Every note (${formatCount(noteCount)}) was last modified in ${formatMonth(period)}`
+      : `${formatCount(noteCount)} of ${pluralNotes(matchedNoteCount)} have a modified time, and all were last modified in ${formatMonth(period)}`;
+  return (
+    <section className="panel" aria-labelledby="modified-single-month-title">
+      <h2 id="modified-single-month-title">Notes by month last modified</h2>
+      <p>
+        {lastModified}, so there is no spread to chart.
+        {hasSharedFileTime && ' The file dates look copied, as the warning above explains.'}
+      </p>
+    </section>
+  );
+}
+
+function ModifiedChart({
+  modifiedByMonth,
+  matchedNoteCount,
+  hasSharedFileTime,
+}: {
+  modifiedByMonth: ModifiedPeriodCount[];
+  matchedNoteCount: number;
+  hasSharedFileTime: boolean;
+}) {
+  // The chart holds the button that clears this filter, so it stays while the filter narrows the data to one month.
+  const modifiedFilterHeld = useAppStore((state) => state.filter.date?.field === 'modified');
+  const [onlyMonth] = modifiedByMonth;
+  if (onlyMonth && modifiedByMonth.length === 1 && !modifiedFilterHeld) {
+    return (
+      <SingleMonthModified
+        period={onlyMonth.period}
+        noteCount={onlyMonth.noteCount}
+        matchedNoteCount={matchedNoteCount}
+        hasSharedFileTime={hasSharedFileTime}
+      />
+    );
+  }
+  return <ModifiedBarChart modifiedByMonth={modifiedByMonth} />;
+}
+
+function ModifiedBarChart({ modifiedByMonth }: { modifiedByMonth: ModifiedPeriodCount[] }) {
   const bars = useMemo(
     () => modifiedByMonth.map((period) => ({ monthStart: monthStartOf(period.period), noteCount: period.noteCount })),
     [modifiedByMonth],
@@ -365,6 +417,29 @@ function describeHeatmap(cells: readonly HeatmapCell[], year: number): string {
   return `${pluralNotes(total)} with a reliable created date were created on ${days} in ${year}. The busiest day is ${busiest.day}, with ${pluralNotes(busiest.noteCount)}. File dates are never drawn here.`;
 }
 
+const HEATMAP_OPACITY_RANGE: [number, number] = [0.25, 1];
+const LEGEND_SWATCH_COUNT = 4;
+const [LEGEND_LIGHTEST, LEGEND_DARKEST] = HEATMAP_OPACITY_RANGE;
+const LEGEND_SHADE_OPACITIES = Array.from(
+  { length: LEGEND_SWATCH_COUNT },
+  (_, step) => LEGEND_LIGHTEST + ((LEGEND_DARKEST - LEGEND_LIGHTEST) * step) / (LEGEND_SWATCH_COUNT - 1),
+);
+
+/** Explains the heatmap's shades: the same opacity range the cells use, with the busiest day as the top of the scale. The swatches sit on the page background and the cells on the chart's grid fill, so the match is close, not exact. */
+function HeatmapLegend({ busiestDayCount }: { busiestDayCount: number }) {
+  return (
+    <p className="heatmap-legend">
+      <span>Fewer</span>
+      <span className="heatmap-legend-swatches" aria-hidden="true">
+        {LEGEND_SHADE_OPACITIES.map((opacity) => (
+          <span key={opacity} style={{ opacity }} />
+        ))}
+      </span>
+      <span>More (up to {pluralNotes(busiestDayCount)} a day)</span>
+    </p>
+  );
+}
+
 /**
  * Reliable created dates only, whatever the file-dates toggle says: a copy puts every file date on
  * one day, which would make that cell the only one anybody could see.
@@ -410,7 +485,7 @@ function ActivityHeatmap({ createdByDay }: { createdByDay: CreatedPeriodCount[] 
         padding: 0,
         x: { axis: 'top', label: null, tickSize: 0, ticks: [...labels.keys()], tickFormat: (week: number) => labels.get(week) ?? '' },
         y: { label: null, tickSize: 0, ticks: LABELLED_WEEKDAYS, tickFormat: (weekday: number) => WEEKDAY_LABELS[weekday] ?? '' },
-        opacity: { domain: [0, largestDay], range: [0.25, 1] },
+        opacity: { domain: [0, largestDay], range: HEATMAP_OPACITY_RANGE },
         marks: [
           Plot.cell(cells, { x: 'week', y: 'weekday', fill: palette.grid, inset: 1 }),
           Plot.cell(activeCells, { x: 'week', y: 'weekday', fill: palette.series[0], fillOpacity: 'noteCount', inset: 1, className: CHART_CHOICE_CLASS }),
@@ -435,6 +510,13 @@ function ActivityHeatmap({ createdByDay }: { createdByDay: CreatedPeriodCount[] 
       </select>
     </label>
   );
+  const busiestDayCount = Math.max(1, ...cells.map((cell) => cell.noteCount));
+  const controls = (
+    <>
+      {yearPicker}
+      <HeatmapLegend busiestDayCount={busiestDayCount} />
+    </>
+  );
   return (
     <Chart
       title={`Notes created per day in ${year}`}
@@ -443,7 +525,7 @@ function ActivityHeatmap({ createdByDay }: { createdByDay: CreatedPeriodCount[] 
       plotOptions={plotOptions}
       heightPx={HEATMAP_HEIGHT_PX}
       choices={choices}
-      controls={yearPicker}
+      controls={controls}
     />
   );
 }
@@ -504,7 +586,7 @@ export function Time() {
       {summary.sharedFileTime && <SharedFileTimeWarning shared={summary.sharedFileTime} noteCount={summary.noteCount} />}
       <CreatedChart createdByMonth={summary.createdByMonth} includeFileDates={includeFileDates} />
       <ActivityHeatmap createdByDay={summary.createdByDay} />
-      <ModifiedChart modifiedByMonth={summary.modifiedByMonth} />
+      <ModifiedChart modifiedByMonth={summary.modifiedByMonth} matchedNoteCount={summary.noteCount} hasSharedFileTime={summary.sharedFileTime !== null} />
       <div className="time-lists">
         <NoteList
           title="Oldest notes"
