@@ -136,7 +136,7 @@ Automated accessibility checks pass on pages with real layout problems, so a UI 
 
 1. **Check current guidance first.** Before building a UI pattern such as a dialog, menu, tabs or a form layout, run `npx -y modern-web-guidance@latest search "<pattern>"` and follow the retrieved guide. Prefer native elements (`<dialog>`, `<details>`, `popover`) over scripted ones, and add no dependency or polyfill without review.
 2. **Look at the whole page.** Before opening a pull request, screenshot every affected screen at full height, at 1280 px and 390 px wide, in the light and dark themes.
-3. **Review the screenshots, not only the first screen.** Check that the most useful content and every close or confirm control is reachable without long scrolling, that nothing scrolls sideways at 390 px, that text lines stay under about 80 characters, and that controls are at least 2.5 rem square.
+3. **Review the screenshots, not only the first screen.** Check that the most useful content and every close or confirm control is reachable without long scrolling, that nothing scrolls sideways at 390 px, that text lines on long-form pages such as the privacy page stay under about 80 characters (tab summaries and warning callouts use their full width), and that controls are at least 2.5 rem square.
 4. **Run the checks.** Axe in both themes, keyboard-only use of the new controls, and the full e2e suite. Say in the pull request which of these you did not do.
 
 ## Privacy and security considerations
