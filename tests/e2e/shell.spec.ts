@@ -308,6 +308,63 @@ for (const widthPx of [390, 360]) {
   });
 }
 
+// Window heights where the box starts on screen and ends behind the action bar.
+for (const { widthPx, heightPx } of [
+  { widthPx: 390, heightPx: 844 },
+  { widthPx: 1280, heightPx: 840 },
+]) {
+  test(`tabbing to the ignore list shows the whole box at ${widthPx} by ${heightPx} px`, async ({ page }) => {
+    await page.setViewportSize({ width: widthPx, height: heightPx });
+    await openObsidianFixture(page);
+    await page.getByRole('button', { name: 'Settings' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Settings' });
+    const ignoreList = drawer.getByLabel('Folders to ignore, one per line');
+    const tabToIgnoreList = async (key: 'Tab' | 'Shift+Tab') => {
+      for (let press = 0; press < 20; press += 1) {
+        await page.keyboard.press(key);
+        if (await ignoreList.evaluate((box) => box === document.activeElement)) {
+          return;
+        }
+      }
+    };
+    const hiddenPx = () =>
+      ignoreList.evaluate((box) => {
+        const dialog = box.closest('dialog')!;
+        const { top, bottom } = box.getBoundingClientRect();
+        const headerBottom = dialog.querySelector('.dialog-header')!.getBoundingClientRect().bottom;
+        const actionBarTop = dialog.querySelector('.dialog-actions')!.getBoundingClientRect().top;
+        return Math.max(0, headerBottom - top) + Math.max(0, bottom - actionBarTop);
+      });
+
+    await tabToIgnoreList('Tab');
+    await expect(ignoreList).toBeFocused();
+    expect(await hiddenPx()).toBe(0);
+
+    await page.keyboard.press('Tab');
+    await drawer.evaluate((dialog) => dialog.scrollTo(0, 0));
+    await tabToIgnoreList('Shift+Tab');
+    await expect(ignoreList).toBeFocused();
+    expect(await hiddenPx()).toBe(0);
+  });
+}
+
+test('clicking into the ignore list leaves the Settings drawer where it is', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openObsidianFixture(page);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Settings' });
+  const ignoreList = drawer.getByLabel('Folders to ignore, one per line');
+  // Waits for the drawer to finish sliding in, so the click lands where the box comes to rest.
+  await expect(drawer).toHaveCSS('translate', '0px');
+  const scrollTopBeforePx = await drawer.evaluate((dialog) => dialog.scrollTop);
+
+  // The top of the box, which is on screen while its lower part is behind the action bar.
+  await ignoreList.click({ position: { x: 20, y: 10 } });
+
+  await expect(ignoreList).toBeFocused();
+  expect(await drawer.evaluate((dialog) => dialog.scrollTop)).toBe(scrollTopBeforePx);
+});
+
 test('the ignore list uses a monospace font', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Settings' }).click();
