@@ -1,11 +1,22 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { openFixtureThroughFolderInput } from './openFolder';
 
 async function openObsidianFixture(page: Page) {
   await page.goto('/');
   await openFixtureThroughFolderInput(page, 'obsidian');
   await expect(page.getByRole('status').filter({ hasText: /^4 of 4 notes match$/ })).toBeVisible();
+}
+
+// A box that is wholly on or off screen would let the scroll tests pass without the drawer ever needing to move.
+async function expectToRunBehindActionBar(field: Locator) {
+  const { topPx, bottomPx, actionBarTopPx } = await field.evaluate((element) => {
+    const { top, bottom } = element.getBoundingClientRect();
+    const actionBarTop = element.closest('dialog')!.querySelector('.dialog-actions')!.getBoundingClientRect().top;
+    return { topPx: top, bottomPx: bottom, actionBarTopPx: actionBarTop };
+  });
+  expect(topPx).toBeLessThan(actionBarTopPx);
+  expect(bottomPx).toBeGreaterThan(actionBarTopPx);
 }
 
 async function pickTheme(page: Page, themeName: 'Light' | 'Dark') {
@@ -308,7 +319,7 @@ for (const widthPx of [390, 360]) {
   });
 }
 
-// Window heights where the box starts on screen and ends behind the action bar.
+// Window heights where the box starts on screen and runs behind the action bar.
 for (const { widthPx, heightPx } of [
   { widthPx: 390, heightPx: 844 },
   { widthPx: 1280, heightPx: 840 },
@@ -336,6 +347,7 @@ for (const { widthPx, heightPx } of [
         return Math.max(0, headerBottom - top) + Math.max(0, bottom - actionBarTop);
       });
 
+    await expectToRunBehindActionBar(ignoreList);
     await tabToIgnoreList('Tab');
     await expect(ignoreList).toBeFocused();
     expect(await hiddenPx()).toBe(0);
@@ -358,7 +370,7 @@ test('clicking into the ignore list leaves the Settings drawer where it is', asy
   await expect(drawer).toHaveCSS('translate', '0px');
   const scrollTopBeforePx = await drawer.evaluate((dialog) => dialog.scrollTop);
 
-  // The top of the box, which is on screen while its lower part is behind the action bar.
+  await expectToRunBehindActionBar(ignoreList);
   await ignoreList.click({ position: { x: 20, y: 10 } });
 
   await expect(ignoreList).toBeFocused();
