@@ -1,6 +1,6 @@
 import * as Plot from '@observablehq/plot';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
-import { useChartPalette, type ChartPalette } from './chartPalette';
+import { CHART_PALETTE, type ChartPalette } from './chartPalette';
 
 export interface ChartTable {
   columns: string[];
@@ -80,7 +80,6 @@ function setActiveChoice(shapes: Element[], activePosition: number) {
  * and whose numbers are one button away as a table.
  */
 export function Chart({ title, description, table, plotOptions, heightPx = CHART_HEIGHT_PX, choices, controls, emptyMessage }: ChartProps) {
-  const palette = useChartPalette();
   const choiceLabels = choices?.labels;
   const isChosen = choices?.isChosen;
   const [isTableShown, setIsTableShown] = useState(false);
@@ -136,9 +135,9 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
     forgetFocus();
     const plot = Plot.plot({
       height: heightPx,
-      style: { background: 'transparent', color: palette.text, fontSize: '12px' },
-      color: { range: palette.series },
-      ...plotOptions(palette),
+      style: { background: 'transparent', color: CHART_PALETTE.text, fontSize: '12px' },
+      color: { range: CHART_PALETTE.series },
+      ...plotOptions(CHART_PALETTE),
       width: Math.max(widthPx, MIN_CHART_WIDTH_PX),
     });
     // The wrapper is role="img", which makes its children presentational, so Plot's own labels
@@ -172,7 +171,7 @@ export function Chart({ title, description, table, plotOptions, heightPx = CHART
       plotHadFocusRef.current = plotBox.contains(document.activeElement);
       plot.remove();
     };
-  }, [palette, plotOptions, heightPx, widthPx, isTableShown, choiceLabels, isChosen, emptyMessage]);
+  }, [plotOptions, heightPx, widthPx, isTableShown, choiceLabels, isChosen, emptyMessage]);
 
   function choicePositionOf(target: EventTarget): number {
     const plotBox = plotBoxRef.current;
