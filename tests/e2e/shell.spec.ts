@@ -319,6 +319,21 @@ for (const widthPx of [390, 360]) {
   });
 }
 
+// Scrolls the drawer so the field's top half is behind the pinned header, then checks that it got there.
+async function scrollHalfUnderHeader(field: Locator) {
+  const [fieldTopPx, fieldBottomPx, headerBottomPx] = await field.evaluate((box) => {
+    const dialog = box.closest('dialog')!;
+    const headerBottom = dialog.querySelector('.dialog-header')!.getBoundingClientRect().bottom;
+    const { top, height } = box.getBoundingClientRect();
+    dialog.scrollBy(0, top + height / 2 - headerBottom);
+    const moved = box.getBoundingClientRect();
+    return [moved.top, moved.bottom, headerBottom];
+  });
+
+  expect(fieldTopPx).toBeLessThan(headerBottomPx);
+  expect(fieldBottomPx).toBeGreaterThan(headerBottomPx);
+}
+
 // Window heights where the box starts on screen and runs behind the action bar.
 for (const { widthPx, heightPx } of [
   { widthPx: 390, heightPx: 844 },
@@ -330,6 +345,7 @@ for (const { widthPx, heightPx } of [
     await page.getByRole('button', { name: 'Settings' }).click();
     const drawer = page.getByRole('dialog', { name: 'Settings' });
     const ignoreList = drawer.getByLabel('Folders to ignore, one per line');
+    // Gives up after 20 presses, so the caller has to assert where focus landed.
     const tabToIgnoreList = async (key: 'Tab' | 'Shift+Tab') => {
       for (let press = 0; press < 20; press += 1) {
         await page.keyboard.press(key);
@@ -353,7 +369,9 @@ for (const { widthPx, heightPx } of [
     expect(await hiddenPx()).toBe(0);
 
     await page.keyboard.press('Tab');
-    await drawer.evaluate((dialog) => dialog.scrollTo(0, 0));
+    // The taller window cannot scroll the drawer far enough to put the box under the header.
+    await page.setViewportSize({ width: widthPx, height: 600 });
+    await scrollHalfUnderHeader(ignoreList);
     await tabToIgnoreList('Shift+Tab');
     await expect(ignoreList).toBeFocused();
     expect(await hiddenPx()).toBe(0);
