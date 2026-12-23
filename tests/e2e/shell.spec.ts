@@ -154,12 +154,12 @@ test('the Settings drawer radios show and change the theme preference', async ({
   await page.getByRole('button', { name: /^Theme:/ }).click();
   await page.getByRole('button', { name: 'Settings' }).click();
   const appearance = page.getByRole('group', { name: 'Appearance' });
-  await expect(appearance.getByRole('radio', { name: 'Dark' })).toBeChecked();
+  await expect(appearance.getByRole('radio', { name: 'Dark', exact: true })).toBeChecked();
 
   await appearance.getByRole('radio', { name: 'System' }).check();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'system');
   await expect(page.getByRole('button', { name: /^Theme:/ })).toHaveAccessibleName('Theme: Light. Switch to Dark');
-  await appearance.getByRole('radio', { name: 'Light' }).check();
+  await appearance.getByRole('radio', { name: 'Light', exact: true }).check();
 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });
@@ -221,10 +221,33 @@ test('the Settings drawer and the header pass axe in the light and the dark them
   const appearance = page.getByRole('group', { name: 'Appearance' });
 
   for (const themeName of ['Light', 'Dark'] as const) {
-    await appearance.getByRole('radio', { name: themeName }).check();
+    await appearance.getByRole('radio', { name: themeName, exact: true }).check();
     const { violations } = await new AxeBuilder({ page }).analyze();
     expect(violations, themeName).toEqual([]);
   }
+});
+
+test('the Settings drawer keeps Cancel and Save on screen from top to bottom of a short window', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 500 });
+  await openObsidianFixture(page);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Settings' });
+  const cancel = drawer.getByRole('button', { name: 'Cancel' });
+  const save = drawer.getByRole('button', { name: 'Save and rescan' });
+
+  await expect(cancel).toBeInViewport({ ratio: 1 });
+  await expect(save).toBeInViewport({ ratio: 1 });
+  await drawer.evaluate((dialog) => dialog.scrollTo(0, dialog.scrollHeight));
+
+  await expect(save).toBeInViewport({ ratio: 1 });
+  await expect(drawer.getByRole('button', { name: 'Clear cache' })).toBeInViewport({ ratio: 1 });
+});
+
+test('the ignore list uses a monospace font', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings' }).click();
+
+  await expect(page.getByLabel('Folders to ignore, one per line')).toHaveCSS('font-family', /monospace/);
 });
 
 // 385 px is the narrowest width that shows the mark beside the title, so it has the least room to spare.

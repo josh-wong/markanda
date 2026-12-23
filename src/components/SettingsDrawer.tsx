@@ -4,6 +4,7 @@ import type { ScanSettings } from '../ingestion/scanSettings';
 import type { Palette } from '../palette';
 import type { ThemePreference } from '../theme';
 import { DialogHeader } from './DialogHeader';
+import { useSystemScheme } from './useSystemScheme';
 
 const THEME_CHOICES: { preference: ThemePreference; label: string }[] = [
   { preference: 'system', label: 'System' },
@@ -18,9 +19,19 @@ const PALETTE_CHOICES: { palette: Palette; label: string }[] = [
   { palette: 'classic', label: 'Classic' },
 ];
 
+/** Drops blank lines and stray spaces, so typing only those does not count as a change. */
+function trimSettings(settings: ScanSettings): ScanSettings {
+  return {
+    ...settings,
+    ignoredFolders: settings.ignoredFolders.map((line) => line.trim()).filter((line) => line !== ''),
+    createdDateKey: settings.createdDateKey.trim(),
+    modifiedDateKey: settings.modifiedDateKey.trim(),
+  };
+}
+
 /**
  * A modal side panel for the scan rules and the theme. It stays mounted so it can slide out as well as in.
- * Saving rescans the open folder under the new rules.
+ * Saving a changed form rescans the open folder under the new rules; saving an unchanged one only closes.
  */
 export function SettingsDrawer() {
   const scanSettings = useAppStore((state) => state.scanSettings);
@@ -35,6 +46,8 @@ export function SettingsDrawer() {
   const [draft, setDraft] = useState(scanSettings);
   const [cacheStatus, setCacheStatus] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const systemScheme = useSystemScheme();
+  const hasUnsavedChanges = JSON.stringify(trimSettings(draft)) !== JSON.stringify(trimSettings(scanSettings));
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -64,12 +77,9 @@ export function SettingsDrawer() {
 
   function saveAndClose(event: FormEvent) {
     event.preventDefault();
-    void updateScanSettings({
-      ...draft,
-      ignoredFolders: draft.ignoredFolders.map((line) => line.trim()).filter((line) => line !== ''),
-      createdDateKey: draft.createdDateKey.trim(),
-      modifiedDateKey: draft.modifiedDateKey.trim(),
-    });
+    if (hasUnsavedChanges) {
+      void updateScanSettings(trimSettings(draft));
+    }
     setSettingsOpen(false);
   }
 
@@ -100,7 +110,7 @@ export function SettingsDrawer() {
               checked={themePreference === preference}
               onChange={() => setThemePreference(preference)}
             />
-            {label}
+            {preference === 'system' ? `${label} (currently ${systemScheme})` : label}
           </label>
         ))}
         <p className="hint">Theme changes apply at once and are not undone by Cancel. System follows your device. The header button pins light or dark; choose System here to follow your device again.</p>
@@ -124,7 +134,7 @@ export function SettingsDrawer() {
         <p className="hint">Color themes change the header, page, cards and chart grid lines, and work in light and dark mode. Chart data colors stay the same. Like Theme, a color theme applies at once and is not undone by Cancel.</p>
       </fieldset>
 
-      <form onSubmit={saveAndClose}>
+      <form id="scan-settings-form" onSubmit={saveAndClose}>
         <h3>Ignore list</h3>
         <label>
           Folders to ignore, one per line
@@ -168,12 +178,7 @@ export function SettingsDrawer() {
         </label>
 
         <h3>Stopwords</h3>
-        <label>
-          Stopword language
-          <select value="en" onChange={() => undefined}>
-            <option value="en">English</option>
-          </select>
-        </label>
+        <p>Stopword language: English</p>
         <p className="hint">English is the only bundled list for now. More languages will appear here.</p>
 
         <h3>Cache</h3>
@@ -188,15 +193,19 @@ export function SettingsDrawer() {
           <span role="status">{cacheStatus}</span>
         </p>
 
-        <div className="dialog-actions">
-          <button type="button" onClick={() => setSettingsOpen(false)}>
-            Cancel
-          </button>
-          <button type="submit" className="primary-button">
-            Save and rescan
-          </button>
-        </div>
       </form>
+      {/* Outside the form so it can stick across the whole drawer, the theme choices above the form included. */}
+      <div className="dialog-actions">
+        <span role="status" className="hint">
+          {hasUnsavedChanges ? 'Unsaved changes' : 'No changes'}
+        </span>
+        <button type="button" onClick={() => setSettingsOpen(false)}>
+          Cancel
+        </button>
+        <button type="submit" form="scan-settings-form" className="primary-button">
+          Save and rescan
+        </button>
+      </div>
     </dialog>
   );
 }
