@@ -1487,13 +1487,20 @@ dialog .consent-panel {
 
 /* The Settings drawer slides in from the right over the dashboard. Each label is stacked over its field. */
 .settings-drawer {
-  /* Keeps a field that takes keyboard focus from scrolling in underneath the pinned header and action bar. */
-  scroll-padding-block: 5rem;
   translate: 100% 0;
   transition:
     translate 0.25s ease-out,
     overlay 0.25s allow-discrete,
     display 0.25s allow-discrete;
+}
+
+/*
+ * Keeps a field that takes keyboard focus from scrolling in underneath the pinned header and action bar.
+ * Only while a field has focus: the padding would otherwise count the pinned buttons as out of view,
+ * and focusing one would scroll the drawer.
+ */
+.settings-drawer:has(:is(fieldset, form) :focus) {
+  scroll-padding-block: 5rem;
 }
 
 .settings-drawer[open] {

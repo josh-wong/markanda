@@ -243,6 +243,52 @@ test('the Settings drawer keeps Cancel and Save on screen from top to bottom of 
   await expect(drawer.getByRole('button', { name: 'Clear cache' })).toBeInViewport({ ratio: 1 });
 });
 
+test('focusing a pinned button in the Settings drawer leaves the scroll position alone', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await openObsidianFixture(page);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Settings' });
+  const scrollTopPx = () => drawer.evaluate((dialog) => dialog.scrollTop);
+
+  for (const name of ['Cancel', 'Save and rescan', 'Close']) {
+    await drawer.getByRole('button', { name: 'Clear cache' }).focus();
+    await drawer.evaluate((dialog) => dialog.scrollTo(0, 200));
+    await drawer.getByRole('button', { name }).focus();
+
+    expect(await scrollTopPx(), name).toBe(200);
+  }
+});
+
+test('tabbing through the Settings drawer keeps each field clear of the pinned header and action bar', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 500 });
+  await openObsidianFixture(page);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Settings' });
+  const hiddenFieldsAfterPressing = async (key: string, pressCount: number) => {
+    const hiddenFields: string[] = [];
+    for (let press = 0; press < pressCount; press += 1) {
+      await page.keyboard.press(key);
+      const hiddenField = await drawer.evaluate((dialog) => {
+        const field = document.activeElement;
+        if (!field?.closest('fieldset, form')) {
+          return null;
+        }
+        const { top, bottom } = field.getBoundingClientRect();
+        const headerBottom = dialog.querySelector('.dialog-header')!.getBoundingClientRect().bottom;
+        const actionBarTop = dialog.querySelector('.dialog-actions')!.getBoundingClientRect().top;
+        return top >= headerBottom && bottom <= actionBarTop ? null : field.outerHTML;
+      });
+      if (hiddenField) {
+        hiddenFields.push(`${key}: ${hiddenField}`);
+      }
+    }
+    return hiddenFields;
+  };
+
+  expect(await hiddenFieldsAfterPressing('Tab', 10)).toEqual([]);
+  expect(await hiddenFieldsAfterPressing('Shift+Tab', 10)).toEqual([]);
+});
+
 test('the ignore list uses a monospace font', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Settings' }).click();
