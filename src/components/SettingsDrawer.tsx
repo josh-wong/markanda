@@ -63,6 +63,20 @@ export function SettingsDrawer() {
     }
   }
 
+  // The pinned header and action bar grow with text size and wrapping, so the stylesheet needs their real heights.
+  useEffect(() => {
+    const dialog = dialogRef.current!;
+    const header = dialog.querySelector<HTMLElement>('.dialog-header')!;
+    const actionBar = dialog.querySelector<HTMLElement>('.dialog-actions')!;
+    const observer = new ResizeObserver(() => {
+      dialog.style.setProperty('--drawer-header-size', `${header.offsetHeight}px`);
+      dialog.style.setProperty('--drawer-actions-size', `${actionBar.offsetHeight}px`);
+    });
+    observer.observe(header, { box: 'border-box' });
+    observer.observe(actionBar, { box: 'border-box' });
+    return () => observer.disconnect();
+  }, []);
+
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) {

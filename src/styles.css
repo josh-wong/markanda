@@ -1500,8 +1500,7 @@ dialog .consent-panel {
  * and focusing one would scroll the drawer.
  */
 .settings-drawer:has(:is(fieldset, form) :focus) {
-  /* The action bar is taller than the header once its status takes its own line. */
-  scroll-padding-block: 5rem 7rem;
+  scroll-padding-block: var(--drawer-header-size) var(--drawer-actions-size);
 }
 
 .settings-drawer[open] {
@@ -1618,6 +1617,11 @@ dialog .consent-panel {
 }
 
 .settings-drawer textarea {
+  /*
+   * A box taller than the space between the pinned areas can leave its cursor line behind one of them.
+   * Capped to that space, it scrolls its own lines instead. It never shrinks below one line.
+   */
+  max-block-size: max(1lh + 1rem + 2px, 100dvh - var(--drawer-header-size) - var(--drawer-actions-size));
   font-family: ui-monospace, monospace;
 }
 
