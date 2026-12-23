@@ -48,9 +48,20 @@ export function SettingsDrawer() {
   const setPalette = useAppStore((state) => state.setPalette);
   const [draft, setDraft] = useState(scanSettings);
   const [cacheStatus, setCacheStatus] = useState<string | null>(null);
+  const [wasSettingsOpen, setWasSettingsOpen] = useState(isSettingsOpen);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const systemScheme = useSystemScheme();
   const hasUnsavedChanges = JSON.stringify(trimSettings(draft)) !== JSON.stringify(trimSettings(scanSettings));
+
+  // Each opening starts from the saved settings, so edits that were closed without saving do not linger.
+  // Reset during render rather than in the effect, so the drawer is never shown with the old status.
+  if (isSettingsOpen !== wasSettingsOpen) {
+    setWasSettingsOpen(isSettingsOpen);
+    if (isSettingsOpen) {
+      setDraft(scanSettings);
+      setCacheStatus(null);
+    }
+  }
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -58,15 +69,10 @@ export function SettingsDrawer() {
       return;
     }
     if (isSettingsOpen && !dialog.open) {
-      // Each opening starts from the saved settings, so edits that were closed without saving do not linger.
-      setDraft(scanSettings);
-      setCacheStatus(null);
       dialog.showModal();
     } else if (!isSettingsOpen && dialog.open) {
       dialog.close();
     }
-    // scanSettings is read only when the drawer opens; a later save must not reset a drawer being edited.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSettingsOpen]);
 
   async function clearCacheAndReport() {

@@ -89,6 +89,23 @@ test('saving without a change rescans again when the notes could not be parsed',
   expect(updateScanSettings).toHaveBeenCalledWith(DEFAULT_SCAN_SETTINGS);
 });
 
+test('reopening after a cancelled edit never shows the drawer with the old status', async () => {
+  const screen = await render(<SettingsDrawer />);
+  await screen.getByLabelText('Frontmatter key for the created date').fill('born');
+  await screen.getByRole('button', { name: 'Cancel' }).click();
+  const statusWhenShown: (string | null | undefined)[] = [];
+  const showModal = HTMLDialogElement.prototype.showModal;
+  const showModalSpy = vi.spyOn(HTMLDialogElement.prototype, 'showModal').mockImplementation(function (this: HTMLDialogElement) {
+    statusWhenShown.push(this.querySelector('.dialog-actions [role="status"]')?.textContent);
+    showModal.call(this);
+  });
+
+  useAppStore.getState().setSettingsOpen(true);
+
+  await expect.poll(() => statusWhenShown).toEqual(['No scan changes']);
+  showModalSpy.mockRestore();
+});
+
 test('a blank line added to the ignore list is not a change', async () => {
   const screen = await render(<SettingsDrawer />);
   const ignoreList = screen.getByRole('textbox', { name: 'Folders to ignore, one per line' });
