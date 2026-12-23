@@ -154,12 +154,12 @@ test('the Settings drawer radios show and change the theme preference', async ({
   await page.getByRole('button', { name: /^Theme:/ }).click();
   await page.getByRole('button', { name: 'Settings' }).click();
   const appearance = page.getByRole('group', { name: 'Appearance' });
-  await expect(appearance.getByRole('radio', { name: 'Dark' })).toBeChecked();
+  await expect(appearance.getByRole('radio', { name: 'Dark', exact: true })).toBeChecked();
 
   await appearance.getByRole('radio', { name: 'System' }).check();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'system');
   await expect(page.getByRole('button', { name: /^Theme:/ })).toHaveAccessibleName('Theme: Light. Switch to Dark');
-  await appearance.getByRole('radio', { name: 'Light' }).check();
+  await appearance.getByRole('radio', { name: 'Light', exact: true }).check();
 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });
@@ -221,10 +221,98 @@ test('the Settings drawer and the header pass axe in the light and the dark them
   const appearance = page.getByRole('group', { name: 'Appearance' });
 
   for (const themeName of ['Light', 'Dark'] as const) {
-    await appearance.getByRole('radio', { name: themeName }).check();
+    await appearance.getByRole('radio', { name: themeName, exact: true }).check();
     const { violations } = await new AxeBuilder({ page }).analyze();
     expect(violations, themeName).toEqual([]);
   }
+});
+
+test('the Settings drawer keeps Cancel and Save on screen from top to bottom of a short window', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 500 });
+  await openObsidianFixture(page);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Settings' });
+  const cancel = drawer.getByRole('button', { name: 'Cancel' });
+  const save = drawer.getByRole('button', { name: 'Save and rescan' });
+
+  await expect(cancel).toBeInViewport({ ratio: 1 });
+  await expect(save).toBeInViewport({ ratio: 1 });
+  await drawer.evaluate((dialog) => dialog.scrollTo(0, dialog.scrollHeight));
+
+  await expect(save).toBeInViewport({ ratio: 1 });
+  await expect(drawer.getByRole('button', { name: 'Clear cache' })).toBeInViewport({ ratio: 1 });
+});
+
+// Enlarged text is how a reader with low vision meets the narrowest layout.
+for (const rootFontPx of [16, 24]) {
+  test(`the Settings action bar stays fully on screen at 320 px with ${rootFontPx} px text`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await openObsidianFixture(page);
+    await page.evaluate((fontPx) => (document.documentElement.style.fontSize = `${fontPx}px`), rootFontPx);
+    await page.getByRole('button', { name: 'Settings' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Settings' });
+    await drawer.getByLabel('Frontmatter key for the created date').fill('born');
+
+    await expect(drawer.getByText('Unsaved changes')).toBeInViewport({ ratio: 1 });
+    await expect(drawer.getByRole('button', { name: 'Cancel' })).toBeInViewport({ ratio: 1 });
+    await expect(drawer.getByRole('button', { name: 'Save and rescan' })).toBeInViewport({ ratio: 1 });
+  });
+}
+
+test('focusing a pinned button in the Settings drawer leaves the scroll position alone', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await openObsidianFixture(page);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Settings' });
+  const scrollTopPx = () => drawer.evaluate((dialog) => dialog.scrollTop);
+
+  for (const name of ['Cancel', 'Save and rescan', 'Close']) {
+    await drawer.getByRole('button', { name: 'Clear cache' }).focus();
+    await drawer.evaluate((dialog) => dialog.scrollTo(0, 200));
+    await drawer.getByRole('button', { name }).focus();
+
+    expect(await scrollTopPx(), name).toBe(200);
+  }
+});
+
+// The action bar's status takes its own line at 360 px, which makes the bar taller.
+for (const widthPx of [390, 360]) {
+  test(`tabbing through the Settings drawer keeps each field clear of the pinned header and action bar at ${widthPx} px`, async ({ page }) => {
+    await page.setViewportSize({ width: widthPx, height: 500 });
+    await openObsidianFixture(page);
+    await page.getByRole('button', { name: 'Settings' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Settings' });
+    const hiddenFieldsAfterPressing = async (key: string, pressCount: number) => {
+      const hiddenFields: string[] = [];
+      for (let press = 0; press < pressCount; press += 1) {
+        await page.keyboard.press(key);
+        const hiddenField = await drawer.evaluate((dialog) => {
+          const field = document.activeElement;
+          if (!field?.closest('fieldset, form')) {
+            return null;
+          }
+          const { top, bottom } = field.getBoundingClientRect();
+          const headerBottom = dialog.querySelector('.dialog-header')!.getBoundingClientRect().bottom;
+          const actionBarTop = dialog.querySelector('.dialog-actions')!.getBoundingClientRect().top;
+          return top >= headerBottom && bottom <= actionBarTop ? null : field.outerHTML;
+        });
+        if (hiddenField) {
+          hiddenFields.push(`${key}: ${hiddenField}`);
+        }
+      }
+      return hiddenFields;
+    };
+
+    expect(await hiddenFieldsAfterPressing('Tab', 10)).toEqual([]);
+    expect(await hiddenFieldsAfterPressing('Shift+Tab', 10)).toEqual([]);
+  });
+}
+
+test('the ignore list uses a monospace font', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings' }).click();
+
+  await expect(page.getByLabel('Folders to ignore, one per line')).toHaveCSS('font-family', /monospace/);
 });
 
 // 385 px is the narrowest width that shows the mark beside the title, so it has the least room to spare.

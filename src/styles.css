@@ -1494,6 +1494,16 @@ dialog .consent-panel {
     display 0.25s allow-discrete;
 }
 
+/*
+ * Keeps a field that takes keyboard focus from scrolling in underneath the pinned header and action bar.
+ * Only while a field has focus: the padding would otherwise count the pinned buttons as out of view,
+ * and focusing one would scroll the drawer.
+ */
+.settings-drawer:has(:is(fieldset, form) :focus) {
+  /* The action bar is taller than the header once its status takes its own line. */
+  scroll-padding-block: 5rem 7rem;
+}
+
 .settings-drawer[open] {
   translate: 0 0;
 }
@@ -1592,7 +1602,6 @@ dialog .consent-panel {
 }
 
 .settings-drawer input[type='text'],
-.settings-drawer select,
 .settings-drawer textarea {
   box-sizing: border-box;
   inline-size: 100%;
@@ -1604,9 +1613,51 @@ dialog .consent-panel {
   font: inherit;
 }
 
-.settings-drawer input[type='text'],
-.settings-drawer select {
+.settings-drawer input[type='text'] {
   min-height: 2.5rem;
+}
+
+.settings-drawer textarea {
+  font-family: ui-monospace, monospace;
+}
+
+/* Pinned to the bottom of the scrolling drawer, over its padding, so Cancel and Save are always in reach. */
+.settings-drawer .dialog-actions {
+  position: sticky;
+  bottom: calc(-1 * var(--dialog-padding));
+  /* At 360 px and below, or with enlarged text, the row does not fit and would spill off the left edge. */
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 1rem calc(-1 * var(--dialog-padding)) calc(-1 * var(--dialog-padding));
+  padding: 0.75rem var(--dialog-padding);
+  border-block-start: 1px solid var(--border-color);
+  background: var(--card-background);
+}
+
+/* Grows to push the buttons to the end, and takes its own line once less than 3.5rem is left beside them. */
+.settings-drawer .dialog-actions [role='status'] {
+  flex: 1 1 3.5rem;
+}
+
+/* Keeps the buttons together when the status moves above them, and stacks them only if they cannot share a line. */
+.settings-action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: inherit;
+  margin-inline-start: auto;
+}
+
+.settings-drawer .dialog-actions button {
+  white-space: nowrap;
+}
+
+/* Tighter spacing on a phone, so the status fits beside both buttons without their labels wrapping. */
+@media (max-width: 30rem) {
+  .settings-drawer .dialog-actions {
+    gap: 0.5rem;
+    padding-inline: 1rem;
+  }
 }
 
 .settings-drawer input[type='radio'],
