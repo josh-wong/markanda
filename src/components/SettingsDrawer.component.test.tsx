@@ -8,7 +8,12 @@ const updateScanSettings = vi.fn();
 
 beforeEach(() => {
   updateScanSettings.mockClear();
-  useAppStore.setState({ isSettingsOpen: true, scanSettings: DEFAULT_SCAN_SETTINGS, updateScanSettings });
+  useAppStore.setState({
+    isSettingsOpen: true,
+    scanSettings: DEFAULT_SCAN_SETTINGS,
+    isOpenedFolderStale: false,
+    updateScanSettings,
+  });
 });
 
 test('choosing a color theme sets data-palette at once without rescanning', async () => {
@@ -63,6 +68,15 @@ test('saving without a change closes the drawer and does not rescan', async () =
 
   expect(useAppStore.getState().isSettingsOpen).toBe(false);
   expect(updateScanSettings).not.toHaveBeenCalled();
+});
+
+test('saving without a change rescans again when the last rescan failed', async () => {
+  useAppStore.setState({ isOpenedFolderStale: true });
+  const screen = await render(<SettingsDrawer />);
+
+  await screen.getByRole('button', { name: 'Save and rescan' }).click();
+
+  expect(updateScanSettings).toHaveBeenCalledWith(DEFAULT_SCAN_SETTINGS);
 });
 
 test('a blank line added to the ignore list is not a change', async () => {
