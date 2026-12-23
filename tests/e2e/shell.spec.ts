@@ -243,6 +243,22 @@ test('the Settings drawer keeps Cancel and Save on screen from top to bottom of 
   await expect(drawer.getByRole('button', { name: 'Clear cache' })).toBeInViewport({ ratio: 1 });
 });
 
+// Enlarged text is how a reader with low vision meets the narrowest layout.
+for (const rootFontPx of [16, 24]) {
+  test(`the Settings action bar stays fully on screen at 320 px with ${rootFontPx} px text`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await openObsidianFixture(page);
+    await page.evaluate((fontPx) => (document.documentElement.style.fontSize = `${fontPx}px`), rootFontPx);
+    await page.getByRole('button', { name: 'Settings' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Settings' });
+    await drawer.getByLabel('Frontmatter key for the created date').fill('born');
+
+    await expect(drawer.getByText('Unsaved changes')).toBeInViewport({ ratio: 1 });
+    await expect(drawer.getByRole('button', { name: 'Cancel' })).toBeInViewport({ ratio: 1 });
+    await expect(drawer.getByRole('button', { name: 'Save and rescan' })).toBeInViewport({ ratio: 1 });
+  });
+}
+
 test('focusing a pinned button in the Settings drawer leaves the scroll position alone', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 700 });
   await openObsidianFixture(page);
@@ -259,35 +275,38 @@ test('focusing a pinned button in the Settings drawer leaves the scroll position
   }
 });
 
-test('tabbing through the Settings drawer keeps each field clear of the pinned header and action bar', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 500 });
-  await openObsidianFixture(page);
-  await page.getByRole('button', { name: 'Settings' }).click();
-  const drawer = page.getByRole('dialog', { name: 'Settings' });
-  const hiddenFieldsAfterPressing = async (key: string, pressCount: number) => {
-    const hiddenFields: string[] = [];
-    for (let press = 0; press < pressCount; press += 1) {
-      await page.keyboard.press(key);
-      const hiddenField = await drawer.evaluate((dialog) => {
-        const field = document.activeElement;
-        if (!field?.closest('fieldset, form')) {
-          return null;
+// The action bar's status takes its own line at 360 px, which makes the bar taller.
+for (const widthPx of [390, 360]) {
+  test(`tabbing through the Settings drawer keeps each field clear of the pinned header and action bar at ${widthPx} px`, async ({ page }) => {
+    await page.setViewportSize({ width: widthPx, height: 500 });
+    await openObsidianFixture(page);
+    await page.getByRole('button', { name: 'Settings' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Settings' });
+    const hiddenFieldsAfterPressing = async (key: string, pressCount: number) => {
+      const hiddenFields: string[] = [];
+      for (let press = 0; press < pressCount; press += 1) {
+        await page.keyboard.press(key);
+        const hiddenField = await drawer.evaluate((dialog) => {
+          const field = document.activeElement;
+          if (!field?.closest('fieldset, form')) {
+            return null;
+          }
+          const { top, bottom } = field.getBoundingClientRect();
+          const headerBottom = dialog.querySelector('.dialog-header')!.getBoundingClientRect().bottom;
+          const actionBarTop = dialog.querySelector('.dialog-actions')!.getBoundingClientRect().top;
+          return top >= headerBottom && bottom <= actionBarTop ? null : field.outerHTML;
+        });
+        if (hiddenField) {
+          hiddenFields.push(`${key}: ${hiddenField}`);
         }
-        const { top, bottom } = field.getBoundingClientRect();
-        const headerBottom = dialog.querySelector('.dialog-header')!.getBoundingClientRect().bottom;
-        const actionBarTop = dialog.querySelector('.dialog-actions')!.getBoundingClientRect().top;
-        return top >= headerBottom && bottom <= actionBarTop ? null : field.outerHTML;
-      });
-      if (hiddenField) {
-        hiddenFields.push(`${key}: ${hiddenField}`);
       }
-    }
-    return hiddenFields;
-  };
+      return hiddenFields;
+    };
 
-  expect(await hiddenFieldsAfterPressing('Tab', 10)).toEqual([]);
-  expect(await hiddenFieldsAfterPressing('Shift+Tab', 10)).toEqual([]);
-});
+    expect(await hiddenFieldsAfterPressing('Tab', 10)).toEqual([]);
+    expect(await hiddenFieldsAfterPressing('Shift+Tab', 10)).toEqual([]);
+  });
+}
 
 test('the ignore list uses a monospace font', async ({ page }) => {
   await page.goto('/');

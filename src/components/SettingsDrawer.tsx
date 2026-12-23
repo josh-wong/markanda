@@ -202,12 +202,14 @@ export function SettingsDrawer() {
         <span role="status" className="hint">
           {hasUnsavedChanges ? 'Unsaved changes' : 'No scan changes'}
         </span>
-        <button type="button" onClick={() => setSettingsOpen(false)}>
-          Cancel
-        </button>
-        <button type="submit" form="scan-settings-form" className="primary-button">
-          Save and rescan
-        </button>
+        <div className="settings-action-buttons">
+          <button type="button" onClick={() => setSettingsOpen(false)}>
+            Cancel
+          </button>
+          <button type="submit" form="scan-settings-form" className="primary-button">
+            Save and rescan
+          </button>
+        </div>
       </div>
     </dialog>
   );

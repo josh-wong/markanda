@@ -1500,7 +1500,8 @@ dialog .consent-panel {
  * and focusing one would scroll the drawer.
  */
 .settings-drawer:has(:is(fieldset, form) :focus) {
-  scroll-padding-block: 5rem;
+  /* The action bar is taller than the header once its status takes its own line. */
+  scroll-padding-block: 5rem 7rem;
 }
 
 .settings-drawer[open] {
@@ -1624,6 +1625,8 @@ dialog .consent-panel {
 .settings-drawer .dialog-actions {
   position: sticky;
   bottom: calc(-1 * var(--dialog-padding));
+  /* At 360 px and below, or with enlarged text, the row does not fit and would spill off the left edge. */
+  flex-wrap: wrap;
   align-items: center;
   margin: 1rem calc(-1 * var(--dialog-padding)) calc(-1 * var(--dialog-padding));
   padding: 0.75rem var(--dialog-padding);
@@ -1631,8 +1634,18 @@ dialog .consent-panel {
   background: var(--card-background);
 }
 
+/* Grows to push the buttons to the end, and takes its own line once less than 3.5rem is left beside them. */
 .settings-drawer .dialog-actions [role='status'] {
-  margin-inline-end: auto;
+  flex: 1 1 3.5rem;
+}
+
+/* Keeps the buttons together when the status moves above them, and stacks them only if they cannot share a line. */
+.settings-action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: inherit;
+  margin-inline-start: auto;
 }
 
 .settings-drawer .dialog-actions button {
