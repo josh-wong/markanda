@@ -197,7 +197,7 @@ export function SettingsDrawer() {
       {/* Outside the form so it can stick across the whole drawer, the theme choices above the form included. */}
       <div className="dialog-actions">
         <span role="status" className="hint">
-          {hasUnsavedChanges ? 'Unsaved changes' : 'No changes'}
+          {hasUnsavedChanges ? 'Unsaved changes' : 'No scan changes'}
         </span>
         <button type="button" onClick={() => setSettingsOpen(false)}>
           Cancel

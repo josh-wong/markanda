@@ -44,16 +44,16 @@ test('the stopword language is read-only text, not a dropdown', async () => {
   expect(screen.getByRole('combobox').elements()).toHaveLength(0);
 });
 
-test('an edit changes the form status from No changes to Unsaved changes, and undoing it changes it back', async () => {
+test('an edit changes the form status from No scan changes to Unsaved changes, and undoing it changes it back', async () => {
   const screen = await render(<SettingsDrawer />);
   const createdKey = screen.getByLabelText('Frontmatter key for the created date');
-  await expect.element(screen.getByText('No changes')).toBeVisible();
+  await expect.element(screen.getByText('No scan changes')).toBeVisible();
 
   await createdKey.fill('born');
   await expect.element(screen.getByText('Unsaved changes')).toBeVisible();
   await createdKey.fill('');
 
-  await expect.element(screen.getByText('No changes')).toBeVisible();
+  await expect.element(screen.getByText('No scan changes')).toBeVisible();
 });
 
 test('saving without a change closes the drawer and does not rescan', async () => {
@@ -70,7 +70,7 @@ test('a blank line added to the ignore list is not a change', async () => {
   const ignoreList = screen.getByRole('textbox', { name: 'Folders to ignore, one per line' });
 
   await ignoreList.fill(`${DEFAULT_SCAN_SETTINGS.ignoredFolders.join('\n')}\n  `);
-  await expect.element(screen.getByText('No changes')).toBeVisible();
+  await expect.element(screen.getByText('No scan changes')).toBeVisible();
   await screen.getByRole('button', { name: 'Save and rescan' }).click();
 
   expect(updateScanSettings).not.toHaveBeenCalled();
