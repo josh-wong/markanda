@@ -159,6 +159,31 @@ test('the theme toggle pins the scheme that matches the system', async ({ page }
   await expect(themeButton).toHaveAccessibleName('Theme: Light. Switch to Dark');
 });
 
+test('charts take the new theme\'s colors as soon as the theme changes', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await openObsidianFixture(page);
+  const chart = page.locator('.chart-plot').first();
+  const readChartColors = () =>
+    chart.evaluate((plotBox) => ({
+      bar: getComputedStyle(plotBox.querySelector('rect')!).fill,
+      axisLabel: getComputedStyle(plotBox.querySelector('text')!).fill,
+    }));
+  const lightColors = { bar: 'rgb(0, 114, 178)', axisLabel: 'rgb(29, 31, 35)' };
+  const darkColors = { bar: 'rgb(86, 180, 233)', axisLabel: 'rgb(230, 232, 236)' };
+  await expect.poll(readChartColors).toEqual(lightColors);
+
+  await pickTheme(page, 'Dark');
+  await expect.poll(readChartColors).toEqual(darkColors);
+  await pickTheme(page, 'Light');
+  await expect.poll(readChartColors).toEqual(lightColors);
+
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('group', { name: 'Appearance' }).getByRole('radio', { name: 'System' }).check();
+  await page.keyboard.press('Escape');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect.poll(readChartColors).toEqual(darkColors);
+});
+
 test('the Settings drawer radios show and change the theme preference', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await openObsidianFixture(page);

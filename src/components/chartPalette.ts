@@ -1,7 +1,4 @@
-import { useMemo } from 'react';
-import { useAppStore } from '../appStore';
-
-/** The colours a chart needs, read from the theme's CSS tokens. */
+/** The colours a chart needs, as references to the theme's CSS tokens. */
 export interface ChartPalette {
   /** Colour-blind-safe categorical colours, in the order a chart should use them. */
   series: string[];
@@ -9,26 +6,13 @@ export interface ChartPalette {
   grid: string;
 }
 
-const SERIES_TOKENS = ['--chart-1', '--chart-2', '--chart-3', '--chart-4', '--chart-5', '--chart-6'];
-
-function readPalette(): ChartPalette {
-  const styles = getComputedStyle(document.documentElement);
-  const token = (name: string) => styles.getPropertyValue(name).trim();
-  return {
-    series: SERIES_TOKENS.map(token),
-    text: token('--chart-text'),
-    grid: token('--chart-grid'),
-  };
-}
-
 /**
- * The tokens are `light-dark()` expressions, which `getPropertyValue` returns unresolved. Plot
- * writes them into SVG attributes, where the browser resolves them against `color-scheme`, so a
- * chart follows light and dark mode without drawing again. The colour theme changes the
- * token values themselves, so the palette is read again when the colour theme changes.
+ * `var()` references, so CSS keeps a drawn chart in step with the light or dark scheme and the
+ * color theme. Don't read the token values with `getComputedStyle`: the build rewrites
+ * `light-dark()` for older browsers, so that returns one scheme's color and the chart keeps it.
  */
-export function useChartPalette(): ChartPalette {
-  const colorTheme = useAppStore((state) => state.palette);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- colorTheme is a trigger, not an input of readPalette
-  return useMemo(() => readPalette(), [colorTheme]);
-}
+export const CHART_PALETTE: ChartPalette = {
+  series: [1, 2, 3, 4, 5, 6].map((position) => `var(--chart-${position})`),
+  text: 'var(--chart-text)',
+  grid: 'var(--chart-grid)',
+};
