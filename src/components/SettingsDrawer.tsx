@@ -32,7 +32,7 @@ function trimSettings(settings: ScanSettings): ScanSettings {
 /**
  * A modal side panel for the scan rules and the theme. It stays mounted so it can slide out as well as in.
  * Saving rescans the open folder under the new rules. Saving an unchanged form only closes, unless the
- * last attempt to read a folder failed and left the one on screen marked out of date.
+ * last attempt to read a folder or parse its notes failed.
  */
 export function SettingsDrawer() {
   const scanSettings = useAppStore((state) => state.scanSettings);
@@ -41,6 +41,7 @@ export function SettingsDrawer() {
   const setSettingsOpen = useAppStore((state) => state.setSettingsOpen);
   const clearCache = useAppStore((state) => state.clearCache);
   const isOpenedFolderStale = useAppStore((state) => state.isOpenedFolderStale);
+  const hasScanFailed = useAppStore((state) => state.scan.status === 'failed');
   const themePreference = useAppStore((state) => state.themePreference);
   const setThemePreference = useAppStore((state) => state.setThemePreference);
   const palette = useAppStore((state) => state.palette);
@@ -80,7 +81,7 @@ export function SettingsDrawer() {
   function saveAndClose(event: FormEvent) {
     event.preventDefault();
     // The settings are stored before the folder is read, so a failed rescan leaves the form looking unchanged.
-    if (hasUnsavedChanges || isOpenedFolderStale) {
+    if (hasUnsavedChanges || isOpenedFolderStale || hasScanFailed) {
       void updateScanSettings(trimSettings(draft));
     }
     setSettingsOpen(false);

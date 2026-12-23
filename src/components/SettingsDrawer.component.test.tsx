@@ -12,6 +12,7 @@ beforeEach(() => {
     isSettingsOpen: true,
     scanSettings: DEFAULT_SCAN_SETTINGS,
     isOpenedFolderStale: false,
+    scan: { ...useAppStore.getState().scan, status: 'idle' },
     updateScanSettings,
   });
 });
@@ -72,6 +73,15 @@ test('saving without a change closes the drawer and does not rescan', async () =
 
 test('saving without a change rescans again when the last rescan failed', async () => {
   useAppStore.setState({ isOpenedFolderStale: true });
+  const screen = await render(<SettingsDrawer />);
+
+  await screen.getByRole('button', { name: 'Save and rescan' }).click();
+
+  expect(updateScanSettings).toHaveBeenCalledWith(DEFAULT_SCAN_SETTINGS);
+});
+
+test('saving without a change rescans again when the notes could not be parsed', async () => {
+  useAppStore.setState({ scan: { ...useAppStore.getState().scan, status: 'failed' } });
   const screen = await render(<SettingsDrawer />);
 
   await screen.getByRole('button', { name: 'Save and rescan' }).click();
