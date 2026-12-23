@@ -1,11 +1,22 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { openFixtureThroughFolderInput } from './openFolder';
 
 async function openObsidianFixture(page: Page) {
   await page.goto('/');
   await openFixtureThroughFolderInput(page, 'obsidian');
   await expect(page.getByRole('status').filter({ hasText: /^4 of 4 notes match$/ })).toBeVisible();
+}
+
+// A box that is wholly on or off screen would let the scroll tests pass without the drawer ever needing to move.
+async function expectToRunBehindActionBar(field: Locator) {
+  const { topPx, bottomPx, actionBarTopPx } = await field.evaluate((element) => {
+    const { top, bottom } = element.getBoundingClientRect();
+    const actionBarTop = element.closest('dialog')!.querySelector('.dialog-actions')!.getBoundingClientRect().top;
+    return { topPx: top, bottomPx: bottom, actionBarTopPx: actionBarTop };
+  });
+  expect(topPx).toBeLessThan(actionBarTopPx);
+  expect(bottomPx).toBeGreaterThan(actionBarTopPx);
 }
 
 async function pickTheme(page: Page, themeName: 'Light' | 'Dark') {
@@ -307,6 +318,82 @@ for (const widthPx of [390, 360]) {
     expect(await hiddenFieldsAfterPressing('Shift+Tab', 10)).toEqual([]);
   });
 }
+
+// Scrolls the drawer so the field's top half is behind the pinned header, then checks that it got there.
+async function scrollHalfUnderHeader(field: Locator) {
+  const [fieldTopPx, fieldBottomPx, headerBottomPx] = await field.evaluate((box) => {
+    const dialog = box.closest('dialog')!;
+    const headerBottom = dialog.querySelector('.dialog-header')!.getBoundingClientRect().bottom;
+    const { top, height } = box.getBoundingClientRect();
+    dialog.scrollBy(0, top + height / 2 - headerBottom);
+    const moved = box.getBoundingClientRect();
+    return [moved.top, moved.bottom, headerBottom];
+  });
+
+  expect(fieldTopPx).toBeLessThan(headerBottomPx);
+  expect(fieldBottomPx).toBeGreaterThan(headerBottomPx);
+}
+
+// Window heights where the box starts on screen and runs behind the action bar.
+for (const { widthPx, heightPx } of [
+  { widthPx: 390, heightPx: 844 },
+  { widthPx: 1280, heightPx: 840 },
+]) {
+  test(`tabbing to the ignore list shows the whole box at ${widthPx} by ${heightPx} px`, async ({ page }) => {
+    await page.setViewportSize({ width: widthPx, height: heightPx });
+    await openObsidianFixture(page);
+    await page.getByRole('button', { name: 'Settings' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Settings' });
+    const ignoreList = drawer.getByLabel('Folders to ignore, one per line');
+    // Gives up after 20 presses, so the caller has to assert where focus landed.
+    const tabToIgnoreList = async (key: 'Tab' | 'Shift+Tab') => {
+      for (let press = 0; press < 20; press += 1) {
+        await page.keyboard.press(key);
+        if (await ignoreList.evaluate((box) => box === document.activeElement)) {
+          return;
+        }
+      }
+    };
+    const hiddenPx = () =>
+      ignoreList.evaluate((box) => {
+        const dialog = box.closest('dialog')!;
+        const { top, bottom } = box.getBoundingClientRect();
+        const headerBottom = dialog.querySelector('.dialog-header')!.getBoundingClientRect().bottom;
+        const actionBarTop = dialog.querySelector('.dialog-actions')!.getBoundingClientRect().top;
+        return Math.max(0, headerBottom - top) + Math.max(0, bottom - actionBarTop);
+      });
+
+    await expectToRunBehindActionBar(ignoreList);
+    await tabToIgnoreList('Tab');
+    await expect(ignoreList).toBeFocused();
+    expect(await hiddenPx()).toBe(0);
+
+    await page.keyboard.press('Tab');
+    // The taller window cannot scroll the drawer far enough to put the box under the header.
+    await page.setViewportSize({ width: widthPx, height: 600 });
+    await scrollHalfUnderHeader(ignoreList);
+    await tabToIgnoreList('Shift+Tab');
+    await expect(ignoreList).toBeFocused();
+    expect(await hiddenPx()).toBe(0);
+  });
+}
+
+test('clicking into the ignore list leaves the Settings drawer where it is', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openObsidianFixture(page);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Settings' });
+  const ignoreList = drawer.getByLabel('Folders to ignore, one per line');
+  // Waits for the drawer to finish sliding in, so the click lands where the box comes to rest.
+  await expect(drawer).toHaveCSS('translate', '0px');
+  const scrollTopBeforePx = await drawer.evaluate((dialog) => dialog.scrollTop);
+
+  await expectToRunBehindActionBar(ignoreList);
+  await ignoreList.click({ position: { x: 20, y: 10 } });
+
+  await expect(ignoreList).toBeFocused();
+  expect(await drawer.evaluate((dialog) => dialog.scrollTop)).toBe(scrollTopBeforePx);
+});
 
 test('the ignore list uses a monospace font', async ({ page }) => {
   await page.goto('/');

@@ -152,6 +152,13 @@ export function SettingsDrawer() {
             rows={6}
             value={draft.ignoredFolders.join('\n')}
             onChange={(event) => updateDraft({ ignoredFolders: event.target.value.split('\n') })}
+            // Focus scrolls only the caret into view, which can leave the rest behind the action bar.
+            // Tab's keyup arrives only after keyboard focus, so a click never moves the drawer.
+            onKeyUp={(event) => {
+              if (event.key === 'Tab') {
+                event.currentTarget.scrollIntoView({ block: 'nearest' });
+              }
+            }}
           />
         </label>
         <p className="hint">
