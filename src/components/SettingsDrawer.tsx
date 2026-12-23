@@ -32,7 +32,7 @@ function trimSettings(settings: ScanSettings): ScanSettings {
 /**
  * A modal side panel for the scan rules and the theme. It stays mounted so it can slide out as well as in.
  * Saving rescans the open folder under the new rules. Saving an unchanged form only closes, unless the
- * folder on screen is out of date because its last rescan failed.
+ * last attempt to read a folder failed and left the one on screen marked out of date.
  */
 export function SettingsDrawer() {
   const scanSettings = useAppStore((state) => state.scanSettings);
