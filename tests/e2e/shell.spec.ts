@@ -383,9 +383,11 @@ for (const { widthPx, heightPx } of [
       ignoreList.evaluate((box) => {
         const dialog = box.closest('dialog')!;
         const { top, bottom } = box.getBoundingClientRect();
+        const { outlineWidth, outlineOffset } = getComputedStyle(box);
+        const focusRingPx = parseFloat(outlineWidth) + parseFloat(outlineOffset);
         const headerBottom = dialog.querySelector('.dialog-header')!.getBoundingClientRect().bottom;
         const actionBarTop = dialog.querySelector('.dialog-actions')!.getBoundingClientRect().top;
-        return Math.max(0, headerBottom - top) + Math.max(0, bottom - actionBarTop);
+        return Math.max(0, headerBottom - (top - focusRingPx)) + Math.max(0, bottom + focusRingPx - actionBarTop);
       });
 
     await expectToRunBehindActionBar(ignoreList);
@@ -402,6 +404,123 @@ for (const { widthPx, heightPx } of [
     expect(await hiddenPx()).toBe(0);
   });
 }
+
+// Large text on a short window leaves less room between the header and the action bar than the box's six rows.
+for (const { widthPx, heightPx } of [
+  { widthPx: 390, heightPx: 360 },
+  { widthPx: 390, heightPx: 400 },
+  { widthPx: 1280, heightPx: 240 },
+]) {
+  test(`with large text, the ignore list cursor line stays visible at ${widthPx} by ${heightPx} px`, async ({ page }) => {
+    await page.setViewportSize({ width: widthPx, height: heightPx });
+    await openObsidianFixture(page);
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '24px';
+    });
+    await page.getByRole('button', { name: 'Settings' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Settings' });
+    await expect(drawer).toHaveCSS('translate', '0px');
+    const ignoreList = drawer.getByLabel('Folders to ignore, one per line');
+    await ignoreList.fill('one\ntwo\nthree\nfour\nfive\nsix');
+
+    for (const lineIndex of [0, 2, 4]) {
+      for (const key of ['Tab', 'Shift+Tab'] as const) {
+        for (const scrolledTo of [0, 0.25, 0.5, 0.75, 1]) {
+          await ignoreList.evaluate(
+            (box: HTMLTextAreaElement, { lineIndex, key, scrolledTo }) => {
+              const caret = box.value.split('\n').slice(0, lineIndex).join('\n').length + (lineIndex ? 1 : 0);
+              box.focus();
+              box.setSelectionRange(caret, caret);
+              const dialog = box.closest('dialog')!;
+              // The controls just before and after the box in tab order.
+              const neighbor =
+                key === 'Tab'
+                  ? dialog.querySelector<HTMLElement>('input[name="palette"]:checked')!
+                  : dialog.querySelector<HTMLElement>('#scan-settings-form input[type="checkbox"]')!;
+              neighbor.focus({ preventScroll: true });
+              dialog.scrollTop = scrolledTo * (dialog.scrollHeight - dialog.clientHeight);
+            },
+            { lineIndex, key, scrolledTo },
+          );
+          await page.keyboard.press(key);
+          await expect(ignoreList).toBeFocused();
+
+          const hiddenPx = await ignoreList.evaluate((box: HTMLTextAreaElement, lineIndex) => {
+            const dialog = box.closest('dialog')!;
+            const { paddingTop, paddingBottom, borderTopWidth } = getComputedStyle(box);
+            const lineHeightPx = (box.scrollHeight - parseFloat(paddingTop) - parseFloat(paddingBottom)) / 6;
+            const { top, bottom } = box.getBoundingClientRect();
+            const lineTop = top + parseFloat(borderTopWidth) + parseFloat(paddingTop) + lineIndex * lineHeightPx - box.scrollTop;
+            const visibleTop = Math.max(top, dialog.querySelector('.dialog-header')!.getBoundingClientRect().bottom);
+            const visibleBottom = Math.min(bottom, dialog.querySelector('.dialog-actions')!.getBoundingClientRect().top);
+            const visiblePx = Math.min(lineTop + lineHeightPx, visibleBottom) - Math.max(lineTop, visibleTop);
+            return lineHeightPx - Math.max(0, visiblePx);
+          }, lineIndex);
+          expect(hiddenPx, `line ${lineIndex + 1}, ${key}, scrolled ${scrolledTo}`).toBeLessThanOrEqual(2);
+        }
+      }
+    }
+  });
+}
+
+// How far the ignore list and its focus ring exceed the space between the pinned header and action bar.
+// Zero or less when they fit.
+function cappedOverflowPx(ignoreList: Locator): Promise<number> {
+  return ignoreList.evaluate((box) => {
+    const dialog = box.closest('dialog')!;
+    const { outlineWidth, outlineOffset } = getComputedStyle(box);
+    const focusRingPx = parseFloat(outlineWidth) + parseFloat(outlineOffset);
+    const headerPx = dialog.querySelector('.dialog-header')!.getBoundingClientRect().height;
+    const actionBarPx = dialog.querySelector('.dialog-actions')!.getBoundingClientRect().height;
+    const spacePx = dialog.clientHeight - headerPx - actionBarPx;
+    return box.getBoundingClientRect().height + 2 * focusRingPx - spacePx;
+  });
+}
+
+// Short enough for the height cap to apply, and tall enough to stay above the one-line minimum.
+for (const { widthPx, heightPx } of [
+  { widthPx: 390, heightPx: 400 },
+  { widthPx: 1280, heightPx: 300 },
+]) {
+  test(`with large text, the capped ignore list fits with its focus ring at ${widthPx} by ${heightPx} px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: widthPx, height: heightPx });
+    await openObsidianFixture(page);
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '24px';
+    });
+    await page.getByRole('button', { name: 'Settings' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Settings' });
+    const ignoreList = drawer.getByLabel('Folders to ignore, one per line');
+    await ignoreList.focus();
+
+    // Polls because the stylesheet gets the pinned heights from a ResizeObserver.
+    await expect.poll(() => cappedOverflowPx(ignoreList)).toBeLessThanOrEqual(0.5);
+  });
+}
+
+test('with fractional pinned heights, the capped ignore list still fits with its focus ring', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 400 });
+  await openObsidianFixture(page);
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '24px';
+  });
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Settings' });
+  const ignoreList = drawer.getByLabel('Folders to ignore, one per line');
+  await ignoreList.focus();
+  // Zoom levels can give the pinned areas fractional heights, which this forces.
+  await drawer.evaluate((dialog) => {
+    for (const pinned of dialog.querySelectorAll<HTMLElement>('.dialog-header, .dialog-actions')) {
+      const heightPx = Math.ceil(pinned.getBoundingClientRect().height) + 0.4;
+      pinned.style.boxSizing = 'border-box';
+      pinned.style.blockSize = `${heightPx}px`;
+    }
+  });
+
+  await expect.poll(() => cappedOverflowPx(ignoreList)).toBeLessThanOrEqual(0.5);
+});
 
 test('clicking into the ignore list leaves the Settings drawer where it is', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
