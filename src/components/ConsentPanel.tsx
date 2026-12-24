@@ -1,4 +1,4 @@
-import { useId, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useState, useSyncExternalStore } from 'react';
 import {
   chooseAnalytics,
   currentConsentChoice,
@@ -7,7 +7,7 @@ import {
   subscribeToConsentChoice,
   type ConsentChoice,
 } from '../analytics';
-import { PRIVACY_NOTICE_URL } from '../siteLinks';
+import { PrivacyNoticeLink } from './PrivacyNoticeLink';
 
 function statusText(choice: ConsentChoice | null, isStored: boolean): string {
   if (choice === null) {
@@ -20,8 +20,10 @@ function statusText(choice: ConsentChoice | null, isStored: boolean): string {
 interface ConsentPanelProps {
   /** Shows the link to the privacy notice. The notice page itself turns it off. */
   linksToNotice?: boolean;
-  /** Asks before a decline that would reload the page, since the reload closes the open folder. */
+  /** Keeps the folder open: the privacy link opens a new tab, and a decline that would reload the page asks first. */
   hasOpenFolder?: boolean;
+  /** Told when the panel starts or stops waiting for an answer to the reload confirmation. */
+  onConfirmingDeclineChange?: (isConfirmingDecline: boolean) => void;
 }
 
 /**
@@ -29,21 +31,26 @@ interface ConsentPanelProps {
  * button for the choice in force is pressed, which is Decline for a visitor whose browser
  * sends an opt-out signal and has not chosen.
  */
-export function ConsentPanel({ linksToNotice = true, hasOpenFolder = false }: ConsentPanelProps) {
+export function ConsentPanel({ linksToNotice = true, hasOpenFolder = false, onConfirmingDeclineChange }: ConsentPanelProps) {
   const headingId = useId();
   // Read from analytics.ts rather than kept here, so the first-run panel follows a choice made in Analytics settings.
   const choice = useSyncExternalStore(subscribeToConsentChoice, currentConsentChoice);
   const isStored = useSyncExternalStore(subscribeToConsentChoice, isConsentChoiceStored);
   const [isConfirmingDecline, setIsConfirmingDecline] = useState(false);
 
-  function allow() {
-    setIsConfirmingDecline(false);
-    chooseAnalytics('allowed');
-  }
+  // A newer choice, from either panel or another tab, replaces a decline still waiting for its answer.
+  useEffect(() => subscribeToConsentChoice(() => setIsConfirmingDecline(false)), []);
+
+  useEffect(() => {
+    onConfirmingDeclineChange?.(isConfirmingDecline);
+  }, [isConfirmingDecline, onConfirmingDeclineChange]);
 
   function decline() {
     if (hasOpenFolder && declineReloadsPage()) {
-      setIsConfirmingDecline(true);
+      // Analytics may already be off, by a choice in another tab, and a reload would close the folder for nothing.
+      if (choice !== 'declined') {
+        setIsConfirmingDecline(true);
+      }
       return;
     }
     chooseAnalytics('declined');
@@ -58,19 +65,20 @@ export function ConsentPanel({ linksToNotice = true, hasOpenFolder = false }: Co
         Allow. You can change this any time from Analytics settings at the bottom of the page.
       </p>
       <div className="consent-actions">
-        <button type="button" className="consent-button" aria-pressed={choice === 'allowed'} onClick={allow}>
+        <button type="button" className="consent-button" aria-pressed={choice === 'allowed'} onClick={() => chooseAnalytics('allowed')}>
           Allow analytics
         </button>
         <button type="button" className="consent-button" aria-pressed={choice === 'declined'} onClick={decline}>
           Decline
         </button>
-        {linksToNotice && <a href={PRIVACY_NOTICE_URL}>Privacy notice</a>}
+        {linksToNotice && <PrivacyNoticeLink opensInNewTab={hasOpenFolder} />}
       </div>
       {isConfirmingDecline && (
         <>
           <p role="alert">
-            Turning analytics off reloads the page so no Google code stays in memory. The open folder closes, and you'll
-            need to open it again.
+            Turning analytics off reloads the page so no Google code stays in memory.
+            {/* A read can fail while this waits, which leaves no folder to lose. */}
+            {hasOpenFolder && " You'll need to open your folder again."}
           </p>
           <div className="consent-actions">
             <button type="button" className="consent-button" onClick={() => chooseAnalytics('declined')}>

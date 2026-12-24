@@ -271,10 +271,12 @@ export const isAnalyticsBuild = MEASUREMENT_ID !== '';
 // A choice made on this page, kept for when storage is blocked and it cannot be saved.
 let choiceThisVisit: ConsentChoice | null = null;
 let isChoiceThisVisitStored = true;
-// Every consent panel on the page, so a choice made in one shows in all of them.
+// Every consent panel on the page, so a choice made in one, or in another tab, shows in all of them.
 const consentListeners = new Set<() => void>();
 // Only the app page sends hits. The privacy notice records a choice but loads no Google code.
 let pageRunsAnalytics = false;
+// True when a reload would close a folder the visitor opened.
+let hasOpenFolderOnPage: () => boolean = () => false;
 
 /** The choice in force on this page, as `effectiveConsentChoice` defines it. */
 export function currentConsentChoice(): ConsentChoice | null {
@@ -288,7 +290,7 @@ export function isConsentChoiceStored(): boolean {
   return isChoiceThisVisitStored;
 }
 
-/** Calls the listener after every choice made on this page. Returns the function that removes it. */
+/** Calls the listener after every choice made on this page or in another tab. Returns the function that removes it. */
 export function subscribeToConsentChoice(listener: () => void): () => void {
   consentListeners.add(listener);
   return () => {
@@ -312,16 +314,80 @@ function deleteGoogleCookies(measurementId: string): void {
   }
 }
 
+function notifyConsentListeners(): void {
+  for (const listener of consentListeners) {
+    listener();
+  }
+}
+
+// Google's documented opt-out flag, which gtag.js checks before each hit.
+function setHitsDisabled(isDisabled: boolean): void {
+  (window as unknown as Record<string, unknown>)[`ga-disable-${MEASUREMENT_ID}`] = isDisabled;
+}
+
+/** Deletes the Google cookies and stops further hits, including from a gtag.js already loaded. */
+function stopAnalytics(): void {
+  deleteGoogleCookies(MEASUREMENT_ID);
+  setHitsDisabled(true);
+}
+
+/** Starts analytics, or lets hits through again after a decline. Does nothing on a page that sends no hits. */
+function resumeAnalytics(): void {
+  if (!pageRunsAnalytics) {
+    return;
+  }
+  setHitsDisabled(false);
+  hostedAnalytics?.start();
+}
+
+/**
+ * Puts a choice changed outside this page into force, replacing any made here. Anything but
+ * an allow stops analytics. A page with no open folder then reloads if gtag.js has loaded.
+ * A page with one keeps it, so Google's script stays in memory until the visitor reloads.
+ * A tab that cannot save an allow to full storage removes the stored choice, so this errs toward off.
+ */
+function applyStoredConsentChoice(): void {
+  choiceThisVisit = null;
+  isChoiceThisVisitStored = true;
+  notifyConsentListeners();
+  if (currentConsentChoice() === 'allowed') {
+    resumeAnalytics();
+    return;
+  }
+  stopAnalytics();
+  if (hostedAnalytics?.hasStarted() && !hasOpenFolderOnPage()) {
+    window.location.reload();
+  }
+}
+
+if (hostedAnalytics) {
+  window.addEventListener('storage', (event) => {
+    // A null key means another tab cleared all of storage.
+    if (event.key === CONSENT_STORAGE_KEY || event.key === null) {
+      applyStoredConsentChoice();
+    }
+  });
+  // A page in the back/forward cache gets no storage events. A choice that could not be
+  // stored is kept, because storage cannot say whether it has been replaced.
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted && isChoiceThisVisitStored) {
+      applyStoredConsentChoice();
+    }
+  });
+}
+
 /**
  * Marks this page as one that sends hits, and starts analytics when the choice in force is
  * to allow it. Otherwise deletes any Google cookies left from an earlier, now expired, allow.
+ * `hasOpenFolder` says whether a later decline from another tab may reload this page.
  * Does nothing in an offline build.
  */
-export function startAnalyticsIfAllowed(): void {
+export function startAnalyticsIfAllowed(hasOpenFolder: () => boolean): void {
   if (!hostedAnalytics) {
     return;
   }
   pageRunsAnalytics = true;
+  hasOpenFolderOnPage = hasOpenFolder;
   if (currentConsentChoice() === 'allowed') {
     hostedAnalytics.start();
   } else {
@@ -345,22 +411,16 @@ export function chooseAnalytics(choice: ConsentChoice): boolean {
   const storage = browserLocalStorage();
   const isStored = saveConsentChoice(storage, choice, Date.now());
   isChoiceThisVisitStored = isStored;
-  for (const listener of consentListeners) {
-    listener();
-  }
+  notifyConsentListeners();
   if (choice === 'allowed') {
-    if (pageRunsAnalytics) {
-      hostedAnalytics.start();
-    }
+    resumeAnalytics();
     return isStored;
   }
-  deleteGoogleCookies(MEASUREMENT_ID);
+  // Also covers the moment before the reload, or the rest of the visit when there is none.
+  stopAnalytics();
   if (!hostedAnalytics.hasStarted()) {
     return isStored;
   }
-  // Google's documented opt-out flag, which gtag.js checks before each hit, covers the
-  // moment before the reload, or the rest of the visit when there is no reload.
-  (window as unknown as Record<string, unknown>)[`ga-disable-${MEASUREMENT_ID}`] = true;
   // The reloaded page forgets this visit's choice and reads storage instead. An allow
   // still stored there would start analytics again.
   const restartsAfterReload = storedConsentChoice(storage, Date.now()) === 'allowed';

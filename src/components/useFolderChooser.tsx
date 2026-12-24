@@ -16,10 +16,12 @@ interface FolderChooser {
 export function useFolderChooser(): FolderChooser {
   const openSource = useAppStore((state) => state.openSource);
   const reportOpenFolderError = useAppStore((state) => state.reportOpenFolderError);
+  const setChoosingFolder = useAppStore((state) => state.setChoosingFolder);
   const folderInputRef = useRef<HTMLInputElement>(null);
   const hasDirectoryPicker = isDirectoryPickerAvailable();
 
   function chooseWithFolderInput() {
+    setChoosingFolder(true);
     folderInputRef.current?.click();
   }
 
@@ -29,8 +31,9 @@ export function useFolderChooser(): FolderChooser {
       chooseWithFolderInput();
       return;
     }
+    setChoosingFolder(true);
     try {
-      const source = await pickFolderWithPicker();
+      const source = await pickFolderWithPicker().finally(() => setChoosingFolder(false));
       if (source) {
         await openSource(source);
       }
@@ -41,6 +44,7 @@ export function useFolderChooser(): FolderChooser {
   }
 
   async function openFromFolderInput(inputElement: HTMLInputElement) {
+    setChoosingFolder(false);
     const source = inputElement.files ? sourceFromFolderInput(inputElement.files) : null;
     // Reset so choosing the same folder again still fires a change event.
     inputElement.value = '';
@@ -51,9 +55,17 @@ export function useFolderChooser(): FolderChooser {
     await openSource(source);
   }
 
+  // React doesn't deliver `cancel` from an input, so listen on the element.
+  function attachFolderInput(inputElement: HTMLInputElement) {
+    const stopChoosing = () => setChoosingFolder(false);
+    folderInputRef.current = inputElement;
+    inputElement.addEventListener('cancel', stopChoosing);
+    return () => inputElement.removeEventListener('cancel', stopChoosing);
+  }
+
   const folderInput = (
     <input
-      ref={folderInputRef}
+      ref={attachFolderInput}
       type="file"
       hidden
       aria-label="Folder input"
