@@ -38,10 +38,8 @@ export function ConsentPanel({ linksToNotice = true, hasOpenFolder = false, onCo
   const isStored = useSyncExternalStore(subscribeToConsentChoice, isConsentChoiceStored);
   const [isConfirmingDecline, setIsConfirmingDecline] = useState(false);
 
-  // Another tab can decline while the confirmation is on screen, which leaves nothing to confirm.
-  if (isConfirmingDecline && choice === 'declined') {
-    setIsConfirmingDecline(false);
-  }
+  // A newer choice, from either panel or another tab, replaces a decline still waiting for its answer.
+  useEffect(() => subscribeToConsentChoice(() => setIsConfirmingDecline(false)), []);
 
   useEffect(() => {
     onConfirmingDeclineChange?.(isConfirmingDecline);
@@ -53,11 +51,6 @@ export function ConsentPanel({ linksToNotice = true, hasOpenFolder = false, onCo
       chooseAnalytics('declined');
     }
   }, [isConfirmingDecline, hasOpenFolder]);
-
-  function allow() {
-    setIsConfirmingDecline(false);
-    chooseAnalytics('allowed');
-  }
 
   function decline() {
     if (hasOpenFolder && declineReloadsPage()) {
@@ -79,7 +72,7 @@ export function ConsentPanel({ linksToNotice = true, hasOpenFolder = false, onCo
         Allow. You can change this any time from Analytics settings at the bottom of the page.
       </p>
       <div className="consent-actions">
-        <button type="button" className="consent-button" aria-pressed={choice === 'allowed'} onClick={allow}>
+        <button type="button" className="consent-button" aria-pressed={choice === 'allowed'} onClick={() => chooseAnalytics('allowed')}>
           Allow analytics
         </button>
         <button type="button" className="consent-button" aria-pressed={choice === 'declined'} onClick={decline}>

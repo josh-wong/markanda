@@ -560,6 +560,25 @@ test('a failed read carries out the decline that was waiting for an answer', asy
   await expect(settings.getByRole('button', { name: 'Decline', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
 
+const ALLOW_PLACES = [
+  ['another tab', async (_page: Page, context: BrowserContext) => chooseInSettings(await openNoticeInAnotherTab(context), 'Allow analytics')],
+  ['Analytics settings', (page: Page) => chooseInSettings(page, 'Allow analytics')],
+] as const;
+
+for (const [place, allowAnalytics] of ALLOW_PLACES) {
+  test(`allowing from ${place} drops a Decline still waiting for its answer`, async ({ page, context }) => {
+    await pressDeclineWhileReading(page, context);
+
+    await allowAnalytics(page, context);
+
+    await expect(consentPanel(page).getByRole('alert')).toHaveCount(0);
+    await settleReading(page, 'failReading');
+    // A reload would follow the failure at once, so give it time to show.
+    await page.waitForTimeout(1000);
+    await expect(gtagScripts(page)).toHaveCount(1);
+  });
+}
+
 test('closing Analytics settings drops its unanswered reload confirmation', async ({ page, context }) => {
   await recordGoogleRequests(context);
   await storeConsent(page, 'allowed', 0);
