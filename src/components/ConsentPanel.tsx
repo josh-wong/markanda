@@ -36,6 +36,11 @@ export function ConsentPanel({ linksToNotice = true, hasOpenFolder = false }: Co
   const isStored = useSyncExternalStore(subscribeToConsentChoice, isConsentChoiceStored);
   const [isConfirmingDecline, setIsConfirmingDecline] = useState(false);
 
+  // Another tab can decline while the confirmation is on screen, which leaves nothing to confirm.
+  if (isConfirmingDecline && choice === 'declined') {
+    setIsConfirmingDecline(false);
+  }
+
   function allow() {
     setIsConfirmingDecline(false);
     chooseAnalytics('allowed');
@@ -43,7 +48,10 @@ export function ConsentPanel({ linksToNotice = true, hasOpenFolder = false }: Co
 
   function decline() {
     if (hasOpenFolder && declineReloadsPage()) {
-      setIsConfirmingDecline(true);
+      // Analytics may already be off, by a choice in another tab, and a reload would close the folder for nothing.
+      if (choice !== 'declined') {
+        setIsConfirmingDecline(true);
+      }
       return;
     }
     chooseAnalytics('declined');

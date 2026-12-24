@@ -501,6 +501,40 @@ test('declining in the first-run panel while a folder is still being read asks b
   await expect(consentPanel(page).getByRole('alert')).toContainText('closes');
 });
 
+test('after another tab declines, selecting Decline in the tab with a folder open does not ask to reload', async ({ page, context }) => {
+  await recordGoogleRequests(context);
+  await storeConsent(page, 'allowed', 0);
+  await page.goto('/');
+  await openMarkerFolder(page);
+  const noticeTab = await openNoticeInAnotherTab(context);
+  await chooseInSettings(noticeTab, 'Decline');
+  await expect.poll(async () => await context.cookies()).toEqual([]);
+
+  await page.getByRole('contentinfo').getByRole('button', { name: 'Analytics settings' }).click();
+  const settings = page.getByRole('dialog', { name: 'Analytics settings' });
+  await settings.getByRole('button', { name: 'Decline', exact: true }).click();
+
+  await expect(settings.getByRole('alert')).toHaveCount(0);
+  await expect(matchedNotes(page)).toHaveCount(1);
+});
+
+test('a decline in another tab dismisses a reload confirmation already on screen', async ({ page, context }) => {
+  await recordGoogleRequests(context);
+  await storeConsent(page, 'allowed', 0);
+  await page.goto('/');
+  await openMarkerFolder(page);
+  await page.getByRole('contentinfo').getByRole('button', { name: 'Analytics settings' }).click();
+  const settings = page.getByRole('dialog', { name: 'Analytics settings' });
+  await settings.getByRole('button', { name: 'Decline', exact: true }).click();
+  await expect(settings.getByRole('alert')).toBeVisible();
+  const noticeTab = await openNoticeInAnotherTab(context);
+
+  await chooseInSettings(noticeTab, 'Decline');
+
+  await expect(settings.getByRole('alert')).toHaveCount(0);
+  await expect(settings.getByRole('button', { name: 'Decline and reload' })).toHaveCount(0);
+});
+
 test('a page restored from the back/forward cache applies a decline made while it was away', async ({ page, context }) => {
   await recordGoogleRequests(context);
   await storeConsent(page, 'allowed', 0);
