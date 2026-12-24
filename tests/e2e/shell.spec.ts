@@ -463,6 +463,20 @@ for (const { widthPx, heightPx } of [
   });
 }
 
+// How far the ignore list and its focus ring exceed the space between the pinned header and action bar.
+// Zero or less when they fit.
+function cappedOverflowPx(ignoreList: Locator): Promise<number> {
+  return ignoreList.evaluate((box) => {
+    const dialog = box.closest('dialog')!;
+    const { outlineWidth, outlineOffset } = getComputedStyle(box);
+    const focusRingPx = parseFloat(outlineWidth) + parseFloat(outlineOffset);
+    const headerPx = dialog.querySelector('.dialog-header')!.getBoundingClientRect().height;
+    const actionBarPx = dialog.querySelector('.dialog-actions')!.getBoundingClientRect().height;
+    const spacePx = dialog.clientHeight - headerPx - actionBarPx;
+    return box.getBoundingClientRect().height + 2 * focusRingPx - spacePx;
+  });
+}
+
 // Short enough for the height cap to apply, and tall enough to stay above the one-line minimum.
 for (const { widthPx, heightPx } of [
   { widthPx: 390, heightPx: 400 },
@@ -482,21 +496,31 @@ for (const { widthPx, heightPx } of [
     await ignoreList.focus();
 
     // Polls because the stylesheet gets the pinned heights from a ResizeObserver.
-    await expect
-      .poll(() =>
-        ignoreList.evaluate((box) => {
-          const dialog = box.closest('dialog')!;
-          const { outlineWidth, outlineOffset } = getComputedStyle(box);
-          const focusRingPx = parseFloat(outlineWidth) + parseFloat(outlineOffset);
-          const headerPx = dialog.querySelector('.dialog-header')!.getBoundingClientRect().height;
-          const actionBarPx = dialog.querySelector('.dialog-actions')!.getBoundingClientRect().height;
-          const spacePx = dialog.clientHeight - headerPx - actionBarPx;
-          return box.getBoundingClientRect().height + 2 * focusRingPx - spacePx;
-        }),
-      )
-      .toBeLessThanOrEqual(0.5);
+    await expect.poll(() => cappedOverflowPx(ignoreList)).toBeLessThanOrEqual(0.5);
   });
 }
+
+test('with fractional pinned heights, the capped ignore list still fits with its focus ring', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 400 });
+  await openObsidianFixture(page);
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '24px';
+  });
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Settings' });
+  const ignoreList = drawer.getByLabel('Folders to ignore, one per line');
+  await ignoreList.focus();
+  // Zoom levels can give the pinned areas fractional heights, which this forces.
+  await drawer.evaluate((dialog) => {
+    for (const pinned of dialog.querySelectorAll<HTMLElement>('.dialog-header, .dialog-actions')) {
+      const heightPx = Math.ceil(pinned.getBoundingClientRect().height) + 0.4;
+      pinned.style.boxSizing = 'border-box';
+      pinned.style.blockSize = `${heightPx}px`;
+    }
+  });
+
+  await expect.poll(() => cappedOverflowPx(ignoreList)).toBeLessThanOrEqual(0.5);
+});
 
 test('clicking into the ignore list leaves the Settings drawer where it is', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
