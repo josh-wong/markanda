@@ -768,6 +768,17 @@ test('the privacy notice opened beside a folder says to close its tab instead of
   await expect(noticeTab.getByRole('link', { name: 'Back to Markanda' })).toHaveCount(0);
 });
 
+test('the footer link on a notice opened beside a folder does not bring back the link to Markanda', async ({ page }) => {
+  await page.goto('/privacy.html#beside-folder');
+  const footerLink = page.getByRole('contentinfo').getByRole('link', { name: 'Privacy notice' });
+  await expect(footerLink).toHaveAttribute('href', 'privacy.html#beside-folder');
+
+  await footerLink.click();
+
+  await expect(page.getByText('Close this tab to return.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Back to Markanda' })).toHaveCount(0);
+});
+
 test('the privacy notice visited on its own links back to Markanda', async ({ page }) => {
   await page.goto('/privacy.html');
 

@@ -9,9 +9,12 @@ interface PrivacyNoticeLinkProps {
 
 /** The link to the privacy notice. It says so when it opens a new tab. */
 export function PrivacyNoticeLink({ opensInNewTab, isCurrentPage = false }: PrivacyNoticeLinkProps) {
+  // The notice's link to itself keeps the marker, or following it would bring back the link to the app.
+  const isBesideFolder = opensInNewTab || (isCurrentPage && window.location.hash === BESIDE_FOLDER_HASH);
+
   return (
     <a
-      href={opensInNewTab ? `${PRIVACY_NOTICE_URL}${BESIDE_FOLDER_HASH}` : PRIVACY_NOTICE_URL}
+      href={isBesideFolder ? `${PRIVACY_NOTICE_URL}${BESIDE_FOLDER_HASH}` : PRIVACY_NOTICE_URL}
       aria-current={isCurrentPage ? 'page' : undefined}
       target={opensInNewTab ? '_blank' : undefined}
       rel={opensInNewTab ? 'noopener noreferrer' : undefined}
