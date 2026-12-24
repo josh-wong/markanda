@@ -463,6 +463,41 @@ for (const { widthPx, heightPx } of [
   });
 }
 
+// Short enough for the height cap to apply, and tall enough to stay above the one-line minimum.
+for (const { widthPx, heightPx } of [
+  { widthPx: 390, heightPx: 400 },
+  { widthPx: 1280, heightPx: 300 },
+]) {
+  test(`with large text, the capped ignore list fits with its focus ring at ${widthPx} by ${heightPx} px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: widthPx, height: heightPx });
+    await openObsidianFixture(page);
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '24px';
+    });
+    await page.getByRole('button', { name: 'Settings' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Settings' });
+    const ignoreList = drawer.getByLabel('Folders to ignore, one per line');
+    await ignoreList.focus();
+
+    // Polls because the stylesheet gets the pinned heights from a ResizeObserver.
+    await expect
+      .poll(() =>
+        ignoreList.evaluate((box) => {
+          const dialog = box.closest('dialog')!;
+          const { outlineWidth, outlineOffset } = getComputedStyle(box);
+          const focusRingPx = parseFloat(outlineWidth) + parseFloat(outlineOffset);
+          const headerPx = dialog.querySelector('.dialog-header')!.getBoundingClientRect().height;
+          const actionBarPx = dialog.querySelector('.dialog-actions')!.getBoundingClientRect().height;
+          const spacePx = dialog.clientHeight - headerPx - actionBarPx;
+          return box.getBoundingClientRect().height + 2 * focusRingPx - spacePx;
+        }),
+      )
+      .toBeLessThanOrEqual(0.5);
+  });
+}
+
 test('clicking into the ignore list leaves the Settings drawer where it is', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openObsidianFixture(page);

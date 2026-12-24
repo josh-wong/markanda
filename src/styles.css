@@ -1620,9 +1620,10 @@ dialog .consent-panel {
 .settings-drawer textarea {
   /*
    * A box taller than the space between the pinned areas can leave its cursor line behind one of them.
-   * Capped to that space less the focus ring, it scrolls its own lines instead. It never shrinks below one line.
+   * Capped to that space less the focus ring and the drawer's 1px borders, it scrolls its own lines instead.
+   * It never shrinks below one line.
    */
-  max-block-size: max(1lh + 1rem + 2px, 100dvh - var(--drawer-header-size) - var(--drawer-actions-size) - 8px);
+  max-block-size: max(1lh + 1rem + 2px, 100dvh - var(--drawer-header-size) - var(--drawer-actions-size) - 10px);
   font-family: ui-monospace, monospace;
 }
 
