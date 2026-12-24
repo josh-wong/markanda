@@ -15,27 +15,23 @@ interface SiteFooterProps {
 /** The Analytics settings button and the dialog it opens, which holds the consent panel. */
 function AnalyticsSettings({ isOnPrivacyNotice, hasOpenFolder }: SiteFooterProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  // A fresh panel on every open reads the choice in force then, not when the page loaded.
-  const [openCount, setOpenCount] = useState(0);
-
-  function openDialog() {
-    setOpenCount((count) => count + 1);
-    dialogRef.current?.showModal();
-  }
+  // Each close discards the panel, so an unanswered reload confirmation doesn't wait in a closed dialog.
+  const [closeCount, setCloseCount] = useState(0);
 
   return (
     <>
-      <button type="button" className="link-button" onClick={openDialog}>
+      <button type="button" className="link-button" onClick={() => dialogRef.current?.showModal()}>
         Analytics settings
       </button>
       <dialog
         ref={dialogRef}
         aria-label="Analytics settings"
         closedby="any"
+        onClose={() => setCloseCount((count) => count + 1)}
         {...backdropCloseProps}
       >
         <DialogHeader dialogRef={dialogRef} />
-        <ConsentPanel key={openCount} linksToNotice={!isOnPrivacyNotice} hasOpenFolder={hasOpenFolder} />
+        <ConsentPanel key={closeCount} linksToNotice={!isOnPrivacyNotice} hasOpenFolder={hasOpenFolder} />
       </dialog>
     </>
   );

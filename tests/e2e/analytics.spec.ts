@@ -443,13 +443,28 @@ test('declining in another tab reloads a tab with no folder open, so no Google c
   await expect.poll(async () => await context.cookies()).toEqual([]);
 });
 
-/** Call before the page loads: the app looks for the directory picker when it first renders. */
-async function offerFolderThatNeverFinishesListing(page: Page): Promise<void> {
+/**
+ * The folder the picker offers stays in the reading state until the test calls finishReading or failReading.
+ * Call before the page loads: the app looks for the directory picker when it first renders.
+ */
+async function offerSlowFolder(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    const endlessEntries = { [Symbol.asyncIterator]: () => ({ next: () => new Promise(() => {}) }) };
-    const folderHandle = { kind: 'directory', name: 'endless', entries: () => endlessEntries };
-    Object.assign(window, { showDirectoryPicker: async () => folderHandle });
+    let finishReading = () => {};
+    let failReading = () => {};
+    const listing = new Promise<void>((resolve, reject) => {
+      finishReading = resolve;
+      failReading = () => reject(new Error('The drive was unplugged.'));
+    });
+    const entries = { [Symbol.asyncIterator]: () => ({ next: () => listing.then(() => ({ done: true })) }) };
+    const folderHandle = { kind: 'directory', name: 'slow', entries: () => entries };
+    Object.assign(window, { showDirectoryPicker: async () => folderHandle, finishReading, failReading });
   });
+}
+
+type ReadOutcome = 'finishReading' | 'failReading';
+
+async function settleReading(page: Page, outcome: ReadOutcome): Promise<void> {
+  await page.evaluate((settle) => (window as unknown as Record<ReadOutcome, () => void>)[settle](), outcome);
 }
 
 async function pickFolder(page: Page): Promise<void> {
@@ -460,7 +475,7 @@ async function pickFolder(page: Page): Promise<void> {
 test('declining in another tab while a folder is still being read does not reload the tab', async ({ page, context }) => {
   await recordGoogleRequests(context);
   await storeConsent(page, 'allowed', 0);
-  await offerFolderThatNeverFinishesListing(page);
+  await offerSlowFolder(page);
   await page.goto('/');
   await expect(gtagScripts(page)).toHaveCount(1);
   await pickFolder(page);
@@ -479,7 +494,7 @@ test('declining in another tab while a folder is still being read does not reloa
 
 test('while a folder is still being read, both privacy links open a new tab', async ({ page, context }) => {
   await recordGoogleRequests(context);
-  await offerFolderThatNeverFinishesListing(page);
+  await offerSlowFolder(page);
   await page.goto('/');
 
   await pickFolder(page);
@@ -491,7 +506,7 @@ test('while a folder is still being read, both privacy links open a new tab', as
 
 test('declining in the first-run panel while a folder is still being read asks before the reload', async ({ page, context }) => {
   await recordGoogleRequests(context);
-  await offerFolderThatNeverFinishesListing(page);
+  await offerSlowFolder(page);
   await page.goto('/');
   await consentPanel(page).getByRole('button', { name: 'Allow analytics' }).click();
   await pickFolder(page);
@@ -499,6 +514,61 @@ test('declining in the first-run panel while a folder is still being read asks b
   await consentPanel(page).getByRole('button', { name: 'Decline', exact: true }).click();
 
   await expect(consentPanel(page).getByRole('alert')).toContainText('closes');
+});
+
+/** Leaves the reload confirmation unanswered, with analytics allowed and a folder still being read. */
+async function pressDeclineWhileReading(page: Page, context: BrowserContext): Promise<void> {
+  await recordGoogleRequests(context);
+  await offerSlowFolder(page);
+  await page.goto('/');
+  await consentPanel(page).getByRole('button', { name: 'Allow analytics' }).click();
+  await pickFolder(page);
+  await consentPanel(page).getByRole('button', { name: 'Decline', exact: true }).click();
+  await expect(consentPanel(page).getByRole('alert')).toBeVisible();
+}
+
+test('a reload confirmation on the first-run screen stays when the folder finishes opening', async ({ page, context }) => {
+  await pressDeclineWhileReading(page, context);
+
+  await settleReading(page, 'finishReading');
+
+  await expect(page.getByText('Reading the folder…')).toHaveCount(0);
+  await expect(consentPanel(page).getByRole('button', { name: 'Decline and reload' })).toBeVisible();
+  await consentPanel(page).getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('navigation', { name: 'Views' })).toBeVisible();
+});
+
+test('a failed read carries out the decline that was waiting for an answer', async ({ page, context }) => {
+  await pressDeclineWhileReading(page, context);
+
+  await Promise.all([page.waitForEvent('load'), settleReading(page, 'failReading')]);
+
+  await expect(gtagScripts(page)).toHaveCount(0);
+  await page.getByRole('contentinfo').getByRole('button', { name: 'Analytics settings' }).click();
+  const settings = page.getByRole('dialog', { name: 'Analytics settings' });
+  await expect(settings.getByRole('button', { name: 'Decline', exact: true })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('closing Analytics settings drops its unanswered reload confirmation', async ({ page, context }) => {
+  await recordGoogleRequests(context);
+  await storeConsent(page, 'allowed', 0);
+  await offerSlowFolder(page);
+  await page.goto('/');
+  await pickFolder(page);
+  await page.getByRole('contentinfo').getByRole('button', { name: 'Analytics settings' }).click();
+  const settings = page.getByRole('dialog', { name: 'Analytics settings' });
+  await settings.getByRole('button', { name: 'Decline', exact: true }).click();
+  await expect(settings.getByRole('alert')).toBeVisible();
+
+  await settings.getByRole('button', { name: 'Close' }).click();
+  // The dialog reports its close a frame later, so wait for the confirmation to leave the closed dialog too.
+  await expect(page.getByRole('button', { name: 'Decline and reload', includeHidden: true })).toHaveCount(0);
+  await settleReading(page, 'failReading');
+
+  await expect(page.getByRole('alert').filter({ hasText: 'The drive was unplugged.' })).toBeVisible();
+  // A reload would follow the failure at once, so give it time to show.
+  await page.waitForTimeout(1000);
+  await expect(gtagScripts(page)).toHaveCount(1);
 });
 
 test('after another tab declines, selecting Decline in the tab with a folder open does not ask to reload', async ({ page, context }) => {

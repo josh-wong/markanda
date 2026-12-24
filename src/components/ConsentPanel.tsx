@@ -1,4 +1,4 @@
-import { useId, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useState, useSyncExternalStore } from 'react';
 import {
   chooseAnalytics,
   currentConsentChoice,
@@ -22,6 +22,8 @@ interface ConsentPanelProps {
   linksToNotice?: boolean;
   /** Keeps the folder open: the privacy link opens a new tab, and a decline that would reload the page asks first. */
   hasOpenFolder?: boolean;
+  /** Told when the panel starts or stops waiting for an answer to the reload confirmation. */
+  onConfirmingDeclineChange?: (isConfirmingDecline: boolean) => void;
 }
 
 /**
@@ -29,7 +31,7 @@ interface ConsentPanelProps {
  * button for the choice in force is pressed, which is Decline for a visitor whose browser
  * sends an opt-out signal and has not chosen.
  */
-export function ConsentPanel({ linksToNotice = true, hasOpenFolder = false }: ConsentPanelProps) {
+export function ConsentPanel({ linksToNotice = true, hasOpenFolder = false, onConfirmingDeclineChange }: ConsentPanelProps) {
   const headingId = useId();
   // Read from analytics.ts rather than kept here, so the first-run panel follows a choice made in Analytics settings.
   const choice = useSyncExternalStore(subscribeToConsentChoice, currentConsentChoice);
@@ -40,6 +42,17 @@ export function ConsentPanel({ linksToNotice = true, hasOpenFolder = false }: Co
   if (isConfirmingDecline && choice === 'declined') {
     setIsConfirmingDecline(false);
   }
+
+  useEffect(() => {
+    onConfirmingDeclineChange?.(isConfirmingDecline);
+  }, [isConfirmingDecline, onConfirmingDeclineChange]);
+
+  // A failed read leaves no folder to lose, so a decline still waiting for its answer goes ahead.
+  useEffect(() => {
+    if (isConfirmingDecline && !hasOpenFolder) {
+      chooseAnalytics('declined');
+    }
+  }, [isConfirmingDecline, hasOpenFolder]);
 
   function allow() {
     setIsConfirmingDecline(false);

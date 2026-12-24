@@ -74,6 +74,9 @@ export function App() {
   const scan = useAppStore((state) => state.scan);
   // Read once, so the panel stays to show the result after the visitor chooses.
   const [asksForConsent] = useState(shouldAskForConsent);
+  // The first-run screen holds the reload confirmation, so it stays up until the visitor answers.
+  const [isConfirmingDecline, setIsConfirmingDecline] = useState(false);
+  const folderOnScreen = isConfirmingDecline ? null : openedFolder;
 
   useEffect(preventBrowserFileDrop, []);
 
@@ -91,7 +94,7 @@ export function App() {
     const clearEnd = listBox.right - fadeSizePx;
     if (tabBox.left < clearStart) tabList.scrollBy({ left: tabBox.left - clearStart });
     else if (tabBox.right > clearEnd) tabList.scrollBy({ left: tabBox.right - clearEnd });
-  }, [activeTab, openedFolder]);
+  }, [activeTab, folderOnScreen]);
 
   // A plain mouse wheel only moves the page, and the strip has no scrollbar, so turn its vertical wheel movement sideways.
   useEffect(() => {
@@ -109,9 +112,9 @@ export function App() {
     // Not passive, because preventDefault is what stops the page from scrolling too.
     tabList.addEventListener('wheel', scrollSideways, { passive: false });
     return () => tabList.removeEventListener('wheel', scrollSideways);
-  }, [openedFolder]);
+  }, [folderOnScreen]);
 
-  const hasFinishedScan = scan.status === 'done' && !isStale && (openedFolder?.files.length ?? 0) > 0;
+  const hasFinishedScan = scan.status === 'done' && !isStale && (folderOnScreen?.files.length ?? 0) > 0;
 
   return (
     <>
@@ -135,7 +138,7 @@ export function App() {
           </button>
         </div>
       )}
-      {openedFolder ? (
+      {folderOnScreen ? (
         <>
           <FilterBar />
           <nav aria-label="Views" className="tab-bar">
@@ -158,11 +161,11 @@ export function App() {
             <p className="tab-summary">{TAB_SUMMARIES[activeTab]}</p>
             {!hasFinishedScan && (
               <p className={isStale ? 'stale-count' : undefined}>
-                Opened {openedFolder.source.rootName}: {openedFolder.files.length} {openedFolder.files.length === 1 ? 'file' : 'files'} to scan.
+                Opened {folderOnScreen.source.rootName}: {folderOnScreen.files.length} {folderOnScreen.files.length === 1 ? 'file' : 'files'} to scan.
               </p>
             )}
             <ScanProgress scan={scan} />
-            {openedFolder.files.length === 0 && (
+            {folderOnScreen.files.length === 0 && (
               <p>The folder is empty, or every file sits in an ignored folder. Check the ignore list in Settings.</p>
             )}
             <ViewPanel tab={activeTab} />
@@ -171,7 +174,14 @@ export function App() {
         </>
       ) : (
         // isAnalyticsBuild comes first so an offline build drops the panel and its text.
-        <FirstRunScreen consentPanel={isAnalyticsBuild && asksForConsent && <ConsentPanel hasOpenFolder={holdsFolder} />} />
+        <FirstRunScreen
+          consentPanel={
+            isAnalyticsBuild &&
+            asksForConsent && (
+              <ConsentPanel hasOpenFolder={holdsFolder} onConfirmingDeclineChange={setIsConfirmingDecline} />
+            )
+          }
+        />
       )}
       <SettingsDrawer />
       <SiteFooter hasOpenFolder={holdsFolder} />
