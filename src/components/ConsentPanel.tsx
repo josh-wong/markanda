@@ -78,7 +78,7 @@ export function ConsentPanel({ linksToNotice = true, hasOpenFolder = false, onCo
           <p role="alert">
             Turning analytics off reloads the page so no Google code stays in memory.
             {/* A read can fail while this waits, which leaves no folder to lose. */}
-            {hasOpenFolder && " The open folder closes, and you'll need to open it again."}
+            {hasOpenFolder && " You'll need to open your folder again."}
           </p>
           <div className="consent-actions">
             <button type="button" className="consent-button" onClick={() => chooseAnalytics('declined')}>

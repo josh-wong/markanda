@@ -265,7 +265,7 @@ test('declining from Analytics settings with a folder open asks before the reloa
   await page.getByRole('contentinfo').getByRole('button', { name: 'Analytics settings' }).click();
   const settings = page.getByRole('dialog', { name: 'Analytics settings' });
   await settings.getByRole('button', { name: 'Decline', exact: true }).click();
-  await expect(settings.getByRole('alert')).toContainText('The open folder closes');
+  await expect(settings.getByRole('alert')).toContainText('open your folder again');
   await settings.getByRole('button', { name: 'Cancel' }).click();
 
   await expect(settings.getByRole('alert')).toHaveCount(0);
@@ -523,7 +523,7 @@ test('declining in the first-run panel while a folder is still being read asks b
 
   await consentPanel(page).getByRole('button', { name: 'Decline', exact: true }).click();
 
-  await expect(consentPanel(page).getByRole('alert')).toContainText('closes');
+  await expect(consentPanel(page).getByRole('alert')).toContainText('open your folder again');
 });
 
 /** Leaves the reload confirmation unanswered, with analytics allowed and a folder still being read. */
@@ -664,9 +664,27 @@ async function openAllowedPage(page: Page, context: BrowserContext): Promise<voi
   await expect(gtagScripts(page)).toHaveCount(1);
 }
 
-test('declining in another tab while the directory picker is open does not reload the tab', async ({ page, context }) => {
-  // A picker that never settles. The app looks for it when it first renders, so add it before the page loads.
+/** The picker never settles. Call before the page loads: the app looks for it when it first renders. */
+async function offerPickerThatStaysOpen(page: Page): Promise<void> {
   await page.addInitScript(() => Object.assign(window, { showDirectoryPicker: () => new Promise(() => {}) }));
+}
+
+test('declining while a folder is still being chosen asks before the reload', async ({ page, context }) => {
+  await offerPickerThatStaysOpen(page);
+  await openAllowedPage(page, context);
+  await page.getByRole('button', { name: 'Choose folder', exact: true }).click();
+  await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Privacy notice (opens in new tab)' })).toBeVisible();
+
+  await page.getByRole('contentinfo').getByRole('button', { name: 'Analytics settings' }).click();
+  const settings = page.getByRole('dialog', { name: 'Analytics settings' });
+  await settings.getByRole('button', { name: 'Decline', exact: true }).click();
+
+  await expect(settings.getByRole('alert')).toContainText('open your folder again');
+  await expect(gtagScripts(page)).toHaveCount(1);
+});
+
+test('declining in another tab while the directory picker is open does not reload the tab', async ({ page, context }) => {
+  await offerPickerThatStaysOpen(page);
   await openAllowedPage(page, context);
   await page.getByRole('button', { name: 'Choose folder', exact: true }).click();
 

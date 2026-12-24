@@ -186,14 +186,9 @@ interface AppState {
   reportOpenFolderError: (message: string) => void;
 }
 
-/** True when leaving or reloading the page would lose a folder: one on screen, or one still being read. */
-export function hasFolderToLose({ openedFolder, isOpeningFolder }: AppState): boolean {
-  return openedFolder !== null || isOpeningFolder;
-}
-
-/** True when a reload would lose a folder, or throw away the choice of one still being made. */
-export function reloadWouldLoseFolder(state: AppState): boolean {
-  return hasFolderToLose(state) || state.isChoosingFolder;
+/** True when leaving or reloading the page would lose a folder: one on screen, being read or being chosen. */
+export function hasFolderToLose({ openedFolder, isOpeningFolder, isChoosingFolder }: AppState): boolean {
+  return openedFolder !== null || isOpeningFolder || isChoosingFolder;
 }
 
 // A new scan, or a new folder, abandons the scan still running.

@@ -130,7 +130,7 @@ export function FirstRunScreen({ consentPanel }: FirstRunScreenProps) {
           </li>
           <li>
             The source is public on GitHub, so you can check it or build your own copy to run offline.{' '}
-            {/* A folder being read, or waiting behind this screen, would be lost by leaving the page. */}
+            {/* A folder being chosen, read or waiting behind this screen would be lost by leaving the page. */}
             <a href={SOURCE_URL} target={holdsFolder ? '_blank' : undefined} rel={holdsFolder ? 'noopener noreferrer' : undefined}>
               {holdsFolder ? 'View source (opens in new tab)' : 'View source'}
             </a>
