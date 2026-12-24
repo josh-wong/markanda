@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { track } from '../analytics';
-import { useAppStore } from '../appStore';
+import { hasFolderToLose, useAppStore } from '../appStore';
 import type { ReopenableFolder } from '../caching/noteCache';
 import { isDirectoryPickerAvailable, reopenWithHandle, sourceFromDrop } from '../ingestion/openFolder';
 import { SOURCE_URL } from '../siteLinks';
@@ -22,6 +22,7 @@ export function FirstRunScreen({ consentPanel }: FirstRunScreenProps) {
   const reportOpenFolderError = useAppStore((state) => state.reportOpenFolderError);
   const { chooseFolder, chooseWithFolderInput, folderInput, hasDirectoryPicker } = useFolderChooser();
   const isOpeningFolder = useAppStore((state) => state.isOpeningFolder);
+  const holdsFolder = useAppStore(hasFolderToLose);
   const reopenableFolder = useAppStore((state) => state.reopenableFolder);
   const loadReopenableFolder = useAppStore((state) => state.loadReopenableFolder);
   const [isDragOver, setIsDragOver] = useState(false);
@@ -127,7 +128,10 @@ export function FirstRunScreen({ consentPanel }: FirstRunScreenProps) {
           </li>
           <li>
             The source is public on GitHub, so you can check it or build your own copy to run offline.{' '}
-            <a href={SOURCE_URL}>View source</a>
+            {/* A folder being read, or waiting behind this screen, would be lost by leaving the page. */}
+            <a href={SOURCE_URL} target={holdsFolder ? '_blank' : undefined} rel={holdsFolder ? 'noopener noreferrer' : undefined}>
+              {holdsFolder ? 'View source (opens in new tab)' : 'View source'}
+            </a>
           </li>
         </ul>
       </section>

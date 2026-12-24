@@ -504,6 +504,16 @@ test('while a folder is still being read, both privacy links open a new tab', as
   await expect(page.getByRole('contentinfo').getByRole('link', newTabLink)).toBeVisible();
 });
 
+test('while a folder is still being read, the first-run source link opens a new tab and says so', async ({ page, context }) => {
+  await recordGoogleRequests(context);
+  await offerSlowFolder(page);
+  await page.goto('/');
+
+  await pickFolder(page);
+
+  await expect(page.getByRole('link', { name: 'View source (opens in new tab)' })).toHaveAttribute('target', '_blank');
+});
+
 test('declining in the first-run panel while a folder is still being read asks before the reload', async ({ page, context }) => {
   await recordGoogleRequests(context);
   await offerSlowFolder(page);
@@ -534,6 +544,7 @@ test('a reload confirmation on the first-run screen stays when the folder finish
 
   await expect(page.getByText('Reading the folder…')).toHaveCount(0);
   await expect(consentPanel(page).getByRole('button', { name: 'Decline and reload' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'View source (opens in new tab)' })).toBeVisible();
   await consentPanel(page).getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByRole('navigation', { name: 'Views' })).toBeVisible();
 });
