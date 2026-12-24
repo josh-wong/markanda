@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { isAnalyticsBuild, shouldAskForConsent } from './analytics';
-import { useAppStore, type ScanState } from './appStore';
+import { hasFolderToLose, useAppStore, type ScanState } from './appStore';
 import { ConsentPanel } from './components/ConsentPanel';
 import { FilterBar } from './components/FilterBar';
 import { FirstRunScreen } from './components/FirstRunScreen';
@@ -65,6 +65,7 @@ export function App() {
   const activeTab = useAppStore((state) => state.activeTab);
   const selectTab = useAppStore((state) => state.selectTab);
   const openedFolder = useAppStore((state) => state.openedFolder);
+  const holdsFolder = useAppStore(hasFolderToLose);
   const openFolderError = useAppStore((state) => state.openFolderError);
   const dismissOpenFolderError = useAppStore((state) => state.dismissOpenFolderError);
   const isStale = useAppStore((state) => state.isOpenedFolderStale);
@@ -170,10 +171,10 @@ export function App() {
         </>
       ) : (
         // isAnalyticsBuild comes first so an offline build drops the panel and its text.
-        <FirstRunScreen consentPanel={isAnalyticsBuild && asksForConsent && <ConsentPanel />} />
+        <FirstRunScreen consentPanel={isAnalyticsBuild && asksForConsent && <ConsentPanel hasOpenFolder={holdsFolder} />} />
       )}
       <SettingsDrawer />
-      <SiteFooter hasOpenFolder={openedFolder !== null} />
+      <SiteFooter hasOpenFolder={holdsFolder} />
     </>
   );
 }

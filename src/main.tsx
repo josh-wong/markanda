@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { startAnalyticsIfAllowed } from './analytics';
 import { App } from './App';
-import { useAppStore } from './appStore';
+import { hasFolderToLose, useAppStore } from './appStore';
 import { applyPalette } from './palette';
 import { applyThemePreference } from './theme';
 import { syncFilterWithUrlHash } from './urlHashSync';
@@ -15,7 +15,7 @@ if (!rootElement) {
 
 applyThemePreference(useAppStore.getState().themePreference);
 applyPalette(useAppStore.getState().palette);
-startAnalyticsIfAllowed(() => useAppStore.getState().openedFolder !== null);
+startAnalyticsIfAllowed(() => hasFolderToLose(useAppStore.getState()));
 syncFilterWithUrlHash();
 
 createRoot(rootElement).render(

@@ -443,6 +443,64 @@ test('declining in another tab reloads a tab with no folder open, so no Google c
   await expect.poll(async () => await context.cookies()).toEqual([]);
 });
 
+/** Call before the page loads: the app looks for the directory picker when it first renders. */
+async function offerFolderThatNeverFinishesListing(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const endlessEntries = { [Symbol.asyncIterator]: () => ({ next: () => new Promise(() => {}) }) };
+    const folderHandle = { kind: 'directory', name: 'endless', entries: () => endlessEntries };
+    Object.assign(window, { showDirectoryPicker: async () => folderHandle });
+  });
+}
+
+async function pickFolder(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Choose folder', exact: true }).click();
+  await expect(page.getByText('Reading the folder…').first()).toBeVisible();
+}
+
+test('declining in another tab while a folder is still being read does not reload the tab', async ({ page, context }) => {
+  await recordGoogleRequests(context);
+  await storeConsent(page, 'allowed', 0);
+  await offerFolderThatNeverFinishesListing(page);
+  await page.goto('/');
+  await expect(gtagScripts(page)).toHaveCount(1);
+  await pickFolder(page);
+  let reloaded = false;
+  page.on('framenavigated', () => (reloaded = true));
+  const noticeTab = await openNoticeInAnotherTab(context);
+
+  await chooseInSettings(noticeTab, 'Decline');
+
+  await expect.poll(async () => await context.cookies()).toEqual([]);
+  // A reload would follow the cookie deletion at once, so give it time to show.
+  await page.waitForTimeout(1000);
+  expect(reloaded).toBe(false);
+  await expect(page.getByText('Reading the folder…').first()).toBeVisible();
+});
+
+test('while a folder is still being read, both privacy links open a new tab', async ({ page, context }) => {
+  await recordGoogleRequests(context);
+  await offerFolderThatNeverFinishesListing(page);
+  await page.goto('/');
+
+  await pickFolder(page);
+
+  const newTabLink = { name: 'Privacy notice (opens in new tab)' };
+  await expect(consentPanel(page).getByRole('link', newTabLink)).toBeVisible();
+  await expect(page.getByRole('contentinfo').getByRole('link', newTabLink)).toBeVisible();
+});
+
+test('declining in the first-run panel while a folder is still being read asks before the reload', async ({ page, context }) => {
+  await recordGoogleRequests(context);
+  await offerFolderThatNeverFinishesListing(page);
+  await page.goto('/');
+  await consentPanel(page).getByRole('button', { name: 'Allow analytics' }).click();
+  await pickFolder(page);
+
+  await consentPanel(page).getByRole('button', { name: 'Decline', exact: true }).click();
+
+  await expect(consentPanel(page).getByRole('alert')).toContainText('closes');
+});
+
 test('a page restored from the back/forward cache applies a decline made while it was away', async ({ page, context }) => {
   await recordGoogleRequests(context);
   await storeConsent(page, 'allowed', 0);

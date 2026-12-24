@@ -183,6 +183,11 @@ interface AppState {
   reportOpenFolderError: (message: string) => void;
 }
 
+/** True when leaving or reloading the page would lose a folder: one on screen, or one still being read. */
+export function hasFolderToLose({ openedFolder, isOpeningFolder }: AppState): boolean {
+  return openedFolder !== null || isOpeningFolder;
+}
+
 // A new scan, or a new folder, abandons the scan still running.
 let runningScan: AbortController | null = null;
 
