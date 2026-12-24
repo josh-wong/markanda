@@ -344,6 +344,7 @@ function resumeAnalytics(): void {
  * Puts a choice changed outside this page into force, replacing any made here. Anything but
  * an allow stops analytics. A page with no open folder then reloads if gtag.js has loaded.
  * A page with one keeps it, so Google's script stays in memory until the visitor reloads.
+ * A tab that cannot save an allow to full storage removes the stored choice, so this errs toward off.
  */
 function applyStoredConsentChoice(): void {
   choiceThisVisit = null;
