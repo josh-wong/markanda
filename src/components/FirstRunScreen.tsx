@@ -20,6 +20,7 @@ interface FirstRunScreenProps {
 export function FirstRunScreen({ consentPanel }: FirstRunScreenProps) {
   const openSource = useAppStore((state) => state.openSource);
   const reportOpenFolderError = useAppStore((state) => state.reportOpenFolderError);
+  const setChoosingFolder = useAppStore((state) => state.setChoosingFolder);
   const { chooseFolder, chooseWithFolderInput, folderInput, hasDirectoryPicker } = useFolderChooser();
   const isOpeningFolder = useAppStore((state) => state.isOpeningFolder);
   const holdsFolder = useAppStore(hasFolderToLose);
@@ -37,8 +38,9 @@ export function FirstRunScreen({ consentPanel }: FirstRunScreenProps) {
   }, [loadReopenableFolder]);
 
   async function reopen({ rootName, directoryHandle }: ReopenableFolder) {
+    setChoosingFolder(true);
     try {
-      const source = await reopenWithHandle(directoryHandle);
+      const source = await reopenWithHandle(directoryHandle).finally(() => setChoosingFolder(false));
       if (!source) {
         reportOpenFolderError(`Markanda needs permission to read ${rootName}. Allow it, or choose the folder again.`);
         return;

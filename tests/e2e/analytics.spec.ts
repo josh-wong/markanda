@@ -616,6 +616,56 @@ test('a decline in another tab dismisses a reload confirmation already on screen
   await expect(settings.getByRole('button', { name: 'Decline and reload' })).toHaveCount(0);
 });
 
+/** Returns whether the page has navigated after another tab's decline has reached it and had time to reload it. */
+async function reloadsAfterDeclineElsewhere(page: Page, context: BrowserContext): Promise<boolean> {
+  let reloaded = false;
+  page.on('framenavigated', () => (reloaded = true));
+  const noticeTab = await openNoticeInAnotherTab(context);
+  await chooseInSettings(noticeTab, 'Decline');
+  await expect.poll(async () => await context.cookies()).toEqual([]);
+  // A reload would follow the cookie deletion at once, so give it time to show.
+  await page.waitForTimeout(1000);
+  return reloaded;
+}
+
+/** Holds the file dialog open: with nothing listening for it, headless Chromium cancels it at once. */
+async function openFolderInputDialog(page: Page): Promise<void> {
+  await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Choose folder', exact: true }).click()]);
+}
+
+async function openAllowedPage(page: Page, context: BrowserContext): Promise<void> {
+  await recordGoogleRequests(context);
+  await storeConsent(page, 'allowed', 0);
+  await page.goto('/');
+  await expect(gtagScripts(page)).toHaveCount(1);
+}
+
+test('declining in another tab while the directory picker is open does not reload the tab', async ({ page, context }) => {
+  // A picker that never settles. The app looks for it when it first renders, so add it before the page loads.
+  await page.addInitScript(() => Object.assign(window, { showDirectoryPicker: () => new Promise(() => {}) }));
+  await openAllowedPage(page, context);
+  await page.getByRole('button', { name: 'Choose folder', exact: true }).click();
+
+  expect(await reloadsAfterDeclineElsewhere(page, context)).toBe(false);
+});
+
+test('declining in another tab while the folder input dialog is open does not reload the tab', async ({ page, context }) => {
+  await openAllowedPage(page, context);
+  await openFolderInputDialog(page);
+
+  expect(await reloadsAfterDeclineElsewhere(page, context)).toBe(false);
+});
+
+test('after the folder input dialog is cancelled, a decline in another tab reloads the tab', async ({ page, context }) => {
+  await openAllowedPage(page, context);
+  await openFolderInputDialog(page);
+
+  // Playwright cannot press the dialog's Cancel button, so send the event the browser would.
+  await page.getByLabel('Folder input').dispatchEvent('cancel');
+
+  expect(await reloadsAfterDeclineElsewhere(page, context)).toBe(true);
+});
+
 test('a page restored from the back/forward cache applies a decline made while it was away', async ({ page, context }) => {
   await recordGoogleRequests(context);
   await storeConsent(page, 'allowed', 0);

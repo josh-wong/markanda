@@ -161,6 +161,9 @@ interface AppState {
   openedFolder: OpenedFolder | null;
   /** True while the newest request is still listing, so the screen can say something is happening. */
   isOpeningFolder: boolean;
+  /** True while a folder picker, the folder input or a permission prompt waits for the visitor. */
+  isChoosingFolder: boolean;
+  setChoosingFolder: (isChoosingFolder: boolean) => void;
   openFolderError: string | null;
   /**
    * True once a request to list a folder failed while an earlier folder was open: the file
@@ -186,6 +189,11 @@ interface AppState {
 /** True when leaving or reloading the page would lose a folder: one on screen, or one still being read. */
 export function hasFolderToLose({ openedFolder, isOpeningFolder }: AppState): boolean {
   return openedFolder !== null || isOpeningFolder;
+}
+
+/** True when a reload would lose a folder, or throw away the choice of one still being made. */
+export function reloadWouldLoseFolder(state: AppState): boolean {
+  return hasFolderToLose(state) || state.isChoosingFolder;
 }
 
 // A new scan, or a new folder, abandons the scan still running.
@@ -316,6 +324,8 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   openedFolder: null,
   isOpeningFolder: false,
+  isChoosingFolder: false,
+  setChoosingFolder: (isChoosingFolder) => set({ isChoosingFolder }),
   openFolderError: null,
   isOpenedFolderStale: false,
   dismissOpenFolderError: () => set({ openFolderError: null }),
