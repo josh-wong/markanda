@@ -549,15 +549,20 @@ test('a reload confirmation on the first-run screen stays when the folder finish
   await expect(page.getByRole('navigation', { name: 'Views' })).toBeVisible();
 });
 
-test('a failed read carries out the decline that was waiting for an answer', async ({ page, context }) => {
+test('a failed read keeps its error message and the reload confirmation, which no longer mentions the folder', async ({ page, context }) => {
   await pressDeclineWhileReading(page, context);
 
-  await Promise.all([page.waitForEvent('load'), settleReading(page, 'failReading')]);
+  await settleReading(page, 'failReading');
 
+  const failedRead = page.getByRole('alert').filter({ hasText: 'The drive was unplugged.' });
+  await expect(failedRead).toBeVisible();
+  await expect(consentPanel(page).getByRole('alert')).not.toContainText('folder');
+  // A reload would follow the failure at once, so give it time to show.
+  await page.waitForTimeout(1000);
+  await expect(failedRead).toBeVisible();
+  await expect(gtagScripts(page)).toHaveCount(1);
+  await Promise.all([page.waitForEvent('load'), consentPanel(page).getByRole('button', { name: 'Decline and reload' }).click()]);
   await expect(gtagScripts(page)).toHaveCount(0);
-  await page.getByRole('contentinfo').getByRole('button', { name: 'Analytics settings' }).click();
-  const settings = page.getByRole('dialog', { name: 'Analytics settings' });
-  await expect(settings.getByRole('button', { name: 'Decline', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
 
 const ALLOW_PLACES = [

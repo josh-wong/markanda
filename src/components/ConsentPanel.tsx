@@ -45,13 +45,6 @@ export function ConsentPanel({ linksToNotice = true, hasOpenFolder = false, onCo
     onConfirmingDeclineChange?.(isConfirmingDecline);
   }, [isConfirmingDecline, onConfirmingDeclineChange]);
 
-  // A failed read leaves no folder to lose, so a decline still waiting for its answer goes ahead.
-  useEffect(() => {
-    if (isConfirmingDecline && !hasOpenFolder) {
-      chooseAnalytics('declined');
-    }
-  }, [isConfirmingDecline, hasOpenFolder]);
-
   function decline() {
     if (hasOpenFolder && declineReloadsPage()) {
       // Analytics may already be off, by a choice in another tab, and a reload would close the folder for nothing.
@@ -83,8 +76,9 @@ export function ConsentPanel({ linksToNotice = true, hasOpenFolder = false, onCo
       {isConfirmingDecline && (
         <>
           <p role="alert">
-            Turning analytics off reloads the page so no Google code stays in memory. The open folder closes, and you'll
-            need to open it again.
+            Turning analytics off reloads the page so no Google code stays in memory.
+            {/* A read can fail while this waits, which leaves no folder to lose. */}
+            {hasOpenFolder && " The open folder closes, and you'll need to open it again."}
           </p>
           <div className="consent-actions">
             <button type="button" className="consent-button" onClick={() => chooseAnalytics('declined')}>
