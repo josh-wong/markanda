@@ -1,4 +1,4 @@
-import { useAppStore, type ScanState } from '../appStore';
+import { useAppStore, type OpenedFolder, type ScanState } from '../appStore';
 import { SOURCE_URL } from '../siteLinks';
 import { effectiveColorScheme, oppositeColorScheme } from '../theme';
 import { AppMarkIcon, FolderIcon, GearIcon, GitHubIcon, MoonIcon, RefreshIcon, SunIcon } from './icons';
@@ -25,9 +25,13 @@ function scanSummary(scan: ScanState, isStale: boolean): string {
   }
 }
 
+interface TopBarProps {
+  /** The folder the header names and acts on. Null leaves out its name and buttons. */
+  openedFolder: OpenedFolder | null;
+}
+
 /** The app name, the folder chip, and the icon buttons that rescan, open another folder, change settings, link to the source and switch theme. */
-export function TopBar() {
-  const openedFolder = useAppStore((state) => state.openedFolder);
+export function TopBar({ openedFolder }: TopBarProps) {
   const scan = useAppStore((state) => state.scan);
   const isStale = useAppStore((state) => state.isOpenedFolderStale);
   const isOpeningFolder = useAppStore((state) => state.isOpeningFolder);

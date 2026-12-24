@@ -549,6 +549,21 @@ test('a reload confirmation on the first-run screen stays when the folder finish
   await expect(page.getByRole('navigation', { name: 'Views' })).toBeVisible();
 });
 
+test('while a reload confirmation holds the first-run screen, the header leaves out the folder', async ({ page, context }) => {
+  await pressDeclineWhileReading(page, context);
+  const header = page.getByRole('banner');
+  const folderButtons = header.getByRole('button', { name: /^(Rescan|Open another folder)$/ });
+
+  await settleReading(page, 'finishReading');
+
+  await expect(page.getByText('Reading the folder…')).toHaveCount(0);
+  await expect(header.getByText('slow', { exact: true })).toHaveCount(0);
+  await expect(folderButtons).toHaveCount(0);
+  await consentPanel(page).getByRole('button', { name: 'Cancel' }).click();
+  await expect(header.getByText('slow', { exact: true })).toBeVisible();
+  await expect(folderButtons).toHaveCount(2);
+});
+
 test('a failed read keeps its error message and the reload confirmation, which no longer mentions the folder', async ({ page, context }) => {
   await pressDeclineWhileReading(page, context);
 

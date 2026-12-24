@@ -118,7 +118,7 @@ export function App() {
 
   return (
     <>
-      <TopBar />
+      <TopBar openedFolder={folderOnScreen} />
       {openFolderError && (
         <div role="alert" className="error-banner">
           <span>
