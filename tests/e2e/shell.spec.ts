@@ -383,9 +383,11 @@ for (const { widthPx, heightPx } of [
       ignoreList.evaluate((box) => {
         const dialog = box.closest('dialog')!;
         const { top, bottom } = box.getBoundingClientRect();
+        const { outlineWidth, outlineOffset } = getComputedStyle(box);
+        const focusRingPx = parseFloat(outlineWidth) + parseFloat(outlineOffset);
         const headerBottom = dialog.querySelector('.dialog-header')!.getBoundingClientRect().bottom;
         const actionBarTop = dialog.querySelector('.dialog-actions')!.getBoundingClientRect().top;
-        return Math.max(0, headerBottom - top) + Math.max(0, bottom - actionBarTop);
+        return Math.max(0, headerBottom - (top - focusRingPx)) + Math.max(0, bottom + focusRingPx - actionBarTop);
       });
 
     await expectToRunBehindActionBar(ignoreList);
