@@ -7,7 +7,7 @@ import {
   subscribeToConsentChoice,
   type ConsentChoice,
 } from '../analytics';
-import { PRIVACY_NOTICE_URL } from '../siteLinks';
+import { PrivacyNoticeLink } from './PrivacyNoticeLink';
 
 function statusText(choice: ConsentChoice | null, isStored: boolean): string {
   if (choice === null) {
@@ -20,7 +20,7 @@ function statusText(choice: ConsentChoice | null, isStored: boolean): string {
 interface ConsentPanelProps {
   /** Shows the link to the privacy notice. The notice page itself turns it off. */
   linksToNotice?: boolean;
-  /** Asks before a decline that would reload the page, since the reload closes the open folder. */
+  /** Keeps the folder open: the privacy link opens a new tab, and a decline that would reload the page asks first. */
   hasOpenFolder?: boolean;
 }
 
@@ -64,7 +64,7 @@ export function ConsentPanel({ linksToNotice = true, hasOpenFolder = false }: Co
         <button type="button" className="consent-button" aria-pressed={choice === 'declined'} onClick={decline}>
           Decline
         </button>
-        {linksToNotice && <a href={PRIVACY_NOTICE_URL}>Privacy notice</a>}
+        {linksToNotice && <PrivacyNoticeLink opensInNewTab={hasOpenFolder} />}
       </div>
       {isConfirmingDecline && (
         <>

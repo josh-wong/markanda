@@ -1,13 +1,14 @@
 import { useRef, useState } from 'react';
 import { isAnalyticsBuild } from '../analytics';
-import { PRIVACY_NOTICE_URL, SOURCE_URL } from '../siteLinks';
+import { SOURCE_URL } from '../siteLinks';
 import { ConsentPanel } from './ConsentPanel';
 import { backdropCloseProps, DialogHeader } from './DialogHeader';
+import { PrivacyNoticeLink } from './PrivacyNoticeLink';
 
 interface SiteFooterProps {
   /** Marks the privacy notice link as the current page and keeps the panel from linking to it. */
   isOnPrivacyNotice?: boolean;
-  /** Makes the panel ask before a decline that would reload the page and close the folder. */
+  /** Opens the privacy notice in a new tab, and makes the panel ask before a decline that would reload the page. */
   hasOpenFolder?: boolean;
 }
 
@@ -51,9 +52,7 @@ export function SiteFooter({ isOnPrivacyNotice = false, hasOpenFolder = false }:
       {/* Only the hosted build emits the privacy notice, which describes its analytics. */}
       {isAnalyticsBuild && (
         <>
-          <a href={PRIVACY_NOTICE_URL} aria-current={isOnPrivacyNotice ? 'page' : undefined}>
-            Privacy notice
-          </a>
+          <PrivacyNoticeLink opensInNewTab={hasOpenFolder} isCurrentPage={isOnPrivacyNotice} />
           <AnalyticsSettings isOnPrivacyNotice={isOnPrivacyNotice} hasOpenFolder={hasOpenFolder} />
         </>
       )}

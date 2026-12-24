@@ -15,7 +15,7 @@ if (!rootElement) {
 
 applyThemePreference(useAppStore.getState().themePreference);
 applyPalette(useAppStore.getState().palette);
-startAnalyticsIfAllowed();
+startAnalyticsIfAllowed(() => useAppStore.getState().openedFolder !== null);
 syncFilterWithUrlHash();
 
 createRoot(rootElement).render(

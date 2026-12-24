@@ -323,6 +323,144 @@ test('a visitor sending Global Privacy Control finds Decline pressed in Analytic
   await expect(gtagScripts(page)).toHaveCount(1);
 });
 
+function matchedNotes(page: Page) {
+  return page.getByRole('status').filter({ hasText: /^2 of 2 notes match$/ });
+}
+
+async function openMarkerFolder(page: Page): Promise<void> {
+  await openFixtureThroughFolderInput(page, FIXTURE_NAME);
+  await expect(matchedNotes(page)).toBeVisible();
+}
+
+async function chooseInSettings(page: Page, button: 'Allow analytics' | 'Decline'): Promise<void> {
+  await page.getByRole('contentinfo').getByRole('button', { name: 'Analytics settings' }).click();
+  const settings = page.getByRole('dialog', { name: 'Analytics settings' });
+  await settings.getByRole('button', { name: button }).click();
+  await settings.getByRole('button', { name: 'Close' }).click();
+}
+
+/** The privacy notice in a second tab of the same browser, where a visitor can change their choice. */
+async function openNoticeInAnotherTab(context: BrowserContext): Promise<Page> {
+  const otherTab = await context.newPage();
+  await otherTab.goto('/privacy.html');
+  return otherTab;
+}
+
+function eventNames(requests: GoogleRequest[]): (string | null)[] {
+  return sentHits(requests).map((hit) => new URLSearchParams(hit.slice(hit.indexOf('en='))).get('en'));
+}
+
+const NOTICE_LINK_PLACES = [
+  ['footer', (page: Page) => page.getByRole('contentinfo')],
+  ['Analytics settings panel', (page: Page) => page.getByRole('dialog', { name: 'Analytics settings' })],
+] as const;
+
+for (const [place, containerOf] of NOTICE_LINK_PLACES) {
+  test(`with a folder open, the privacy link in the ${place} opens a new tab, says so and keeps the folder`, async ({ page, context }) => {
+    await recordGoogleRequests(context);
+    await page.goto('/');
+    await openMarkerFolder(page);
+    await page.getByRole('navigation', { name: 'Views' }).getByRole('button', { name: 'Tags' }).click();
+    if (place !== 'footer') await page.getByRole('contentinfo').getByRole('button', { name: 'Analytics settings' }).click();
+
+    const [noticeTab] = await Promise.all([
+      context.waitForEvent('page'),
+      containerOf(page).getByRole('link', { name: 'Privacy notice (opens in new tab)' }).click(),
+    ]);
+
+    await expect(noticeTab.getByRole('heading', { name: 'Privacy notice', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Tags', level: 1 })).toBeVisible();
+    await expect(matchedNotes(page)).toHaveCount(1);
+  });
+}
+
+test('declining in another tab stops hits and deletes the cookies without closing the folder', async ({ page, context }) => {
+  const requests = await recordGoogleRequests(context);
+  await page.goto('/');
+  // Allowed by a click in this tab, so this tab holds its own earlier choice as well as the stored one.
+  await consentPanel(page).getByRole('button', { name: 'Allow analytics' }).click();
+  await openMarkerFolder(page);
+  await expect.poll(() => eventNames(requests), { timeout: 20_000 }).toContain('folder_opened');
+  let reloaded = false;
+  page.on('framenavigated', () => (reloaded = true));
+  const noticeTab = await openNoticeInAnotherTab(context);
+
+  await chooseInSettings(noticeTab, 'Decline');
+
+  await expect.poll(async () => await context.cookies()).toEqual([]);
+  const hitCountAtDecline = sentHits(requests).length;
+  await page.getByRole('navigation', { name: 'Views' }).getByRole('button', { name: 'Tags' }).click();
+  await page.getByRole('button', { name: /^Theme:/ }).click();
+  // Long enough for a batch gtag.js would have sent.
+  await page.waitForTimeout(6000);
+  expect(sentHits(requests).slice(hitCountAtDecline)).toEqual([]);
+  expect(await context.cookies()).toEqual([]);
+  expect(reloaded).toBe(false);
+  await expect(matchedNotes(page)).toHaveCount(1);
+  await page.getByRole('contentinfo').getByRole('button', { name: 'Analytics settings' }).click();
+  await expect(page.getByRole('dialog', { name: 'Analytics settings' }).getByRole('button', { name: 'Decline' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('allowing again in another tab resumes hits from the tab with the folder open', async ({ page, context }) => {
+  const requests = await recordGoogleRequests(context);
+  await storeConsent(page, 'allowed', 0);
+  await page.goto('/');
+  await openMarkerFolder(page);
+  const noticeTab = await openNoticeInAnotherTab(context);
+  await chooseInSettings(noticeTab, 'Decline');
+  await expect.poll(async () => await context.cookies()).toEqual([]);
+
+  await chooseInSettings(noticeTab, 'Allow analytics');
+  await page.getByRole('navigation', { name: 'Views' }).getByRole('button', { name: 'Words' }).click();
+
+  await expect.poll(() => eventNames(requests), { timeout: 20_000 }).toContain('tab_viewed');
+});
+
+test('a first allow in another tab starts analytics in the tab with the folder open', async ({ page, context }) => {
+  const requests = await recordGoogleRequests(context);
+  await page.goto('/');
+  await openMarkerFolder(page);
+  const noticeTab = await openNoticeInAnotherTab(context);
+
+  await chooseInSettings(noticeTab, 'Allow analytics');
+
+  await expect(gtagScripts(page)).toHaveCount(1);
+  await expect.poll(() => eventNames(requests), { timeout: 20_000 }).toContain('page_view');
+  await expect(gtagScripts(noticeTab)).toHaveCount(0);
+  await expect(matchedNotes(page)).toHaveCount(1);
+});
+
+test('declining in another tab reloads a tab with no folder open, so no Google code stays in memory', async ({ page, context }) => {
+  await recordGoogleRequests(context);
+  await storeConsent(page, 'allowed', 0);
+  await page.goto('/');
+  await expect(gtagScripts(page)).toHaveCount(1);
+  const noticeTab = await openNoticeInAnotherTab(context);
+
+  await Promise.all([page.waitForEvent('load'), chooseInSettings(noticeTab, 'Decline')]);
+
+  await expect(gtagScripts(page)).toHaveCount(0);
+  await expect.poll(async () => await context.cookies()).toEqual([]);
+});
+
+test('a page restored from the back/forward cache applies a decline made while it was away', async ({ page, context }) => {
+  await recordGoogleRequests(context);
+  await storeConsent(page, 'allowed', 0);
+  await page.goto('/');
+  await openMarkerFolder(page);
+  await expect.poll(async () => (await context.cookies()).length).toBe(2);
+
+  // Playwright turns the back/forward cache off, so the restore is staged: a write from this page fires
+  // no storage event here, which is also true of any write made while a page is in that cache.
+  await page.evaluate((key) => {
+    localStorage.setItem(key, JSON.stringify({ choice: 'declined', decidedAtMs: Date.now() }));
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+  }, CONSENT_STORAGE_KEY);
+
+  await expect.poll(async () => await context.cookies()).toEqual([]);
+  await expect(matchedNotes(page)).toHaveCount(1);
+});
+
 test('the privacy notice loads no Google code, even with analytics allowed, and offers Analytics settings', async ({ page, context }) => {
   const requests = await recordGoogleRequests(context);
   await storeConsent(page, 'allowed', 0);
