@@ -647,6 +647,26 @@ test('the privacy notice loads no Google code, even with analytics allowed, and 
   await expect(gtagScripts(page)).toHaveCount(0);
 });
 
+test('the privacy notice opened beside a folder says to close its tab instead of linking back', async ({ page, context }) => {
+  await recordGoogleRequests(context);
+  await page.goto('/');
+  await openMarkerFolder(page);
+
+  const [noticeTab] = await Promise.all([
+    context.waitForEvent('page'),
+    page.getByRole('contentinfo').getByRole('link', { name: 'Privacy notice (opens in new tab)' }).click(),
+  ]);
+
+  await expect(noticeTab.getByText('Close this tab to return.')).toBeVisible();
+  await expect(noticeTab.getByRole('link', { name: 'Back to Markanda' })).toHaveCount(0);
+});
+
+test('the privacy notice visited on its own links back to Markanda', async ({ page }) => {
+  await page.goto('/privacy.html');
+
+  await expect(page.getByRole('link', { name: 'Back to Markanda' })).toBeVisible();
+});
+
 test('the privacy notice passes axe in every color theme and scheme', async ({ page }) => {
   await page.goto('/privacy.html');
   await expect(page.getByRole('heading', { name: 'Privacy notice', level: 1 })).toBeVisible();

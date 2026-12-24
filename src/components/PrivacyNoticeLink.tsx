@@ -1,4 +1,4 @@
-import { PRIVACY_NOTICE_URL } from '../siteLinks';
+import { BESIDE_FOLDER_HASH, PRIVACY_NOTICE_URL } from '../siteLinks';
 
 interface PrivacyNoticeLinkProps {
   /** For a page with an open folder, which leaving the page would lose. */
@@ -11,7 +11,7 @@ interface PrivacyNoticeLinkProps {
 export function PrivacyNoticeLink({ opensInNewTab, isCurrentPage = false }: PrivacyNoticeLinkProps) {
   return (
     <a
-      href={PRIVACY_NOTICE_URL}
+      href={opensInNewTab ? `${PRIVACY_NOTICE_URL}${BESIDE_FOLDER_HASH}` : PRIVACY_NOTICE_URL}
       aria-current={isCurrentPage ? 'page' : undefined}
       target={opensInNewTab ? '_blank' : undefined}
       rel={opensInNewTab ? 'noopener noreferrer' : undefined}
