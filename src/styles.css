@@ -1178,9 +1178,12 @@ dialog .consent-panel {
   min-height: 100dvh;
 }
 
+/* A flex item with auto margins shrinks to its content, so these are told to fill the width. The maximum
+   is the usual 47.5rem of content plus the side padding, which border-box counts. */
 #root:has(> .consent-banner) > :is(.first-run, .site-footer) {
   box-sizing: border-box;
   width: 100%;
+  max-width: 51.5rem;
 }
 
 /* A banner too tall for the window stays under the header, where it covers nothing. */

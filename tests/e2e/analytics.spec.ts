@@ -339,6 +339,18 @@ test('on a tall window the banner sits at the bottom of the first screen', async
   expect(Math.round(bannerBox.y + bannerBox.height)).toBe(1400);
 });
 
+test('answering the banner does not change the width of the first screen or footer', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/');
+  const widths = async () => [(await page.getByRole('main').boundingBox())!.width, (await page.getByRole('contentinfo').boundingBox())!.width];
+  const widthsWhileAsking = await widths();
+
+  await consentPanel(page).getByRole('button', { name: 'Decline' }).click();
+  await expect(consentPanel(page)).toHaveCount(0);
+
+  expect(await widths()).toEqual(widthsWhileAsking);
+});
+
 test('declining from Settings after an allow deletes both Google cookies and reloads without gtag.js', async ({ page, context }) => {
   await recordGoogleRequests(context);
   await storeConsent(page, 'allowed', 0);
