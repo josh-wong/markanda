@@ -718,10 +718,10 @@ test('while a folder is still being read, the first-run source link opens a new 
 });
 
 /**
- * Declines in the banner with analytics loaded and a folder still being read. The banner only
+ * Brings the banner back with analytics loaded and a folder still being read. The banner only
  * returns after an allow when the stored choice disappears, such as another tab clearing storage.
  */
-async function pressDeclineWhileReading(page: Page, context: BrowserContext): Promise<void> {
+async function openBannerWithFolderReading(page: Page, context: BrowserContext): Promise<void> {
   await recordGoogleRequests(context);
   await offerSlowFolder(page);
   await page.goto('/');
@@ -729,6 +729,11 @@ async function pressDeclineWhileReading(page: Page, context: BrowserContext): Pr
   await pickFolder(page);
   const otherTab = await openNoticeInAnotherTab(context);
   await otherTab.evaluate(() => localStorage.clear());
+  await expect(consentPanel(page)).toBeVisible();
+}
+
+async function pressDeclineWhileReading(page: Page, context: BrowserContext): Promise<void> {
+  await openBannerWithFolderReading(page, context);
   await consentPanel(page).getByRole('button', { name: 'Decline', exact: true }).click();
   await expect(consentPanel(page).getByRole('alert')).toBeVisible();
 }
@@ -744,6 +749,17 @@ test('on a short window, the banner’s reload confirmation stays in view', asyn
 
   await pressDeclineWhileReading(page, context);
 
+  await expect(consentPanel(page).getByRole('button', { name: 'Decline and reload' })).toBeInViewport({ ratio: 1 });
+});
+
+test('the banner’s reload confirmation stays in view when it makes a scrolled banner too tall to pin', async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 600 });
+  await openBannerWithFolderReading(page, context);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+
+  await consentPanel(page).getByRole('button', { name: 'Decline', exact: true }).click();
+
+  await expect(consentPanel(page)).not.toHaveClass(/consent-banner-pinned/);
   await expect(consentPanel(page).getByRole('button', { name: 'Decline and reload' })).toBeInViewport({ ratio: 1 });
 });
 

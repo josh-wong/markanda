@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import {
   chooseAnalytics,
   currentConsentChoice,
@@ -16,11 +16,6 @@ function statusText(choice: ConsentChoice | null, isStored: boolean): string {
   }
   const visitOnly = isStored ? '' : ' for this visit only, because your browser blocks storage';
   return choice === 'allowed' ? `Analytics is allowed${visitOnly}.` : `Analytics is off${visitOnly}.`;
-}
-
-/** Brings the reload confirmation into view, since it opens below the button that asked for it. */
-function scrollIntoNearestView(element: HTMLElement | null) {
-  element?.scrollIntoView({ block: 'nearest' });
 }
 
 interface ConsentPanelProps {
@@ -58,6 +53,13 @@ export function ConsentPanel({
   const isStored = useSyncExternalStore(subscribeToConsentChoice, isConsentChoiceStored);
   const [isConfirmingDecline, setIsConfirmingDecline] = useState(false);
   const { bannerRef, isPinned } = useConsentBannerPinning();
+  const confirmationButtonsRef = useRef<HTMLDivElement>(null);
+
+  // The confirmation opens below the button that asked for it. It can also make the banner too tall
+  // to pin, which moves it under the header, so this looks for it again when that changes.
+  useEffect(() => {
+    confirmationButtonsRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [isConfirmingDecline, isPinned]);
 
   // A newer choice, from either panel or another tab, replaces a decline still waiting for its answer.
   useEffect(() => subscribeToConsentChoice(() => setIsConfirmingDecline(false)), []);
@@ -97,7 +99,7 @@ export function ConsentPanel({
         {hasOpenFolder && " You'll need to open your folder again."}
         {hasUnsavedSettings && ' Unsaved changes in Settings will be lost.'}
       </p>
-      <div ref={scrollIntoNearestView} className="consent-actions decline-confirmation">
+      <div ref={confirmationButtonsRef} className="consent-actions decline-confirmation">
         <button type="button" className="consent-button" onClick={() => chooseAnalytics('declined')}>
           Decline and reload
         </button>
