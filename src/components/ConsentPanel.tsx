@@ -38,7 +38,7 @@ interface ConsentPanelProps {
  * Asks whether to allow Google Analytics, with Allow and Decline equally prominent. The
  * button for the choice in force is pressed, which is Decline for a visitor whose browser
  * sends an opt-out signal and has not chosen. On the first screen only the announcement of
- * the choice is left once there is one.
+ * the choice is left once there is one, shown on screen only if the choice could not be stored.
  */
 export function ConsentPanel({
   placement,
@@ -119,6 +119,8 @@ export function ConsentPanel({
   );
 
   if (placement === 'first-run') {
+    // A choice that will be asked for again is worth showing to everyone, not only announcing.
+    const isForThisVisitOnly = choice !== null && !isStored;
     return (
       <>
         {choice === null && (
@@ -140,7 +142,7 @@ export function ConsentPanel({
           </section>
         )}
         {/* Outside the banner, so the choice is still announced after the banner closes. */}
-        <p role="status" className="visually-hidden">
+        <p role="status" className={isForThisVisitOnly ? 'consent-visit-notice' : 'visually-hidden'}>
           {statusText(choice, isStored)}
         </p>
       </>

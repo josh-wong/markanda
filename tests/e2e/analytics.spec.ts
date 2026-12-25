@@ -246,6 +246,29 @@ for (const button of ['Allow analytics', 'Decline']) {
   });
 }
 
+test('when the browser blocks storage, answering the banner says on screen that the choice is for this visit', async ({ page }) => {
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('Access is denied.', 'SecurityError');
+    };
+  });
+  await page.goto('/');
+
+  await consentPanel(page).getByRole('button', { name: 'Decline' }).click();
+
+  await expect(bannerStatus(page)).toHaveText('Analytics is off for this visit only, because your browser blocks storage.');
+  // toBeVisible would pass for text hidden from sight but not from screen readers, so check its size too.
+  expect((await bannerStatus(page).boundingBox())!.width).toBeGreaterThan(100);
+});
+
+test('when the choice is stored, its announcement stays off screen', async ({ page }) => {
+  await page.goto('/');
+
+  await consentPanel(page).getByRole('button', { name: 'Decline' }).click();
+
+  await expect(bannerStatus(page)).toHaveClass('visually-hidden');
+});
+
 test('a choice made in Settings closes the banner', async ({ page, context }) => {
   await recordGoogleRequests(context);
   await page.goto('/');
