@@ -1,5 +1,6 @@
 import { compareStrings } from '../filtering/filterState';
 import { withoutSubpath, type NoteLink } from '../parsing/links';
+import { NOTE_EXTENSION } from '../parsing/parsedNote';
 
 /** What the graph needs of a note, so it can be built without the rest of the record. */
 export interface LinkSource {
@@ -30,7 +31,6 @@ const ATTACHMENT_EXTENSIONS = new Set([
   'png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'bmp', 'avif', 'pdf', 'mp3', 'wav', 'ogg', 'm4a', 'flac',
   'mp4', 'webm', 'mov', 'mkv', 'csv', 'txt', 'json', 'zip', 'docx', 'xlsx', 'pptx', 'canvas', 'base',
 ]);
-const NOTE_EXTENSION = /\.(md|markdown)$/i;
 
 // A Markdown link names a file path, so any extension but a note's means a file the scan never reads
 // (`app.ts`, `deploy.yaml`). Digits-first endings such as `v1.2` are part of a name, not an extension.
@@ -54,10 +54,11 @@ function isAttachmentTarget(target: string): boolean {
 
 /**
  * Resolves every link of every note. Notes must be in id order. A wikilink matches by the shortest
- * unique path (`Garden` or `Projects/Garden`), ignoring case and the `.md` ending; when several
+ * unique path (`Garden` or `Projects/Garden`), ignoring case and the note's extension; when several
  * notes share the name, the one in the linking note's folder wins, then the shortest path, then
  * the first in path order. A Markdown link is relative to the linking note, or to the folder root
- * when it starts with `/`, and also finds `name.md`, `name/index.md` and `name/_index.md`.
+ * when it starts with `/`, and also finds `name.md`, `name/index.md` and `name/_index.md`,
+ * or the same names with another note extension.
  * Links to attachments and web addresses are skipped, and so are links a note makes to itself.
  */
 export function buildLinkGraph(notes: readonly LinkSource[]): LinkGraph {

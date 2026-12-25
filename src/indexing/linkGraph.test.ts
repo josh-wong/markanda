@@ -166,4 +166,16 @@ describe('graph shape', () => {
   it('is empty for no notes', () => {
     expect(buildLinkGraph([])).toEqual({ outgoing: [], incoming: [], unresolved: [] });
   });
+
+  it('links to and from .mdx notes resolve with or without the extension', () => {
+    const graph = buildLinkGraph([
+      note('a.md', md('guide.mdx'), md('setup'), wiki('other.mdx')),
+      note('guide.mdx'),
+      note('other.mdx'),
+      note('setup/index.mdx'),
+    ]);
+
+    expect(graph.outgoing[0]).toEqual([1, 2, 3]);
+    expect(graph.unresolved[0]).toEqual([]);
+  });
 });

@@ -3,6 +3,8 @@ import { micromark } from 'micromark';
 import type { HtmlExtension, Token } from 'micromark-util-types';
 import { gfm } from 'micromark-extension-gfm';
 import { math } from 'micromark-extension-math';
+import { mdxjs } from 'micromark-extension-mdxjs';
+import { blankUnsupportedMdx } from './mdxSyntax';
 
 export interface MarkdownStructure {
   /**
@@ -34,6 +36,8 @@ export interface MarkdownStructure {
 export interface MarkdownOptions {
   /** `$5 and $10` reads as math when single dollars are on, so only math-heavy dialects enable it. */
   singleDollarMath: boolean;
+  /** Reads JSX, `import`, `export` and `{expressions}` as syntax. The code is parsed, never run. */
+  mdx?: boolean;
 }
 
 interface TextPiece {
@@ -70,13 +74,26 @@ const NON_PROSE_CONTAINERS = [
   'gfmFootnoteCallString',
 ];
 
+/** With `mdx` set, a body that is not valid MDX is read as plain Markdown, so this never throws on MDX errors. */
+export function walkMarkdown(body: string, options: MarkdownOptions): MarkdownStructure {
+  if (options.mdx) {
+    try {
+      return walkTokens(blankUnsupportedMdx(body), options);
+    } catch {
+      // The MDX parser rejects a whole file over one stray `<` or `{`, and counting it as Markdown beats dropping it.
+      return walkTokens(body, { ...options, mdx: false });
+    }
+  }
+  return walkTokens(body, options);
+}
+
 /**
  * Walks micromark's token stream. The library only exposes tokens through its HTML
  * compiler, so the handlers below record offsets and text and the HTML it builds is
  * discarded. A token's `end` is already set when its `enter` handler runs, which is
  * what lets every handler below be an `enter` handler except the text pieces.
  */
-export function walkMarkdown(body: string, options: MarkdownOptions): MarkdownStructure {
+function walkTokens(body: string, options: MarkdownOptions): MarkdownStructure {
   const structure: MarkdownStructure = {
     proseText: '',
     headings: [0, 0, 0, 0, 0, 0],
@@ -205,7 +222,11 @@ export function walkMarkdown(body: string, options: MarkdownOptions): MarkdownSt
   } as unknown as HtmlExtension;
 
   micromark(body, {
-    extensions: [gfm(), math({ singleDollarTextMath: options.singleDollarMath })],
+    extensions: [
+      gfm(),
+      math({ singleDollarTextMath: options.singleDollarMath }),
+      ...(options.mdx ? [mdxjs()] : []),
+    ],
     htmlExtensions: [collector],
   });
 
