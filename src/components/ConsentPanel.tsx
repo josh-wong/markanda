@@ -59,6 +59,7 @@ export function ConsentPanel({
   const confirmationButtonsRef = useRef<HTMLDivElement>(null);
   const closedWithFocusRef = useRef(false);
   const statusRef = useRef<HTMLParagraphElement>(null);
+  const declineButtonRef = useRef<HTMLButtonElement>(null);
   // A choice that will be asked for again is worth showing to everyone, not only announcing.
   const isForThisVisitOnly = choice !== null && !isStored;
 
@@ -112,12 +113,23 @@ export function ConsentPanel({
     chooseAnalytics('declined');
   }
 
+  function cancelDecline() {
+    setIsConfirmingDecline(false);
+    declineButtonRef.current?.focus();
+  }
+
   const actions = (
     <div className="consent-actions">
       <button type="button" className="consent-button" aria-pressed={choice === 'allowed'} onClick={() => chooseAnalytics('allowed')}>
         Allow analytics
       </button>
-      <button type="button" className="consent-button" aria-pressed={choice === 'declined'} onClick={decline}>
+      <button
+        ref={declineButtonRef}
+        type="button"
+        className="consent-button"
+        aria-pressed={choice === 'declined'}
+        onClick={decline}
+      >
         Decline
       </button>
       {placement !== 'notice' && <PrivacyNoticeLink opensInNewTab={wouldLoseWorkOnLeave} />}
@@ -136,8 +148,9 @@ export function ConsentPanel({
         <button type="button" className="consent-button" onClick={() => chooseAnalytics('declined')}>
           Decline and reload
         </button>
-        <button type="button" className="consent-button" onClick={() => setIsConfirmingDecline(false)}>
-          Keep analytics on
+        <button type="button" className="consent-button" onClick={cancelDecline}>
+          {/* With no choice in force, analytics is already off, such as after another tab cleared storage. */}
+          {choice === 'allowed' ? 'Keep analytics on' : 'Don’t reload'}
         </button>
       </div>
     </>

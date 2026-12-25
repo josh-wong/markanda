@@ -510,6 +510,17 @@ test('focusing a pinned button while the reload confirmation is up does not scro
   }
 });
 
+test('keeping analytics on in Settings returns focus to Decline', async ({ page, context }) => {
+  await openAllowedPage(page, context);
+  const settings = await openSettings(page);
+  await settings.getByRole('textbox', { name: 'Folders to ignore' }).fill('zqmarkdrafts');
+  await settings.getByRole('button', { name: 'Decline', exact: true }).click();
+
+  await settings.getByRole('button', { name: 'Keep analytics on' }).press('Enter');
+
+  await expect(settings.getByRole('button', { name: 'Decline', exact: true })).toBeFocused();
+});
+
 test('declining from Settings with unsaved changes and no folder open asks before the reload discards them', async ({ page, context }) => {
   await openAllowedPage(page, context);
   const settings = await openSettings(page);
@@ -853,8 +864,18 @@ test('a reload confirmation on the first-run screen stays when the folder finish
   await expect(page.getByText('Reading the folder…')).toHaveCount(0);
   await expect(consentPanel(page).getByRole('button', { name: 'Decline and reload' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'View source (opens in new tab)' })).toBeVisible();
-  await consentPanel(page).getByRole('button', { name: 'Keep analytics on' }).click();
+  await consentPanel(page).getByRole('button', { name: 'Don’t reload' }).click();
   await expect(page.getByRole('navigation', { name: 'Views' })).toBeVisible();
+});
+
+test('with analytics already off, the reload confirmation does not offer to keep it on', async ({ page, context }) => {
+  await pressDeclineWhileReading(page, context);
+
+  await expect(consentPanel(page).getByRole('button', { name: 'Keep analytics on' })).toHaveCount(0);
+  await consentPanel(page).getByRole('button', { name: 'Don’t reload' }).press('Enter');
+
+  await expect(consentPanel(page).getByRole('alert')).toHaveCount(0);
+  await expect(consentPanel(page).getByRole('button', { name: 'Decline', exact: true })).toBeFocused();
 });
 
 test('while a reload confirmation holds the first-run screen, the header leaves out the folder', async ({ page, context }) => {
@@ -867,7 +888,7 @@ test('while a reload confirmation holds the first-run screen, the header leaves 
   await expect(page.getByText('Reading the folder…')).toHaveCount(0);
   await expect(header.getByText('slow', { exact: true })).toHaveCount(0);
   await expect(folderButtons).toHaveCount(0);
-  await consentPanel(page).getByRole('button', { name: 'Keep analytics on' }).click();
+  await consentPanel(page).getByRole('button', { name: 'Don’t reload' }).click();
   await expect(header.getByText('slow', { exact: true })).toBeVisible();
   await expect(folderButtons).toHaveCount(2);
 });
