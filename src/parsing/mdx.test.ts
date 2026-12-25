@@ -67,6 +67,17 @@ describe('MDX files', () => {
     expect(words).not.toContain('import');
   });
 
+  test.each([
+    ['an attribute string', '<Code value="<!--" />'],
+    ['a later attribute string', '<Code lang="html" value=\'<!--\' />'],
+    ['a string expression', '<Code value={"<!--"} />'],
+    ['an MDX comment', '{/* <!-- delta */}'],
+  ])('a comment opener in %s does not break the file', (_, syntax) => {
+    const words = wordsOf(`import X from './x';\n\n${syntax}\n\nalpha\n\n<!-- gamma -->\n`);
+
+    expect(words).toEqual(['alpha']);
+  });
+
   test('headings, links, tags and code inside components are still counted', () => {
     const note = parseMdx(`<Box>\n\n## Setup\n\nSee [guide](./guide.mdx) #howto\n\n\`\`\`sql\nSELECT 1;\n\`\`\`\n\n</Box>\n`);
 
