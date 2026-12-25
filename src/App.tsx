@@ -79,7 +79,7 @@ export function App() {
   const scan = useAppStore((state) => state.scan);
   // Read once, so the panel stays to announce the result after the visitor chooses.
   const [asksForConsent] = useState(shouldAskForConsent);
-  // The first-run screen holds the reload confirmation, so it stays up until the visitor answers.
+  // The banner holds the reload confirmation and shows only on the first-run screen, which therefore stays up until the visitor answers.
   const [isConfirmingDecline, setIsConfirmingDecline] = useState(false);
   const folderOnScreen = isConfirmingDecline ? null : openedFolder;
 
