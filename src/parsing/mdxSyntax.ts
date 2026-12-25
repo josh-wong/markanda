@@ -2,7 +2,8 @@
 const FENCED_CODE = /^[ \t>]*(?<fence>`{3,}(?![^\n]*`)|~{3,})[^\n]*(?:\n[\s\S]*?(?:^[ \t>]*\k<fence>[`~]*[ \t]*$|(?![\s\S]))|(?![\s\S]))/;
 const CODE_SPAN = /(?<!`)(?<ticks>`+)(?!`)(?:(?!\n[ \t]*\n)[\s\S])*?(?<!`)\k<ticks>(?!`)/;
 const HTML_COMMENT = /(?<comment><!--[\s\S]*?-->)/;
-const HEADING_ID = /(?<=^[ \t>]*#{1,6}[ \t].*)(?<headingId>\{#[^{}\n]*\})(?=[ \t]*$)/;
+// Matched with its escaping backslash, as in `\{#id}`. It ends a `#` heading, or the line above a `===` or `---` underline.
+const HEADING_ID = /(?<headingId>(?:(?<=^[ \t>]*#{1,6}[ \t].*)\\?\{#[^{}\n]*\}(?=[ \t]*$)|\\?\{#[^{}\n]*\}(?=[ \t]*\n[ \t>]*(?:=+|-+)[ \t]*$)))/;
 const CODE_OR_UNSUPPORTED = new RegExp([FENCED_CODE, CODE_SPAN, HTML_COMMENT, HEADING_ID].map(({ source }) => source).join('|'), 'gm');
 
 /**

@@ -27,6 +27,19 @@ describe('MDX files', () => {
   });
 
   test.each([
+    ['escaped', '# Title \\{#cid}\n', 'Title'],
+    ['escaped at both braces', '# Title \\{#cid\\}\n', 'Title'],
+    ['under a setext heading', 'Title {#cid}\n===\n', 'Title'],
+    ['escaped under a setext level-two heading', 'Title \\{#cid}\n---\n', 'page'],
+  ])('a heading ID that is %s is not part of the title, words or tags', (_, heading, title) => {
+    const note = parseMdx(`import X from './x';\n\n${heading}\nalpha\n`);
+
+    expect(note.title).toBe(title);
+    expect([...note.termCounts.keys()].sort()).toEqual(['alpha', 'title']);
+    expect(note.tags).toEqual([]);
+  });
+
+  test.each([
     ['fenced block', '```html\n<!--\n```\n\nalpha <Note>beta</Note>\n\n<!-- gamma -->\n'],
     ['line starting with a triple-backtick span', '```<!--``` opens a comment\n\nalpha <Note>beta</Note>\n\n<!-- gamma -->\n'],
     ['code span', 'Type `<!--` alpha <Note>beta</Note>\n\n<!-- gamma -->\n'],
