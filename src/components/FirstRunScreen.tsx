@@ -96,7 +96,12 @@ export function FirstRunScreen() {
       >
         <p className="drop-zone-title">Drop a folder here</p>
         <p>or</p>
-        <button type="button" className="primary-button" onClick={() => void chooseFolder()}>
+        <button
+          type="button"
+          className="primary-button"
+          aria-describedby="upload-hint"
+          onClick={() => void chooseFolder()}
+        >
           Choose folder
         </button>
         {reopenableFolder && (
@@ -104,6 +109,11 @@ export function FirstRunScreen() {
             Reopen {reopenableFolder.rootName}
           </button>
         )}
+        {/* The browser's own folder input prompt says "Upload", and a page can't reword it. */}
+        <p id="upload-hint" className="hint">
+          Your browser may call this an &ldquo;upload&rdquo;. Your files are not sent anywhere: they&rsquo;re read on
+          this device.
+        </p>
         {hasDirectoryPicker && (
           <button type="button" className="link-button" onClick={chooseWithFolderInput}>
             Use the folder input instead
