@@ -412,6 +412,15 @@ test('when the banner is too tall to pin, a message about the opened link still 
   expect((await notice.boundingBox())!.y).toBeLessThan((await consentPanel(page).boundingBox())!.y);
 });
 
+test('at 390 px with large text, a message about the opened link does not scroll the page sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 600 });
+  await page.goto('/#v1.AAAA');
+  await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+  await expect(page.getByRole('button', { name: 'Dismiss' })).toBeVisible();
+
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
 test('on a tall window the banner sits at the bottom of the first screen', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1400 });
   await page.goto('/');
