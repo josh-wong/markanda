@@ -58,6 +58,11 @@ export function ScanProgress({ scan }: { scan: ScanState }) {
   );
 }
 
+/** The consent banner closes with its focused button, so focus moves to the heading rather than being lost. */
+function focusFirstScreenHeading() {
+  document.querySelector<HTMLElement>('.first-run h1')?.focus({ preventScroll: true });
+}
+
 // Firefox and some mice report wheel movement in lines, not pixels. A page-sized notch is treated as a line, because the strip is short.
 const WHEEL_LINE_HEIGHT_PX = 16;
 
@@ -122,7 +127,12 @@ export function App() {
       {/* Early in the page for keyboard users, and drawn at the bottom by CSS. isAnalyticsBuild comes
           first so an offline build drops the banner and its text. */}
       {isAnalyticsBuild && asksForConsent && !folderOnScreen && (
-        <ConsentPanel placement="first-run" hasOpenFolder={holdsFolder} onConfirmingDeclineChange={setIsConfirmingDecline} />
+        <ConsentPanel
+          placement="first-run"
+          hasOpenFolder={holdsFolder}
+          onConfirmingDeclineChange={setIsConfirmingDecline}
+          onChoose={focusFirstScreenHeading}
+        />
       )}
       {openFolderError && (
         <div role="alert" className="error-banner">

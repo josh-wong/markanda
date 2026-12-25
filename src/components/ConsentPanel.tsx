@@ -30,6 +30,8 @@ interface ConsentPanelProps {
   hasUnsavedSettings?: boolean;
   /** Told when the panel starts or stops waiting for an answer to the reload confirmation. */
   onConfirmingDeclineChange?: (isConfirmingDecline: boolean) => void;
+  /** Told after a choice made with these buttons, not one made elsewhere. */
+  onChoose?: () => void;
 }
 
 /**
@@ -43,6 +45,7 @@ export function ConsentPanel({
   hasOpenFolder = false,
   hasUnsavedSettings = false,
   onConfirmingDeclineChange,
+  onChoose,
 }: ConsentPanelProps) {
   const headingId = useId();
   const wouldLoseWorkOnLeave = hasOpenFolder || hasUnsavedSettings;
@@ -68,6 +71,11 @@ export function ConsentPanel({
     onConfirmingDeclineChange?.(isConfirmingDecline);
   }, [isConfirmingDecline, onConfirmingDeclineChange]);
 
+  function choose(answer: ConsentChoice) {
+    chooseAnalytics(answer);
+    onChoose?.();
+  }
+
   function decline() {
     if (wouldLoseWorkOnLeave && declineReloadsPage()) {
       // Analytics may already be off, by a choice in another tab, and a reload would lose work for nothing.
@@ -76,12 +84,12 @@ export function ConsentPanel({
       }
       return;
     }
-    chooseAnalytics('declined');
+    choose('declined');
   }
 
   const actions = (
     <div className="consent-actions">
-      <button type="button" className="consent-button" aria-pressed={choice === 'allowed'} onClick={() => chooseAnalytics('allowed')}>
+      <button type="button" className="consent-button" aria-pressed={choice === 'allowed'} onClick={() => choose('allowed')}>
         Allow analytics
       </button>
       <button type="button" className="consent-button" aria-pressed={choice === 'declined'} onClick={decline}>
@@ -100,7 +108,7 @@ export function ConsentPanel({
         {hasUnsavedSettings && ' Unsaved changes in Settings will be lost.'}
       </p>
       <div ref={confirmationButtonsRef} className="consent-actions decline-confirmation">
-        <button type="button" className="consent-button" onClick={() => chooseAnalytics('declined')}>
+        <button type="button" className="consent-button" onClick={() => choose('declined')}>
           Decline and reload
         </button>
         <button type="button" className="consent-button" onClick={() => setIsConfirmingDecline(false)}>

@@ -62,7 +62,8 @@ export function FirstRunScreen() {
   return (
     <main className="first-run">
       <div>
-        <h1>Open a folder of Markdown notes</h1>
+        {/* Focusable from code only, for focus to land on when the consent banner closes. */}
+        <h1 tabIndex={-1}>Open a folder of Markdown notes</h1>
         <p>
           See counts, frontmatter, tags and common words for any folder of Markdown files. Nothing is uploaded, and
           your notes are never changed.

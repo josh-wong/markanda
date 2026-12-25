@@ -234,6 +234,18 @@ test('choosing Decline loads nothing from Google', async ({ page, context }) => 
   await expect(gtagScripts(page)).toHaveCount(0);
 });
 
+for (const button of ['Allow analytics', 'Decline']) {
+  test(`answering the banner with ${button} from the keyboard moves focus to the first screen’s heading`, async ({ page, context }) => {
+    await recordGoogleRequests(context);
+    await page.goto('/');
+
+    await consentPanel(page).getByRole('button', { name: button, exact: true }).press('Enter');
+
+    await expect(consentPanel(page)).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Open a folder of Markdown notes' })).toBeFocused();
+  });
+}
+
 test('a choice made in Settings closes the banner', async ({ page, context }) => {
   await recordGoogleRequests(context);
   await page.goto('/');
