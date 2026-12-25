@@ -51,7 +51,7 @@ export function ConsentPanel({
   const wouldLoseWorkOnLeave = hasOpenFolder || hasUnsavedSettings;
   // Settings lists this among its other h3 sections.
   const Heading = placement === 'settings' ? 'h3' : 'h2';
-  // Read from analytics.ts rather than kept here, so the first-run panel follows a choice made in Analytics settings.
+  // Read from analytics.ts rather than kept here, so the first-run panel follows a choice made in Settings or in another tab.
   const choice = useSyncExternalStore(subscribeToConsentChoice, currentConsentChoice);
   const isStored = useSyncExternalStore(subscribeToConsentChoice, isConsentChoiceStored);
   const [isConfirmingDecline, setIsConfirmingDecline] = useState(false);
