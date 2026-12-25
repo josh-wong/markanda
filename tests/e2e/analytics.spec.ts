@@ -301,6 +301,24 @@ test('the reload confirmation in Settings scrolls clear of the pinned actions', 
     .toBeGreaterThanOrEqual(0);
 });
 
+test('focusing a pinned button while the reload confirmation is up does not scroll the Settings drawer', async ({ page, context }) => {
+  await recordGoogleRequests(context);
+  await storeConsent(page, 'allowed', 0);
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto('/');
+  await openMarkerFolder(page);
+  const settings = await openSettings(page);
+  await settings.getByRole('button', { name: 'Decline', exact: true }).click();
+  await expect(settings.getByRole('alert')).toBeVisible();
+  const scrollTop = () => settings.evaluate((dialog) => dialog.scrollTop);
+  const confirmationScrollTop = await scrollTop();
+
+  for (const name of ['Cancel', 'Save and rescan', 'Close']) {
+    await settings.getByRole('button', { name, exact: true }).focus();
+    expect(await scrollTop(), name).toBe(confirmationScrollTop);
+  }
+});
+
 test('declining from Settings with unsaved changes and no folder open asks before the reload discards them', async ({ page, context }) => {
   await openAllowedPage(page, context);
   const settings = await openSettings(page);
