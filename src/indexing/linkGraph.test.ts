@@ -167,6 +167,22 @@ describe('graph shape', () => {
     expect(buildLinkGraph([])).toEqual({ outgoing: [], incoming: [], unresolved: [] });
   });
 
+  it.each([
+    ['Markdown link', md('./guide.mdx')],
+    ['wikilink', wiki('guide.mdx')],
+    ['wikilink to a heading', wiki('Guide.MDX#Setup')],
+  ])('a %s that names .mdx opens that file, not the .md of the same name', (_, link) => {
+    const graph = buildLinkGraph([note('guide.md'), note('guide.mdx'), note('z.md', link)]);
+
+    expect(graph.outgoing[2]).toEqual([1]);
+  });
+
+  it('a link that names an extension no note has still finds the note of that name', () => {
+    const graph = buildLinkGraph([note('guide.md'), note('z.md', md('./guide.mdx'))]);
+
+    expect(graph.outgoing[1]).toEqual([0]);
+  });
+
   it('links to and from .mdx notes resolve with or without the extension', () => {
     const graph = buildLinkGraph([
       note('a.md', md('guide.mdx'), md('setup'), wiki('other.mdx')),

@@ -147,7 +147,17 @@ function resolveWikilink(
   notes: readonly LinkSource[],
 ): number | undefined {
   const candidateIds = idsByPathSuffix.get(target.replace(NOTE_EXTENSION, '').replace(/^\/+/, '').toLowerCase());
-  return candidateIds && closestNote(candidateIds, fromFolder, notes);
+  return candidateIds && closestNote(preferWrittenExtension(candidateIds, target, notes), fromFolder, notes);
+}
+
+/** Keeps the notes with the extension the link names, or every candidate when it names none or no note has it. */
+function preferWrittenExtension(candidateIds: readonly number[], target: string, notes: readonly LinkSource[]): readonly number[] {
+  const extension = NOTE_EXTENSION.exec(target)?.[0].toLowerCase();
+  if (extension === undefined) {
+    return candidateIds;
+  }
+  const namedIds = candidateIds.filter((id) => (notes[id] as LinkSource).path.toLowerCase().endsWith(extension));
+  return namedIds.length > 0 ? namedIds : candidateIds;
 }
 
 function resolveMarkdownLink(
@@ -157,7 +167,8 @@ function resolveMarkdownLink(
   notes: readonly LinkSource[],
 ): number | undefined {
   const isRootRelative = target.startsWith('/');
-  const withoutExtension = target.replace(/\/+$/, '').replace(NOTE_EXTENSION, '');
+  const writtenTarget = target.replace(/\/+$/, '');
+  const withoutExtension = writtenTarget.replace(NOTE_EXTENSION, '');
   const path = normalizePath(isRootRelative ? withoutExtension : `${fromFolder}/${withoutExtension}`);
   if (path === undefined) {
     return undefined;
@@ -169,7 +180,7 @@ function resolveMarkdownLink(
   for (const candidate of candidates) {
     const matchingIds = exactMatch(candidate);
     if (matchingIds.length > 0) {
-      return closestNote(matchingIds, fromFolder, notes);
+      return closestNote(preferWrittenExtension(matchingIds, writtenTarget, notes), fromFolder, notes);
     }
   }
   if (!isRootRelative) {
@@ -180,7 +191,7 @@ function resolveMarkdownLink(
   for (const candidate of candidates) {
     const suffixIds = idsByPathSuffix.get(candidate);
     if (suffixIds && suffixIds.length > 0) {
-      return closestNote(suffixIds, fromFolder, notes);
+      return closestNote(preferWrittenExtension(suffixIds, writtenTarget, notes), fromFolder, notes);
     }
   }
   return undefined;
