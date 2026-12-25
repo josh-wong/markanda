@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { track } from '../analytics';
 import { hasFolderToLose, useAppStore } from '../appStore';
 import type { ReopenableFolder } from '../caching/noteCache';
@@ -12,12 +12,7 @@ function isFileDrag(event: DragEvent): boolean {
   return Array.from(event.dataTransfer.types).includes('Files');
 }
 
-interface FirstRunScreenProps {
-  /** The analytics consent panel, when the hosted build still needs the visitor's choice. */
-  consentPanel?: ReactNode;
-}
-
-export function FirstRunScreen({ consentPanel }: FirstRunScreenProps) {
+export function FirstRunScreen() {
   const openSource = useAppStore((state) => state.openSource);
   const reportOpenFolderError = useAppStore((state) => state.reportOpenFolderError);
   const setChoosingFolder = useAppStore((state) => state.setChoosingFolder);
@@ -137,8 +132,6 @@ export function FirstRunScreen({ consentPanel }: FirstRunScreenProps) {
           </li>
         </ul>
       </section>
-
-      {consentPanel}
     </main>
   );
 }

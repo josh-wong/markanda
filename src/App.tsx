@@ -72,7 +72,7 @@ export function App() {
   const linkNotice = useAppStore((state) => state.linkNotice);
   const dismissLinkNotice = useAppStore((state) => state.dismissLinkNotice);
   const scan = useAppStore((state) => state.scan);
-  // Read once, so the panel stays to show the result after the visitor chooses.
+  // Read once, so the panel stays to announce the result after the visitor chooses.
   const [asksForConsent] = useState(shouldAskForConsent);
   // The first-run screen holds the reload confirmation, so it stays up until the visitor answers.
   const [isConfirmingDecline, setIsConfirmingDecline] = useState(false);
@@ -119,6 +119,11 @@ export function App() {
   return (
     <>
       <TopBar openedFolder={folderOnScreen} />
+      {/* Early in the page for keyboard users, and drawn at the bottom by CSS. isAnalyticsBuild comes
+          first so an offline build drops the banner and its text. */}
+      {isAnalyticsBuild && asksForConsent && !folderOnScreen && (
+        <ConsentPanel placement="first-run" hasOpenFolder={holdsFolder} onConfirmingDeclineChange={setIsConfirmingDecline} />
+      )}
       {openFolderError && (
         <div role="alert" className="error-banner">
           <span>
@@ -173,15 +178,7 @@ export function App() {
           <NoteDrawer />
         </>
       ) : (
-        // isAnalyticsBuild comes first so an offline build drops the panel and its text.
-        <FirstRunScreen
-          consentPanel={
-            isAnalyticsBuild &&
-            asksForConsent && (
-              <ConsentPanel placement="first-run" hasOpenFolder={holdsFolder} onConfirmingDeclineChange={setIsConfirmingDecline} />
-            )
-          }
-        />
+        <FirstRunScreen />
       )}
       <SettingsDrawer />
       {/* The folder view fills the window, so there Settings holds the privacy notice link. */}

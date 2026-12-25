@@ -8,6 +8,7 @@ import {
   type ConsentChoice,
 } from '../analytics';
 import { PrivacyNoticeLink } from './PrivacyNoticeLink';
+import { useConsentBannerPinning } from './useConsentBannerPinning';
 
 function statusText(choice: ConsentChoice | null, isStored: boolean): string {
   if (choice === null) {
@@ -24,8 +25,8 @@ function scrollIntoNearestView(element: HTMLElement | null) {
 
 interface ConsentPanelProps {
   /**
-   * Where the panel sits. In Settings it takes the section's heading, on the first screen it says where to
-   * change the choice later, and on the privacy notice it leaves out the link to the notice.
+   * Where the panel sits. In Settings it takes the section's heading. On the first screen it is a short
+   * banner that closes after a choice. On the privacy notice it leaves out the link to the notice.
    */
   placement: 'first-run' | 'settings' | 'notice';
   /** Keeps the folder open: the privacy link opens a new tab, and a decline that would reload the page asks first. */
@@ -39,7 +40,8 @@ interface ConsentPanelProps {
 /**
  * Asks whether to allow Google Analytics, with Allow and Decline equally prominent. The
  * button for the choice in force is pressed, which is Decline for a visitor whose browser
- * sends an opt-out signal and has not chosen.
+ * sends an opt-out signal and has not chosen. On the first screen only the announcement of
+ * the choice is left once there is one.
  */
 export function ConsentPanel({
   placement,
@@ -55,6 +57,7 @@ export function ConsentPanel({
   const choice = useSyncExternalStore(subscribeToConsentChoice, currentConsentChoice);
   const isStored = useSyncExternalStore(subscribeToConsentChoice, isConsentChoiceStored);
   const [isConfirmingDecline, setIsConfirmingDecline] = useState(false);
+  const { bannerRef, isPinned } = useConsentBannerPinning();
 
   // A newer choice, from either panel or another tab, replaces a decline still waiting for its answer.
   useEffect(() => subscribeToConsentChoice(() => setIsConfirmingDecline(false)), []);
@@ -74,41 +77,75 @@ export function ConsentPanel({
     chooseAnalytics('declined');
   }
 
+  const actions = (
+    <div className="consent-actions">
+      <button type="button" className="consent-button" aria-pressed={choice === 'allowed'} onClick={() => chooseAnalytics('allowed')}>
+        Allow analytics
+      </button>
+      <button type="button" className="consent-button" aria-pressed={choice === 'declined'} onClick={decline}>
+        Decline
+      </button>
+      {placement !== 'notice' && <PrivacyNoticeLink opensInNewTab={wouldLoseWorkOnLeave} />}
+    </div>
+  );
+
+  const declineConfirmation = isConfirmingDecline && (
+    <>
+      <p role="alert">
+        Turning analytics off reloads the page so no Google code stays in memory.
+        {/* A read can fail while this waits, which leaves no folder to lose. */}
+        {hasOpenFolder && " You'll need to open your folder again."}
+        {hasUnsavedSettings && ' Unsaved changes in Settings will be lost.'}
+      </p>
+      <div ref={scrollIntoNearestView} className="consent-actions decline-confirmation">
+        <button type="button" className="consent-button" onClick={() => chooseAnalytics('declined')}>
+          Decline and reload
+        </button>
+        <button type="button" className="consent-button" onClick={() => setIsConfirmingDecline(false)}>
+          Keep analytics on
+        </button>
+      </div>
+    </>
+  );
+
+  if (placement === 'first-run') {
+    return (
+      <>
+        {choice === null && (
+          <section
+            ref={bannerRef}
+            className={isPinned ? 'consent-banner consent-banner-pinned' : 'consent-banner'}
+            aria-labelledby={headingId}
+          >
+            <div className="consent-banner-content">
+              <Heading id={headingId}>Help improve Markanda?</Heading>
+              <p>
+                If you allow it, Google Analytics counts anonymous visits, tabs and kinds of filter used, never your
+                notes, file names, tags or search words. You can change this any time in Settings.
+              </p>
+              {actions}
+              {declineConfirmation}
+            </div>
+          </section>
+        )}
+        {/* Outside the banner, so the choice is still announced after the banner closes. */}
+        <p role="status" className="visually-hidden">
+          {statusText(choice, isStored)}
+        </p>
+      </>
+    );
+  }
+
   return (
     <section className="panel consent-panel" aria-labelledby={headingId}>
       <Heading id={headingId}>{placement === 'settings' ? 'Privacy and analytics' : 'Help improve Markanda?'}</Heading>
       <p>
         Allow Google Analytics to count anonymous usage: visits, which tabs you open and which kinds of filter you use. It
         never sees your notes, file names, tags or the words you search for. Nothing from Google loads unless you choose
-        Allow.{placement === 'first-run' && ' You can change this any time in Settings.'}
+        Allow.
       </p>
-      <div className="consent-actions">
-        <button type="button" className="consent-button" aria-pressed={choice === 'allowed'} onClick={() => chooseAnalytics('allowed')}>
-          Allow analytics
-        </button>
-        <button type="button" className="consent-button" aria-pressed={choice === 'declined'} onClick={decline}>
-          Decline
-        </button>
-        {placement !== 'notice' && <PrivacyNoticeLink opensInNewTab={wouldLoseWorkOnLeave} />}
-      </div>
-      {isConfirmingDecline && (
-        <>
-          <p role="alert">
-            Turning analytics off reloads the page so no Google code stays in memory.
-            {/* A read can fail while this waits, which leaves no folder to lose. */}
-            {hasOpenFolder && " You'll need to open your folder again."}
-            {hasUnsavedSettings && ' Unsaved changes in Settings will be lost.'}
-          </p>
-          <div ref={scrollIntoNearestView} className="consent-actions decline-confirmation">
-            <button type="button" className="consent-button" onClick={() => chooseAnalytics('declined')}>
-              Decline and reload
-            </button>
-            <button type="button" className="consent-button" onClick={() => setIsConfirmingDecline(false)}>
-              Keep analytics on
-            </button>
-          </div>
-        </>
-      )}
+      {actions}
+      {declineConfirmation}
       <p role="status">{statusText(choice, isStored)}</p>
       <p className="hint">
         {placement === 'settings' && 'Allow and Decline apply at once and are not undone by Cancel. '}A Global Privacy
