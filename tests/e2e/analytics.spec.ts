@@ -261,6 +261,21 @@ test('when the browser blocks storage, answering the banner says on screen that 
   expect((await bannerStatus(page).boundingBox())!.width).toBeGreaterThan(100);
 });
 
+test('when storage is blocked and the banner is answered from the end of the page, the notice comes into view', async ({ page }) => {
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('Access is denied.', 'SecurityError');
+    };
+  });
+  await page.setViewportSize({ width: 390, height: 600 });
+  await page.goto('/');
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+
+  await consentPanel(page).getByRole('button', { name: 'Decline' }).click();
+
+  await expect(bannerStatus(page)).toBeInViewport({ ratio: 1 });
+});
+
 test('when the choice is stored, its announcement stays off screen', async ({ page }) => {
   await page.goto('/');
 

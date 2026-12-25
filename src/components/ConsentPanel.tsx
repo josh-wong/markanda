@@ -58,6 +58,16 @@ export function ConsentPanel({
   const { bannerRef, isPinned } = useConsentBannerPinning();
   const confirmationButtonsRef = useRef<HTMLDivElement>(null);
   const closedWithFocusRef = useRef(false);
+  const statusRef = useRef<HTMLParagraphElement>(null);
+  // A choice that will be asked for again is worth showing to everyone, not only announcing.
+  const isForThisVisitOnly = choice !== null && !isStored;
+
+  // The banner can be answered from anywhere on the page, but this notice sits under the header.
+  useEffect(() => {
+    if (isForThisVisitOnly) {
+      statusRef.current?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [isForThisVisitOnly]);
 
   // React runs this cleanup while the banner is still in the page, the last moment to see where focus is.
   const sectionRef = useCallback(
@@ -134,8 +144,6 @@ export function ConsentPanel({
   );
 
   if (placement === 'first-run') {
-    // A choice that will be asked for again is worth showing to everyone, not only announcing.
-    const isForThisVisitOnly = choice !== null && !isStored;
     return (
       <>
         {choice === null && (
@@ -157,7 +165,7 @@ export function ConsentPanel({
           </section>
         )}
         {/* Outside the banner, so the choice is still announced after the banner closes. */}
-        <p role="status" className={isForThisVisitOnly ? 'consent-visit-notice' : 'visually-hidden'}>
+        <p ref={statusRef} role="status" className={isForThisVisitOnly ? 'consent-visit-notice' : 'visually-hidden'}>
           {statusText(choice, isStored)}
         </p>
       </>
