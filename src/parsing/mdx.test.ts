@@ -42,8 +42,10 @@ describe('MDX files', () => {
   test.each([
     ['fenced block', '```html\n<!--\n```\n\nalpha <Note>beta</Note>\n\n<!-- gamma -->\n'],
     ['line starting with a triple-backtick span', '```<!--``` opens a comment\n\nalpha <Note>beta</Note>\n\n<!-- gamma -->\n'],
+    ['fence opened on a list line', '- ```bash\n  a\n\n  b\n  ```\n\nalpha <Note>beta</Note>\n\n<!-- gamma -->\n'],
+    ['fence opened on a numbered list line in a quote', '> 1. ~~~\n>    a\n>    ~~~\n\nalpha <Note>beta</Note>\n\n<!-- gamma -->\n'],
     ['code span', 'Type `<!--` alpha <Note>beta</Note>\n\n<!-- gamma -->\n'],
-  ])('a comment opener in a %s does not hide the text after it', (_, text) => {
+  ])('code in a %s does not hide the text after it', (_, text) => {
     const words = wordsOf(`import X from './x';\n\n${text}`);
 
     expect(words).toContain('alpha');

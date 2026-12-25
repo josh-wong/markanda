@@ -1,5 +1,5 @@
 // Code is matched only so that the search moves past it: a `<!--` or `{#id}` written in code stays as it is.
-const FENCED_CODE = /^[ \t>]*(?<fence>`{3,}(?![^\n]*`)|~{3,})[^\n]*(?:\n[\s\S]*?(?:^[ \t>]*\k<fence>[`~]*[ \t]*$|(?![\s\S]))|(?![\s\S]))/;
+const FENCED_CODE = /^(?:[ \t>]|(?:[-*+]|\d{1,9}[.)])[ \t])*(?<fence>`{3,}(?![^\n]*`)|~{3,})[^\n]*(?:\n[\s\S]*?(?:^[ \t>]*\k<fence>[`~]*[ \t]*$|(?![\s\S]))|(?![\s\S]))/;
 const CODE_SPAN = /(?<!`)(?<ticks>`+)(?!`)(?:(?!\n[ \t]*\n)[\s\S])*?(?<!`)\k<ticks>(?!`)/;
 const HTML_COMMENT = /(?<comment><!--[\s\S]*?-->)/;
 // Matched with its escaping backslash, as in `\{#id}`. It ends a `#` heading, or the line above a `===` or `---` underline.
