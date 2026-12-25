@@ -1500,8 +1500,13 @@ dialog .consent-panel {
  * and focusing one would scroll the drawer.
  * The extra 4px is the focus ring, which the outline and its offset draw outside the field.
  */
-.settings-drawer:has(:is(fieldset, form) :focus) {
+.settings-drawer:has(:is(fieldset, form, .consent-panel) :focus) {
   scroll-padding-block: calc(var(--drawer-header-size) + 4px) calc(var(--drawer-actions-size) + 4px);
+}
+
+/* A margin rather than padding on the drawer, so it only affects scrolling the confirmation into view. */
+.settings-drawer .decline-confirmation {
+  scroll-margin-block: calc(var(--drawer-header-size) + 4px) calc(var(--drawer-actions-size) + 4px);
 }
 
 .settings-drawer[open] {

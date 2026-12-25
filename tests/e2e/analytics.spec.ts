@@ -159,6 +159,12 @@ function consentPanel(page: Page) {
   return page.getByRole('region', { name: 'Help improve Markanda?' });
 }
 
+/** Opens the Settings drawer from the app's header and returns it. */
+async function openSettings(page: Page) {
+  await page.getByRole('banner').getByRole('button', { name: 'Settings', exact: true }).click();
+  return page.getByRole('dialog', { name: 'Settings' });
+}
+
 function gtagScripts(page: Page) {
   return page.locator('script[src*="googletagmanager"]');
 }
@@ -221,14 +227,13 @@ test('choosing Decline loads nothing from Google', async ({ page, context }) => 
   await expect(gtagScripts(page)).toHaveCount(0);
 });
 
-test('a choice made in Analytics settings also shows in the first-run panel', async ({ page, context }) => {
+test('a choice made in Settings also shows in the first-run panel', async ({ page, context }) => {
   await recordGoogleRequests(context);
   await page.goto('/');
   const firstRunPanel = consentPanel(page).first();
   await firstRunPanel.getByRole('button', { name: 'Decline' }).click();
 
-  await page.getByRole('contentinfo').getByRole('button', { name: 'Analytics settings' }).click();
-  const settings = page.getByRole('dialog', { name: 'Analytics settings' });
+  const settings = await openSettings(page);
   await settings.getByRole('button', { name: 'Allow analytics' }).click();
   await settings.getByRole('button', { name: 'Close' }).click();
 
@@ -237,14 +242,13 @@ test('a choice made in Analytics settings also shows in the first-run panel', as
   await expect(firstRunPanel.getByRole('status')).toHaveText('Analytics is allowed.');
 });
 
-test('declining from Analytics settings after an allow deletes both Google cookies and reloads without gtag.js', async ({ page, context }) => {
+test('declining from Settings after an allow deletes both Google cookies and reloads without gtag.js', async ({ page, context }) => {
   await recordGoogleRequests(context);
   await storeConsent(page, 'allowed', 0);
   await page.goto('/');
   await expect.poll(async () => (await context.cookies()).map((cookie) => cookie.name).sort()).toEqual(['_ga', '_ga_E2ETEST0']);
 
-  await page.getByRole('contentinfo').getByRole('button', { name: 'Analytics settings' }).click();
-  const settings = page.getByRole('dialog', { name: 'Analytics settings' });
+  const settings = await openSettings(page);
   await expect(settings.getByRole('button', { name: 'Allow analytics' })).toHaveAttribute('aria-pressed', 'true');
   await Promise.all([page.waitForEvent('load'), settings.getByRole('button', { name: 'Decline' }).click()]);
 
@@ -253,7 +257,7 @@ test('declining from Analytics settings after an allow deletes both Google cooki
   await expect(consentPanel(page)).toHaveCount(0);
 });
 
-test('declining from Analytics settings with a folder open asks before the reload closes it', async ({ page, context }) => {
+test('declining from Settings with a folder open asks before the reload closes it', async ({ page, context }) => {
   await recordGoogleRequests(context);
   await storeConsent(page, 'allowed', 0);
   await page.goto('/');
@@ -262,11 +266,10 @@ test('declining from Analytics settings with a folder open asks before the reloa
   let reloaded = false;
   page.on('framenavigated', () => (reloaded = true));
 
-  await page.getByRole('contentinfo').getByRole('button', { name: 'Analytics settings' }).click();
-  const settings = page.getByRole('dialog', { name: 'Analytics settings' });
+  const settings = await openSettings(page);
   await settings.getByRole('button', { name: 'Decline', exact: true }).click();
   await expect(settings.getByRole('alert')).toContainText('open your folder again');
-  await settings.getByRole('button', { name: 'Cancel' }).click();
+  await settings.getByRole('region', { name: 'Privacy and analytics' }).getByRole('button', { name: 'Keep analytics on' }).click();
 
   await expect(settings.getByRole('alert')).toHaveCount(0);
   await expect(settings.getByRole('button', { name: 'Allow analytics' })).toHaveAttribute('aria-pressed', 'true');
@@ -278,6 +281,64 @@ test('declining from Analytics settings with a folder open asks before the reloa
 
   await expect(gtagScripts(page)).toHaveCount(0);
   expect(await context.cookies()).toEqual([]);
+});
+
+test('the reload confirmation in Settings scrolls clear of the pinned actions', async ({ page, context }) => {
+  await recordGoogleRequests(context);
+  await storeConsent(page, 'allowed', 0);
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto('/');
+  await openMarkerFolder(page);
+  const settings = await openSettings(page);
+
+  await settings.getByRole('button', { name: 'Decline', exact: true }).click();
+
+  // toBeInViewport would pass for a button behind the action bar, so compare the two boxes.
+  const actionBar = settings.locator('.dialog-actions');
+  const confirmButton = settings.getByRole('button', { name: 'Decline and reload' });
+  await expect
+    .poll(async () => (await actionBar.boundingBox())!.y - (await confirmButton.boundingBox())!.y - (await confirmButton.boundingBox())!.height)
+    .toBeGreaterThanOrEqual(0);
+});
+
+test('focusing a pinned button while the reload confirmation is up does not scroll the Settings drawer', async ({ page, context }) => {
+  await recordGoogleRequests(context);
+  await storeConsent(page, 'allowed', 0);
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto('/');
+  await openMarkerFolder(page);
+  const settings = await openSettings(page);
+  await settings.getByRole('button', { name: 'Decline', exact: true }).click();
+  await expect(settings.getByRole('alert')).toBeVisible();
+  const scrollTop = () => settings.evaluate((dialog) => dialog.scrollTop);
+  const confirmationScrollTop = await scrollTop();
+
+  for (const name of ['Cancel', 'Save and rescan', 'Close']) {
+    await settings.getByRole('button', { name, exact: true }).focus();
+    expect(await scrollTop(), name).toBe(confirmationScrollTop);
+  }
+});
+
+test('declining from Settings with unsaved changes and no folder open asks before the reload discards them', async ({ page, context }) => {
+  await openAllowedPage(page, context);
+  const settings = await openSettings(page);
+  const ignoreList = settings.getByRole('textbox', { name: 'Folders to ignore' });
+  await ignoreList.fill('zqmarkdrafts');
+
+  await settings.getByRole('button', { name: 'Decline', exact: true }).click();
+
+  await expect(settings.getByRole('alert')).toContainText('Unsaved changes in Settings will be lost.');
+  await expect(settings.getByRole('alert')).not.toContainText('folder again');
+  await settings.getByRole('button', { name: 'Keep analytics on' }).click();
+  await expect(ignoreList).toHaveValue('zqmarkdrafts');
+});
+
+test('with unsaved changes, the privacy link in Settings opens a new tab so they are kept', async ({ page, context }) => {
+  await openAllowedPage(page, context);
+  const settings = await openSettings(page);
+  await settings.getByRole('textbox', { name: 'Folders to ignore' }).fill('zqmarkdrafts');
+
+  await expect(settings.getByRole('link', { name: 'Privacy notice (opens in new tab)' })).toHaveAttribute('target', '_blank');
 });
 
 test('declining after an allow when storage is full does not start analytics again after the reload', async ({ page, context }) => {
@@ -296,8 +357,7 @@ test('declining after an allow when storage is full does not start analytics aga
   await page.goto('/');
   await expect(gtagScripts(page)).toHaveCount(1);
 
-  await page.getByRole('contentinfo').getByRole('button', { name: 'Analytics settings' }).click();
-  const settings = page.getByRole('dialog', { name: 'Analytics settings' });
+  const settings = await openSettings(page);
   await Promise.all([page.waitForEvent('load'), settings.getByRole('button', { name: 'Decline' }).click()]);
 
   await expect(consentPanel(page)).toBeVisible();
@@ -305,13 +365,12 @@ test('declining after an allow when storage is full does not start analytics aga
   expect(await context.cookies()).toEqual([]);
 });
 
-test('a visitor sending Global Privacy Control finds Decline pressed in Analytics settings and can still opt in', async ({ page, context }) => {
+test('a visitor sending Global Privacy Control finds Decline pressed in Settings and can still opt in', async ({ page, context }) => {
   const requests = await recordGoogleRequests(context);
   await sendOptOutSignal(page, 'Global Privacy Control');
   await page.goto('/');
 
-  await page.getByRole('contentinfo').getByRole('button', { name: 'Analytics settings' }).click();
-  const settings = page.getByRole('dialog', { name: 'Analytics settings' });
+  const settings = await openSettings(page);
   await expect(settings.getByRole('button', { name: 'Decline' })).toHaveAttribute('aria-pressed', 'true');
   await settings.getByRole('button', { name: 'Allow analytics' }).click();
 
@@ -333,10 +392,17 @@ async function openMarkerFolder(page: Page): Promise<void> {
 }
 
 async function chooseInSettings(page: Page, button: 'Allow analytics' | 'Decline'): Promise<void> {
-  await page.getByRole('contentinfo').getByRole('button', { name: 'Analytics settings' }).click();
-  const settings = page.getByRole('dialog', { name: 'Analytics settings' });
+  const settings = await openSettings(page);
   await settings.getByRole('button', { name: button }).click();
   await settings.getByRole('button', { name: 'Close' }).click();
+}
+
+/** The privacy notice has no Settings drawer, so it offers the choice from a footer button. */
+async function chooseOnNotice(page: Page, button: 'Allow analytics' | 'Decline'): Promise<void> {
+  await page.getByRole('contentinfo').getByRole('button', { name: 'Analytics settings' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Analytics settings' });
+  await dialog.getByRole('button', { name: button }).click();
+  await dialog.getByRole('button', { name: 'Close' }).click();
 }
 
 /** The privacy notice in a second tab of the same browser, where a visitor can change their choice. */
@@ -350,29 +416,57 @@ function eventNames(requests: GoogleRequest[]): (string | null)[] {
   return sentHits(requests).map((hit) => new URLSearchParams(hit.slice(hit.indexOf('en='))).get('en'));
 }
 
-const NOTICE_LINK_PLACES = [
-  ['footer', (page: Page) => page.getByRole('contentinfo')],
-  ['Analytics settings panel', (page: Page) => page.getByRole('dialog', { name: 'Analytics settings' })],
-] as const;
+test('with a folder open, the privacy link in Settings opens a new tab, says so and keeps the folder', async ({ page, context }) => {
+  await recordGoogleRequests(context);
+  await page.goto('/');
+  await openMarkerFolder(page);
+  await page.getByRole('navigation', { name: 'Views' }).getByRole('button', { name: 'Tags' }).click();
+  const settings = await openSettings(page);
 
-for (const [place, containerOf] of NOTICE_LINK_PLACES) {
-  test(`with a folder open, the privacy link in the ${place} opens a new tab, says so and keeps the folder`, async ({ page, context }) => {
-    await recordGoogleRequests(context);
-    await page.goto('/');
-    await openMarkerFolder(page);
-    await page.getByRole('navigation', { name: 'Views' }).getByRole('button', { name: 'Tags' }).click();
-    if (place !== 'footer') await page.getByRole('contentinfo').getByRole('button', { name: 'Analytics settings' }).click();
+  const [noticeTab] = await Promise.all([
+    context.waitForEvent('page'),
+    settings.getByRole('link', { name: 'Privacy notice (opens in new tab)' }).click(),
+  ]);
 
-    const [noticeTab] = await Promise.all([
-      context.waitForEvent('page'),
-      containerOf(page).getByRole('link', { name: 'Privacy notice (opens in new tab)' }).click(),
-    ]);
+  await expect(noticeTab.getByRole('heading', { name: 'Privacy notice', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tags', level: 1 })).toBeVisible();
+  await expect(matchedNotes(page)).toHaveCount(1);
+});
 
-    await expect(noticeTab.getByRole('heading', { name: 'Privacy notice', level: 1 })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Tags', level: 1 })).toBeVisible();
-    await expect(matchedNotes(page)).toHaveCount(1);
-  });
-}
+test('the first screen footer holds only the privacy notice link', async ({ page }) => {
+  await page.goto('/');
+
+  const footer = page.getByRole('contentinfo');
+  await expect(footer.getByRole('link', { name: 'Privacy notice' })).toBeVisible();
+  await expect(footer.getByRole('link')).toHaveCount(1);
+  await expect(footer.getByRole('button')).toHaveCount(0);
+});
+
+test('the folder view has no footer', async ({ page }) => {
+  await page.goto('/');
+
+  await openMarkerFolder(page);
+
+  await expect(page.getByRole('contentinfo')).toHaveCount(0);
+});
+
+test('Settings has a privacy and analytics section with the choice and the privacy notice link', async ({ page, context }) => {
+  await recordGoogleRequests(context);
+  await page.goto('/');
+
+  const section = (await openSettings(page)).getByRole('region', { name: 'Privacy and analytics' });
+
+  await expect(section.getByRole('button', { name: 'Allow analytics' })).toBeVisible();
+  await expect(section.getByRole('button', { name: 'Decline' })).toBeVisible();
+  await expect(section.getByRole('link', { name: 'Privacy notice' })).toHaveAttribute('href', 'privacy.html');
+  await expect(section).toContainText('Allow and Decline apply at once and are not undone by Cancel.');
+});
+
+test('the first-run panel says the choice can be changed in Settings', async ({ page }) => {
+  await page.goto('/');
+
+  await expect(consentPanel(page)).toContainText('You can change this any time in Settings.');
+});
 
 test('declining in another tab stops hits and deletes the cookies without closing the folder', async ({ page, context }) => {
   const requests = await recordGoogleRequests(context);
@@ -385,7 +479,7 @@ test('declining in another tab stops hits and deletes the cookies without closin
   page.on('framenavigated', () => (reloaded = true));
   const noticeTab = await openNoticeInAnotherTab(context);
 
-  await chooseInSettings(noticeTab, 'Decline');
+  await chooseOnNotice(noticeTab, 'Decline');
 
   await expect.poll(async () => await context.cookies()).toEqual([]);
   const hitCountAtDecline = sentHits(requests).length;
@@ -397,8 +491,8 @@ test('declining in another tab stops hits and deletes the cookies without closin
   expect(await context.cookies()).toEqual([]);
   expect(reloaded).toBe(false);
   await expect(matchedNotes(page)).toHaveCount(1);
-  await page.getByRole('contentinfo').getByRole('button', { name: 'Analytics settings' }).click();
-  await expect(page.getByRole('dialog', { name: 'Analytics settings' }).getByRole('button', { name: 'Decline' })).toHaveAttribute('aria-pressed', 'true');
+  const settings = await openSettings(page);
+  await expect(settings.getByRole('button', { name: 'Decline' })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('allowing again in another tab resumes hits from the tab with the folder open', async ({ page, context }) => {
@@ -407,10 +501,10 @@ test('allowing again in another tab resumes hits from the tab with the folder op
   await page.goto('/');
   await openMarkerFolder(page);
   const noticeTab = await openNoticeInAnotherTab(context);
-  await chooseInSettings(noticeTab, 'Decline');
+  await chooseOnNotice(noticeTab, 'Decline');
   await expect.poll(async () => await context.cookies()).toEqual([]);
 
-  await chooseInSettings(noticeTab, 'Allow analytics');
+  await chooseOnNotice(noticeTab, 'Allow analytics');
   await page.getByRole('navigation', { name: 'Views' }).getByRole('button', { name: 'Words' }).click();
 
   await expect.poll(() => eventNames(requests), { timeout: 20_000 }).toContain('tab_viewed');
@@ -422,7 +516,7 @@ test('a first allow in another tab starts analytics in the tab with the folder o
   await openMarkerFolder(page);
   const noticeTab = await openNoticeInAnotherTab(context);
 
-  await chooseInSettings(noticeTab, 'Allow analytics');
+  await chooseOnNotice(noticeTab, 'Allow analytics');
 
   await expect(gtagScripts(page)).toHaveCount(1);
   await expect.poll(() => eventNames(requests), { timeout: 20_000 }).toContain('page_view');
@@ -437,7 +531,7 @@ test('declining in another tab reloads a tab with no folder open, so no Google c
   await expect(gtagScripts(page)).toHaveCount(1);
   const noticeTab = await openNoticeInAnotherTab(context);
 
-  await Promise.all([page.waitForEvent('load'), chooseInSettings(noticeTab, 'Decline')]);
+  await Promise.all([page.waitForEvent('load'), chooseOnNotice(noticeTab, 'Decline')]);
 
   await expect(gtagScripts(page)).toHaveCount(0);
   await expect.poll(async () => await context.cookies()).toEqual([]);
@@ -483,7 +577,7 @@ test('declining in another tab while a folder is still being read does not reloa
   page.on('framenavigated', () => (reloaded = true));
   const noticeTab = await openNoticeInAnotherTab(context);
 
-  await chooseInSettings(noticeTab, 'Decline');
+  await chooseOnNotice(noticeTab, 'Decline');
 
   await expect.poll(async () => await context.cookies()).toEqual([]);
   // A reload would follow the cookie deletion at once, so give it time to show.
@@ -492,7 +586,7 @@ test('declining in another tab while a folder is still being read does not reloa
   await expect(page.getByText('Reading the folder…').first()).toBeVisible();
 });
 
-test('while a folder is still being read, both privacy links open a new tab', async ({ page, context }) => {
+test('while a folder is still being read, both first-screen privacy links open a new tab', async ({ page, context }) => {
   await recordGoogleRequests(context);
   await offerSlowFolder(page);
   await page.goto('/');
@@ -545,7 +639,7 @@ test('a reload confirmation on the first-run screen stays when the folder finish
   await expect(page.getByText('Reading the folder…')).toHaveCount(0);
   await expect(consentPanel(page).getByRole('button', { name: 'Decline and reload' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'View source (opens in new tab)' })).toBeVisible();
-  await consentPanel(page).getByRole('button', { name: 'Cancel' }).click();
+  await consentPanel(page).getByRole('button', { name: 'Keep analytics on' }).click();
   await expect(page.getByRole('navigation', { name: 'Views' })).toBeVisible();
 });
 
@@ -559,7 +653,7 @@ test('while a reload confirmation holds the first-run screen, the header leaves 
   await expect(page.getByText('Reading the folder…')).toHaveCount(0);
   await expect(header.getByText('slow', { exact: true })).toHaveCount(0);
   await expect(folderButtons).toHaveCount(0);
-  await consentPanel(page).getByRole('button', { name: 'Cancel' }).click();
+  await consentPanel(page).getByRole('button', { name: 'Keep analytics on' }).click();
   await expect(header.getByText('slow', { exact: true })).toBeVisible();
   await expect(folderButtons).toHaveCount(2);
 });
@@ -581,8 +675,8 @@ test('a failed read keeps its error message and the reload confirmation, which n
 });
 
 const ALLOW_PLACES = [
-  ['another tab', async (_page: Page, context: BrowserContext) => chooseInSettings(await openNoticeInAnotherTab(context), 'Allow analytics')],
-  ['Analytics settings', (page: Page) => chooseInSettings(page, 'Allow analytics')],
+  ['another tab', async (_page: Page, context: BrowserContext) => chooseOnNotice(await openNoticeInAnotherTab(context), 'Allow analytics')],
+  ['Settings', (page: Page) => chooseInSettings(page, 'Allow analytics')],
 ] as const;
 
 for (const [place, allowAnalytics] of ALLOW_PLACES) {
@@ -599,14 +693,13 @@ for (const [place, allowAnalytics] of ALLOW_PLACES) {
   });
 }
 
-test('closing Analytics settings drops its unanswered reload confirmation', async ({ page, context }) => {
+test('closing Settings drops its unanswered reload confirmation', async ({ page, context }) => {
   await recordGoogleRequests(context);
   await storeConsent(page, 'allowed', 0);
   await offerSlowFolder(page);
   await page.goto('/');
   await pickFolder(page);
-  await page.getByRole('contentinfo').getByRole('button', { name: 'Analytics settings' }).click();
-  const settings = page.getByRole('dialog', { name: 'Analytics settings' });
+  const settings = await openSettings(page);
   await settings.getByRole('button', { name: 'Decline', exact: true }).click();
   await expect(settings.getByRole('alert')).toBeVisible();
 
@@ -627,11 +720,10 @@ test('after another tab declines, selecting Decline in the tab with a folder ope
   await page.goto('/');
   await openMarkerFolder(page);
   const noticeTab = await openNoticeInAnotherTab(context);
-  await chooseInSettings(noticeTab, 'Decline');
+  await chooseOnNotice(noticeTab, 'Decline');
   await expect.poll(async () => await context.cookies()).toEqual([]);
 
-  await page.getByRole('contentinfo').getByRole('button', { name: 'Analytics settings' }).click();
-  const settings = page.getByRole('dialog', { name: 'Analytics settings' });
+  const settings = await openSettings(page);
   await settings.getByRole('button', { name: 'Decline', exact: true }).click();
 
   await expect(settings.getByRole('alert')).toHaveCount(0);
@@ -643,13 +735,12 @@ test('a decline in another tab dismisses a reload confirmation already on screen
   await storeConsent(page, 'allowed', 0);
   await page.goto('/');
   await openMarkerFolder(page);
-  await page.getByRole('contentinfo').getByRole('button', { name: 'Analytics settings' }).click();
-  const settings = page.getByRole('dialog', { name: 'Analytics settings' });
+  const settings = await openSettings(page);
   await settings.getByRole('button', { name: 'Decline', exact: true }).click();
   await expect(settings.getByRole('alert')).toBeVisible();
   const noticeTab = await openNoticeInAnotherTab(context);
 
-  await chooseInSettings(noticeTab, 'Decline');
+  await chooseOnNotice(noticeTab, 'Decline');
 
   await expect(settings.getByRole('alert')).toHaveCount(0);
   await expect(settings.getByRole('button', { name: 'Decline and reload' })).toHaveCount(0);
@@ -660,7 +751,7 @@ async function reloadsAfterDeclineElsewhere(page: Page, context: BrowserContext)
   let reloaded = false;
   page.on('framenavigated', () => (reloaded = true));
   const noticeTab = await openNoticeInAnotherTab(context);
-  await chooseInSettings(noticeTab, 'Decline');
+  await chooseOnNotice(noticeTab, 'Decline');
   await expect.poll(async () => await context.cookies()).toEqual([]);
   // A reload would follow the cookie deletion at once, so give it time to show.
   await page.waitForTimeout(1000);
@@ -690,8 +781,7 @@ test('declining while a folder is still being chosen asks before the reload', as
   await page.getByRole('button', { name: 'Choose folder', exact: true }).click();
   await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Privacy notice (opens in new tab)' })).toBeVisible();
 
-  await page.getByRole('contentinfo').getByRole('button', { name: 'Analytics settings' }).click();
-  const settings = page.getByRole('dialog', { name: 'Analytics settings' });
+  const settings = await openSettings(page);
   await settings.getByRole('button', { name: 'Decline', exact: true }).click();
 
   await expect(settings.getByRole('alert')).toContainText('open your folder again');
@@ -741,7 +831,7 @@ test('a page restored from the back/forward cache applies a decline made while i
   await expect(matchedNotes(page)).toHaveCount(1);
 });
 
-test('the privacy notice loads no Google code, even with analytics allowed, and offers Analytics settings', async ({ page, context }) => {
+test('the privacy notice loads no Google code, even with analytics allowed, and offers only Analytics settings in its footer', async ({ page, context }) => {
   const requests = await recordGoogleRequests(context);
   await storeConsent(page, 'allowed', 0);
 
@@ -749,6 +839,7 @@ test('the privacy notice loads no Google code, even with analytics allowed, and 
 
   await expect(page.getByRole('heading', { name: 'Privacy notice', level: 1 })).toBeVisible();
   await expect(page.getByRole('contentinfo').getByRole('button', { name: 'Analytics settings' })).toBeVisible();
+  await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Privacy notice' })).toHaveCount(0);
   await page.waitForTimeout(2000);
   expect(requests.map((request) => request.url)).toEqual([]);
   await expect(gtagScripts(page)).toHaveCount(0);
@@ -759,24 +850,15 @@ test('the privacy notice opened beside a folder says to close its tab instead of
   await page.goto('/');
   await openMarkerFolder(page);
 
+  const settings = await openSettings(page);
+
   const [noticeTab] = await Promise.all([
     context.waitForEvent('page'),
-    page.getByRole('contentinfo').getByRole('link', { name: 'Privacy notice (opens in new tab)' }).click(),
+    settings.getByRole('link', { name: 'Privacy notice (opens in new tab)' }).click(),
   ]);
 
   await expect(noticeTab.getByText('Close this tab to return.')).toBeVisible();
   await expect(noticeTab.getByRole('link', { name: 'Back to Markanda' })).toHaveCount(0);
-});
-
-test('the footer link on a notice opened beside a folder does not bring back the link to Markanda', async ({ page }) => {
-  await page.goto('/privacy.html#beside-folder');
-  const footerLink = page.getByRole('contentinfo').getByRole('link', { name: 'Privacy notice' });
-  await expect(footerLink).toHaveAttribute('href', 'privacy.html#beside-folder');
-
-  await footerLink.click();
-
-  await expect(page.getByText('Close this tab to return.')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Back to Markanda' })).toHaveCount(0);
 });
 
 test('the privacy notice visited on its own links back to Markanda', async ({ page }) => {

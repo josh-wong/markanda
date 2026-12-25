@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useAppStore } from '../appStore';
+import { isAnalyticsBuild } from '../analytics';
+import { hasFolderToLose, useAppStore } from '../appStore';
 import type { ScanSettings } from '../ingestion/scanSettings';
 import type { Palette } from '../palette';
 import type { ThemePreference } from '../theme';
+import { ConsentPanel } from './ConsentPanel';
 import { DialogHeader } from './DialogHeader';
 import { useSystemScheme } from './useSystemScheme';
 
@@ -30,7 +32,7 @@ function trimSettings(settings: ScanSettings): ScanSettings {
 }
 
 /**
- * A modal side panel for the scan rules and the theme. It stays mounted so it can slide out as well as in.
+ * A modal side panel for the scan rules, the theme and, in the hosted build, the analytics choice. It stays mounted so it can slide out as well as in.
  * Saving rescans the open folder under the new rules. Saving an unchanged form only closes, unless the
  * last attempt to read a folder or parse its notes failed.
  */
@@ -40,6 +42,9 @@ export function SettingsDrawer() {
   const isSettingsOpen = useAppStore((state) => state.isSettingsOpen);
   const setSettingsOpen = useAppStore((state) => state.setSettingsOpen);
   const clearCache = useAppStore((state) => state.clearCache);
+  const holdsFolder = useAppStore(hasFolderToLose);
+  // Each close discards the consent panel, so an unanswered reload confirmation doesn't wait in a closed drawer.
+  const [closeCount, setCloseCount] = useState(0);
   const isOpenedFolderStale = useAppStore((state) => state.isOpenedFolderStale);
   const hasScanFailed = useAppStore((state) => state.scan.status === 'failed');
   const themePreference = useAppStore((state) => state.themePreference);
@@ -120,7 +125,10 @@ export function SettingsDrawer() {
       aria-labelledby="settings-title"
       // Escape and Close discard the draft on purpose; a backdrop click does not, so a stray click cannot lose typed edits.
       closedby="closerequest"
-      onClose={() => setSettingsOpen(false)}
+      onClose={() => {
+        setSettingsOpen(false);
+        setCloseCount((count) => count + 1);
+      }}
     >
       <DialogHeader title="Settings" titleId="settings-title" dialogRef={dialogRef} />
       {/* Outside the form because the theme applies at once, while the form's fields wait for Save and rescan. */}
@@ -227,6 +235,15 @@ export function SettingsDrawer() {
         </p>
 
       </form>
+      {/* isAnalyticsBuild comes first so an offline build drops the section and its text. */}
+      {isAnalyticsBuild && (
+        <ConsentPanel
+          key={closeCount}
+          placement="settings"
+          hasOpenFolder={holdsFolder}
+          hasUnsavedSettings={hasUnsavedChanges}
+        />
+      )}
       {/* Outside the form so it can stick across the whole drawer, the theme choices above the form included. */}
       <div className="dialog-actions">
         <span role="status" className="hint">

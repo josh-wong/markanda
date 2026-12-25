@@ -6,14 +6,14 @@ import { backdropCloseProps, DialogHeader } from './DialogHeader';
 import { PrivacyNoticeLink } from './PrivacyNoticeLink';
 
 interface SiteFooterProps {
-  /** Marks the privacy notice link as the current page and keeps the panel from linking to it. */
+  /** Offers Analytics settings and the source link in place of the privacy notice link. */
   isOnPrivacyNotice?: boolean;
-  /** Opens the privacy notice in a new tab, and makes the panel ask before a decline that would reload the page. */
+  /** Opens the privacy notice in a new tab, because leaving the page would lose the folder. */
   hasOpenFolder?: boolean;
 }
 
 /** The Analytics settings button and the dialog it opens, which holds the consent panel. */
-function AnalyticsSettings({ isOnPrivacyNotice, hasOpenFolder }: SiteFooterProps) {
+function AnalyticsSettings() {
   const dialogRef = useRef<HTMLDialogElement>(null);
   // Each close discards the panel, so an unanswered reload confirmation doesn't wait in a closed dialog.
   const [closeCount, setCloseCount] = useState(0);
@@ -31,13 +31,16 @@ function AnalyticsSettings({ isOnPrivacyNotice, hasOpenFolder }: SiteFooterProps
         {...backdropCloseProps}
       >
         <DialogHeader dialogRef={dialogRef} />
-        <ConsentPanel key={closeCount} linksToNotice={!isOnPrivacyNotice} hasOpenFolder={hasOpenFolder} />
+        <ConsentPanel key={closeCount} placement="notice" />
       </dialog>
     </>
   );
 }
 
-/** The footer on every screen: the privacy notice and Analytics settings in the hosted build, and the source link on the notice page, which has no header. */
+/**
+ * The footer of the first screen and the privacy notice. The first screen's holds the notice link, and is
+ * empty in the offline build. The notice's holds the source link and, in the hosted build, Analytics settings.
+ */
 export function SiteFooter({ isOnPrivacyNotice = false, hasOpenFolder = false }: SiteFooterProps) {
   // The offline build has neither the notice nor analytics, so the app's footer would be empty.
   if (!isAnalyticsBuild && !isOnPrivacyNotice) {
@@ -46,12 +49,8 @@ export function SiteFooter({ isOnPrivacyNotice = false, hasOpenFolder = false }:
   return (
     <footer className="site-footer">
       {/* Only the hosted build emits the privacy notice, which describes its analytics. */}
-      {isAnalyticsBuild && (
-        <>
-          <PrivacyNoticeLink opensInNewTab={hasOpenFolder} isCurrentPage={isOnPrivacyNotice} />
-          <AnalyticsSettings isOnPrivacyNotice={isOnPrivacyNotice} hasOpenFolder={hasOpenFolder} />
-        </>
-      )}
+      {isAnalyticsBuild && !isOnPrivacyNotice && <PrivacyNoticeLink opensInNewTab={hasOpenFolder} />}
+      {isAnalyticsBuild && isOnPrivacyNotice && <AnalyticsSettings />}
       {/* The app's header carries this link; the privacy notice page has no header, so the footer does. */}
       {isOnPrivacyNotice && <a href={SOURCE_URL}>Source on GitHub</a>}
     </footer>

@@ -178,13 +178,14 @@ export function App() {
           consentPanel={
             isAnalyticsBuild &&
             asksForConsent && (
-              <ConsentPanel hasOpenFolder={holdsFolder} onConfirmingDeclineChange={setIsConfirmingDecline} />
+              <ConsentPanel placement="first-run" hasOpenFolder={holdsFolder} onConfirmingDeclineChange={setIsConfirmingDecline} />
             )
           }
         />
       )}
       <SettingsDrawer />
-      <SiteFooter hasOpenFolder={holdsFolder} />
+      {/* The folder view fills the window, so there Settings holds the privacy notice link. */}
+      {!folderOnScreen && <SiteFooter hasOpenFolder={holdsFolder} />}
     </>
   );
 }
