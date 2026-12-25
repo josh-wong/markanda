@@ -165,6 +165,11 @@ async function openSettings(page: Page) {
   return page.getByRole('dialog', { name: 'Settings' });
 }
 
+/** The announcement of the banner's choice, which outlives the banner. */
+function bannerStatus(page: Page) {
+  return page.getByRole('status').filter({ hasText: /^Analytics is/ });
+}
+
 function gtagScripts(page: Page) {
   return page.locator('script[src*="googletagmanager"]');
 }
@@ -209,7 +214,8 @@ test('choosing Allow loads gtag.js and sends a page view without a reload', asyn
 
   await consentPanel(page).getByRole('button', { name: 'Allow analytics' }).click();
 
-  await expect(consentPanel(page).getByRole('status')).toHaveText('Analytics is allowed.');
+  await expect(consentPanel(page)).toHaveCount(0);
+  await expect(bannerStatus(page)).toHaveText('Analytics is allowed.');
   await expect(gtagScripts(page)).toHaveCount(1);
   await expect.poll(() => sentHits(requests).some((hit) => hit.includes('en=page_view')), { timeout: 20_000 }).toBe(true);
   expect(reloaded).toBe(false);
@@ -222,24 +228,218 @@ test('choosing Decline loads nothing from Google', async ({ page, context }) => 
   await consentPanel(page).getByRole('button', { name: 'Decline' }).click();
   await page.waitForTimeout(6000);
 
-  await expect(consentPanel(page).getByRole('status')).toHaveText('Analytics is off.');
+  await expect(consentPanel(page)).toHaveCount(0);
+  await expect(bannerStatus(page)).toHaveText('Analytics is off.');
   expect(requests.map((request) => request.url)).toEqual([]);
   await expect(gtagScripts(page)).toHaveCount(0);
 });
 
-test('a choice made in Settings also shows in the first-run panel', async ({ page, context }) => {
+for (const button of ['Allow analytics', 'Decline']) {
+  test(`answering the banner with ${button} from the keyboard moves focus to the first screen’s heading`, async ({ page, context }) => {
+    await recordGoogleRequests(context);
+    await page.goto('/');
+
+    await consentPanel(page).getByRole('button', { name: button, exact: true }).press('Enter');
+
+    await expect(consentPanel(page)).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Open a folder of Markdown notes' })).toBeFocused();
+  });
+}
+
+test('when the browser blocks storage, answering the banner says on screen that the choice is for this visit', async ({ page }) => {
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('Access is denied.', 'SecurityError');
+    };
+  });
+  await page.goto('/');
+
+  await consentPanel(page).getByRole('button', { name: 'Decline' }).click();
+
+  await expect(bannerStatus(page)).toHaveText('Analytics is off for this visit only, because your browser blocks storage.');
+  // toBeVisible would pass for text hidden from sight but not from screen readers, so check its size too.
+  expect((await bannerStatus(page).boundingBox())!.width).toBeGreaterThan(100);
+});
+
+test('when storage is blocked and the banner is answered from the end of the page, the notice comes into view', async ({ page }) => {
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('Access is denied.', 'SecurityError');
+    };
+  });
+  await page.setViewportSize({ width: 390, height: 600 });
+  await page.goto('/');
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+
+  await consentPanel(page).getByRole('button', { name: 'Decline' }).click();
+
+  await expect(bannerStatus(page)).toBeInViewport({ ratio: 1 });
+});
+
+test('when the choice is stored, its announcement stays off screen', async ({ page }) => {
+  await page.goto('/');
+
+  await consentPanel(page).getByRole('button', { name: 'Decline' }).click();
+
+  await expect(bannerStatus(page)).toHaveClass('visually-hidden');
+});
+
+test('answering from the keyboard after scrolling to the banner brings the heading into view', async ({ page }) => {
+  await openFirstScreenAt(page, { width: 390, height: 450, rootFontSize: '200%' });
+
+  await consentPanel(page).getByRole('button', { name: 'Decline' }).press('Enter');
+
+  await expect(page.getByRole('heading', { name: 'Open a folder of Markdown notes' })).toBeInViewport({ ratio: 1 });
+});
+
+test('a choice made in another tab moves focus from the closing banner to the heading', async ({ page, context }) => {
   await recordGoogleRequests(context);
   await page.goto('/');
-  const firstRunPanel = consentPanel(page).first();
-  await firstRunPanel.getByRole('button', { name: 'Decline' }).click();
+  await consentPanel(page).getByRole('button', { name: 'Allow analytics' }).focus();
 
-  const settings = await openSettings(page);
-  await settings.getByRole('button', { name: 'Allow analytics' }).click();
-  await settings.getByRole('button', { name: 'Close' }).click();
+  await chooseOnNotice(await openNoticeInAnotherTab(context), 'Decline');
 
-  await expect(firstRunPanel.getByRole('button', { name: 'Allow analytics' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(firstRunPanel.getByRole('button', { name: 'Decline' })).toHaveAttribute('aria-pressed', 'false');
-  await expect(firstRunPanel.getByRole('status')).toHaveText('Analytics is allowed.');
+  await expect(consentPanel(page)).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Open a folder of Markdown notes' })).toBeFocused();
+});
+
+test('a choice made in Settings closes the banner', async ({ page, context }) => {
+  await recordGoogleRequests(context);
+  await page.goto('/');
+
+  await chooseInSettings(page, 'Allow analytics');
+
+  await expect(consentPanel(page)).toHaveCount(0);
+});
+
+test('a folder opens without answering the banner, and Google stays unloaded', async ({ page, context }) => {
+  const requests = await recordGoogleRequests(context);
+  await page.goto('/');
+
+  await openMarkerFolder(page);
+
+  await expect(page.getByRole('navigation', { name: 'Views' })).toBeVisible();
+  await expect(consentPanel(page)).toHaveCount(0);
+  await expect(gtagScripts(page)).toHaveCount(0);
+  expect(requests.map((request) => request.url)).toEqual([]);
+});
+
+test('keyboard users reach the banner before the folder controls', async ({ page }) => {
+  await page.goto('/');
+  const controlNames: string[] = [];
+
+  for (let pressCount = 0; pressCount < 15 && !controlNames.includes('Choose folder'); pressCount += 1) {
+    await page.keyboard.press('Tab');
+    controlNames.push(await page.evaluate(() => document.activeElement?.textContent?.trim() ?? ''));
+  }
+
+  expect(controlNames).toContain('Allow analytics');
+  expect(controlNames.indexOf('Allow analytics')).toBeLessThan(controlNames.indexOf('Choose folder'));
+});
+
+const BANNER_WINDOWS = [
+  { width: 1280, height: 600, rootFontSize: '100%' },
+  { width: 390, height: 600, rootFontSize: '100%' },
+  { width: 390, height: 450, rootFontSize: '100%' },
+  { width: 1280, height: 500, rootFontSize: '200%' },
+  { width: 390, height: 600, rootFontSize: '200%' },
+];
+
+async function openFirstScreenAt(page: Page, { width, height, rootFontSize }: (typeof BANNER_WINDOWS)[number]) {
+  await page.setViewportSize({ width, height });
+  await page.goto('/');
+  await page.evaluate((fontSize) => (document.documentElement.style.fontSize = fontSize), rootFontSize);
+  // The banner measures itself again a frame after the text resizes.
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
+
+/** True when the focused control is inside the window and the banner does not cover any of it. */
+function isFocusedControlUncovered(page: Page): Promise<boolean> {
+  return page.evaluate(() => {
+    const control = document.activeElement!.getBoundingClientRect();
+    const banner = document.querySelector('.consent-banner')!;
+    const bannerBox = banner.getBoundingClientRect();
+    const isOverlapped = !banner.contains(document.activeElement) && control.bottom > bannerBox.top && control.top < bannerBox.bottom;
+    return !isOverlapped && control.top >= 0 && control.bottom <= window.innerHeight;
+  });
+}
+
+for (const size of BANNER_WINDOWS) {
+  const name = `${size.width} by ${size.height} px with ${size.rootFontSize} text`;
+
+  test(`at ${name}, the banner shows without scrolling`, async ({ page }) => {
+    await openFirstScreenAt(page, size);
+
+    // A banner too tall to pin starts under the header, where large text shows only its start.
+    await expect(consentPanel(page).getByRole('heading')).toBeInViewport({ ratio: 1 });
+  });
+
+  test(`at ${name}, the banner never covers the focused control`, async ({ page }) => {
+    await openFirstScreenAt(page, size);
+    const controlCount = await page.locator('button:visible, a[href]:visible').count();
+
+    for (let pressCount = 0; pressCount < controlCount; pressCount += 1) {
+      await page.keyboard.press('Tab');
+      const controlName = await page.evaluate(() => document.activeElement?.textContent?.trim());
+      expect.soft(await isFocusedControlUncovered(page), `${controlName} is covered`).toBe(true);
+    }
+  });
+
+  test(`at ${name}, scrolling to the end leaves the footer clear of the banner`, async ({ page }) => {
+    await openFirstScreenAt(page, size);
+
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+
+    const footerBox = (await page.getByRole('contentinfo').boundingBox())!;
+    const bannerBox = (await consentPanel(page).boundingBox())!;
+    // Rounded, because two boxes that only touch can differ by a fraction of a pixel.
+    const overlapHeightPx =
+      Math.min(bannerBox.y + bannerBox.height, footerBox.y + footerBox.height) - Math.max(bannerBox.y, footerBox.y);
+    expect(Math.round(overlapHeightPx)).toBeLessThanOrEqual(0);
+  });
+}
+
+test('when the banner is too tall to pin, a message about the opened link still shows above it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 600 });
+  await page.goto('/#v1.AAAA');
+  await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+  await expect(consentPanel(page)).not.toHaveClass(/consent-banner-pinned/);
+
+  const notice = page.getByRole('status').filter({ hasText: 'That link could not be read' });
+
+  // Only part of it has to fit, because the header is tall at this text size.
+  await expect(notice).toBeInViewport();
+  expect((await notice.boundingBox())!.y).toBeLessThan((await consentPanel(page).boundingBox())!.y);
+});
+
+test('at 390 px with large text, a message about the opened link does not scroll the page sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 600 });
+  await page.goto('/#v1.AAAA');
+  await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+  await expect(page.getByRole('button', { name: 'Dismiss' })).toBeVisible();
+
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
+test('on a tall window the banner sits at the bottom of the first screen', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1400 });
+  await page.goto('/');
+
+  const bannerBox = (await consentPanel(page).boundingBox())!;
+
+  expect(Math.round(bannerBox.y + bannerBox.height)).toBe(1400);
+});
+
+test('answering the banner does not change the width of the first screen or footer', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/');
+  const widths = async () => [(await page.getByRole('main').boundingBox())!.width, (await page.getByRole('contentinfo').boundingBox())!.width];
+  const widthsWhileAsking = await widths();
+
+  await consentPanel(page).getByRole('button', { name: 'Decline' }).click();
+  await expect(consentPanel(page)).toHaveCount(0);
+
+  expect(await widths()).toEqual(widthsWhileAsking);
 });
 
 test('declining from Settings after an allow deletes both Google cookies and reloads without gtag.js', async ({ page, context }) => {
@@ -317,6 +517,17 @@ test('focusing a pinned button while the reload confirmation is up does not scro
     await settings.getByRole('button', { name, exact: true }).focus();
     expect(await scrollTop(), name).toBe(confirmationScrollTop);
   }
+});
+
+test('keeping analytics on in Settings returns focus to Decline', async ({ page, context }) => {
+  await openAllowedPage(page, context);
+  const settings = await openSettings(page);
+  await settings.getByRole('textbox', { name: 'Folders to ignore' }).fill('zqmarkdrafts');
+  await settings.getByRole('button', { name: 'Decline', exact: true }).click();
+
+  await settings.getByRole('button', { name: 'Keep analytics on' }).press('Enter');
+
+  await expect(settings.getByRole('button', { name: 'Decline', exact: true })).toBeFocused();
 });
 
 test('declining from Settings with unsaved changes and no folder open asks before the reload discards them', async ({ page, context }) => {
@@ -608,28 +819,51 @@ test('while a folder is still being read, the first-run source link opens a new 
   await expect(page.getByRole('link', { name: 'View source (opens in new tab)' })).toHaveAttribute('target', '_blank');
 });
 
-test('declining in the first-run panel while a folder is still being read asks before the reload', async ({ page, context }) => {
+/**
+ * Brings the banner back with analytics loaded and a folder still being read. The banner only
+ * returns after an allow when the stored choice disappears, such as another tab clearing storage.
+ */
+async function openBannerWithFolderReading(page: Page, context: BrowserContext): Promise<void> {
   await recordGoogleRequests(context);
   await offerSlowFolder(page);
   await page.goto('/');
   await consentPanel(page).getByRole('button', { name: 'Allow analytics' }).click();
   await pickFolder(page);
+  const otherTab = await openNoticeInAnotherTab(context);
+  await otherTab.evaluate(() => localStorage.clear());
+  await expect(consentPanel(page)).toBeVisible();
+}
 
+async function pressDeclineWhileReading(page: Page, context: BrowserContext): Promise<void> {
+  await openBannerWithFolderReading(page, context);
   await consentPanel(page).getByRole('button', { name: 'Decline', exact: true }).click();
+  await expect(consentPanel(page).getByRole('alert')).toBeVisible();
+}
+
+test('declining in the banner while a folder is still being read asks before the reload', async ({ page, context }) => {
+  await pressDeclineWhileReading(page, context);
 
   await expect(consentPanel(page).getByRole('alert')).toContainText('open your folder again');
 });
 
-/** Leaves the reload confirmation unanswered, with analytics allowed and a folder still being read. */
-async function pressDeclineWhileReading(page: Page, context: BrowserContext): Promise<void> {
-  await recordGoogleRequests(context);
-  await offerSlowFolder(page);
-  await page.goto('/');
-  await consentPanel(page).getByRole('button', { name: 'Allow analytics' }).click();
-  await pickFolder(page);
+test('on a short window, the banner’s reload confirmation stays in view', async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 600 });
+
+  await pressDeclineWhileReading(page, context);
+
+  await expect(consentPanel(page).getByRole('button', { name: 'Decline and reload' })).toBeInViewport({ ratio: 1 });
+});
+
+test('the banner’s reload confirmation stays in view when it makes a scrolled banner too tall to pin', async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 600 });
+  await openBannerWithFolderReading(page, context);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+
   await consentPanel(page).getByRole('button', { name: 'Decline', exact: true }).click();
-  await expect(consentPanel(page).getByRole('alert')).toBeVisible();
-}
+
+  await expect(consentPanel(page)).not.toHaveClass(/consent-banner-pinned/);
+  await expect(consentPanel(page).getByRole('button', { name: 'Decline and reload' })).toBeInViewport({ ratio: 1 });
+});
 
 test('a reload confirmation on the first-run screen stays when the folder finishes opening', async ({ page, context }) => {
   await pressDeclineWhileReading(page, context);
@@ -639,8 +873,18 @@ test('a reload confirmation on the first-run screen stays when the folder finish
   await expect(page.getByText('Reading the folder…')).toHaveCount(0);
   await expect(consentPanel(page).getByRole('button', { name: 'Decline and reload' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'View source (opens in new tab)' })).toBeVisible();
-  await consentPanel(page).getByRole('button', { name: 'Keep analytics on' }).click();
+  await consentPanel(page).getByRole('button', { name: 'Don’t reload' }).click();
   await expect(page.getByRole('navigation', { name: 'Views' })).toBeVisible();
+});
+
+test('with analytics already off, the reload confirmation does not offer to keep it on', async ({ page, context }) => {
+  await pressDeclineWhileReading(page, context);
+
+  await expect(consentPanel(page).getByRole('button', { name: 'Keep analytics on' })).toHaveCount(0);
+  await consentPanel(page).getByRole('button', { name: 'Don’t reload' }).press('Enter');
+
+  await expect(consentPanel(page).getByRole('alert')).toHaveCount(0);
+  await expect(consentPanel(page).getByRole('button', { name: 'Decline', exact: true })).toBeFocused();
 });
 
 test('while a reload confirmation holds the first-run screen, the header leaves out the folder', async ({ page, context }) => {
@@ -653,7 +897,7 @@ test('while a reload confirmation holds the first-run screen, the header leaves 
   await expect(page.getByText('Reading the folder…')).toHaveCount(0);
   await expect(header.getByText('slow', { exact: true })).toHaveCount(0);
   await expect(folderButtons).toHaveCount(0);
-  await consentPanel(page).getByRole('button', { name: 'Keep analytics on' }).click();
+  await consentPanel(page).getByRole('button', { name: 'Don’t reload' }).click();
   await expect(header.getByText('slow', { exact: true })).toBeVisible();
   await expect(folderButtons).toHaveCount(2);
 });

@@ -338,6 +338,7 @@ button.app-title[aria-disabled="true"] {
 
 .error-banner {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
@@ -1169,6 +1170,67 @@ dialog .consent-panel {
 .consent-button[aria-pressed='true'] {
   background: var(--accent-color);
   color: var(--on-accent-color);
+}
+
+/* The first screen becomes a column, so the banner that comes first in the page is drawn at its end. */
+#root:has(> .consent-banner) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+/* A flex item with auto margins shrinks to its content, so these are told to fill the width. The maximum
+   is the usual 47.5rem of content plus the side padding, which border-box counts. */
+#root:has(> .consent-banner) > :is(.first-run, .site-footer) {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 51.5rem;
+}
+
+/* A banner too tall for the window stays under the header, where it covers nothing. */
+.consent-banner {
+  padding: 0.75rem 1.5rem;
+  border-block: 1px solid var(--border-color);
+  background: var(--card-background);
+}
+
+.consent-banner-pinned {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  order: 1;
+  margin-top: auto;
+}
+
+/* Sticky content is invisible to the browser's scroll-into-view, so this keeps focus above the banner.
+   Not while focus is inside it: the banner's own buttons would then count as out of view. The extra
+   4px is the focus ring. */
+html:has(.consent-banner-pinned):not(:has(.consent-banner :focus)) {
+  scroll-padding-block-end: calc(var(--consent-banner-height) + 4px);
+}
+
+.consent-visit-notice {
+  margin: 0;
+  padding: 0.75rem 1.5rem;
+  border-block-end: 1px solid var(--border-color);
+  text-align: center;
+}
+
+.consent-banner-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 43.5rem;
+  margin: 0 auto;
+}
+
+.consent-banner h2,
+.consent-banner p {
+  margin: 0;
+}
+
+.consent-banner h2 {
+  font-size: 1rem;
 }
 
 .site-footer {

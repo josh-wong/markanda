@@ -58,6 +58,17 @@ export function ScanProgress({ scan }: { scan: ScanState }) {
   );
 }
 
+/** The consent banner closes with its focused button, so focus moves to the heading rather than being lost. */
+function focusFirstScreenHeading() {
+  const heading = document.querySelector<HTMLElement>('.first-run h1');
+  heading?.focus({ preventScroll: true });
+  // Scrolling down to a tall banner can leave the heading above the window. Only keyboard focus follows it,
+  // so the page does not jump under a mouse or touch.
+  if (heading?.matches(':focus-visible')) {
+    heading.scrollIntoView({ block: 'nearest' });
+  }
+}
+
 // Firefox and some mice report wheel movement in lines, not pixels. A page-sized notch is treated as a line, because the strip is short.
 const WHEEL_LINE_HEIGHT_PX = 16;
 
@@ -72,9 +83,9 @@ export function App() {
   const linkNotice = useAppStore((state) => state.linkNotice);
   const dismissLinkNotice = useAppStore((state) => state.dismissLinkNotice);
   const scan = useAppStore((state) => state.scan);
-  // Read once, so the panel stays to show the result after the visitor chooses.
+  // Read once, so the panel stays to announce the result after the visitor chooses.
   const [asksForConsent] = useState(shouldAskForConsent);
-  // The first-run screen holds the reload confirmation, so it stays up until the visitor answers.
+  // The banner holds the reload confirmation and shows only on the first-run screen, which therefore stays up until the visitor answers.
   const [isConfirmingDecline, setIsConfirmingDecline] = useState(false);
   const folderOnScreen = isConfirmingDecline ? null : openedFolder;
 
@@ -138,6 +149,16 @@ export function App() {
           </button>
         </div>
       )}
+      {/* Early in the page for keyboard users, and drawn at the bottom by CSS. isAnalyticsBuild comes
+          first so an offline build drops the banner and its text. */}
+      {isAnalyticsBuild && asksForConsent && !folderOnScreen && (
+        <ConsentPanel
+          placement="first-run"
+          hasOpenFolder={holdsFolder}
+          onConfirmingDeclineChange={setIsConfirmingDecline}
+          onBannerClosedWithFocus={focusFirstScreenHeading}
+        />
+      )}
       {folderOnScreen ? (
         <>
           <FilterBar />
@@ -173,15 +194,7 @@ export function App() {
           <NoteDrawer />
         </>
       ) : (
-        // isAnalyticsBuild comes first so an offline build drops the panel and its text.
-        <FirstRunScreen
-          consentPanel={
-            isAnalyticsBuild &&
-            asksForConsent && (
-              <ConsentPanel placement="first-run" hasOpenFolder={holdsFolder} onConfirmingDeclineChange={setIsConfirmingDecline} />
-            )
-          }
-        />
+        <FirstRunScreen />
       )}
       <SettingsDrawer />
       {/* The folder view fills the window, so there Settings holds the privacy notice link. */}
