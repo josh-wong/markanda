@@ -125,3 +125,9 @@ test('saving a change rescans with the trimmed settings', async () => {
 
   expect(updateScanSettings).toHaveBeenCalledWith({ ...DEFAULT_SCAN_SETTINGS, createdDateKey: 'born' });
 });
+
+test('the offline build has no privacy and analytics section', async () => {
+  const screen = await render(<SettingsDrawer />);
+
+  expect(screen.container.textContent).not.toMatch(/analytics|privacy/i);
+});

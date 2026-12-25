@@ -1497,10 +1497,10 @@ dialog .consent-panel {
 /*
  * Keeps a field that takes keyboard focus from scrolling in underneath the pinned header and action bar.
  * Only while a field has focus: the padding would otherwise count the pinned buttons as out of view,
- * and focusing one would scroll the drawer.
+ * and focusing one would scroll the drawer. The reload confirmation also needs it, to scroll into view.
  * The extra 4px is the focus ring, which the outline and its offset draw outside the field.
  */
-.settings-drawer:has(:is(fieldset, form) :focus) {
+.settings-drawer:has(:is(fieldset, form, .consent-panel) :focus, .decline-confirmation) {
   scroll-padding-block: calc(var(--drawer-header-size) + 4px) calc(var(--drawer-actions-size) + 4px);
 }
 
