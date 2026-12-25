@@ -1,10 +1,14 @@
 // Code is matched only so that the search moves past it: a `<!--` or `{#id}` written in code stays as it is.
 const FENCED_CODE = /^(?:[ \t>]|(?:[-*+]|\d{1,9}[.)])[ \t])*(?<fence>`{3,}(?![^\n]*`)|~{3,})[^\n]*(?:\n[\s\S]*?(?:^[ \t>]*\k<fence>[`~]*[ \t]*$|(?![\s\S]))|(?![\s\S]))/;
-const CODE_SPAN = /(?<!`)(?<ticks>`+)(?!`)(?:(?!\n[ \t]*\n)[\s\S])*?(?<!`)\k<ticks>(?!`)/;
+// A span stays in its block: it ends with a heading line, and before a blank line, heading, list item or comment line.
+const SPAN_BREAK = /(?<=^[ \t>]*#{1,6}[ \t].*)\n|\n[ \t>]*(?:\n|#{1,6}[ \t]|[-*+][ \t]|\d{1,9}[.)][ \t]|<!--)/;
+const CODE_SPAN = new RegExp(`(?<!\`)(?<ticks>\`+)(?!\`)(?:(?!${SPAN_BREAK.source})[\\s\\S])*?(?<!\`)\\k<ticks>(?!\`)`);
+// An escaped backtick opens no span and an escaped `<` opens no comment.
+const ESCAPE = /\\./;
 const HTML_COMMENT = /(?<comment><!--[\s\S]*?-->)/;
 // Matched with its escaping backslash, as in `\{#id}`. It ends a `#` heading, or the line above a `===` or `---` underline.
 const HEADING_ID = /(?<headingId>(?:(?<=^[ \t>]*#{1,6}[ \t].*)\\?\{#[^{}\n]*\}(?=[ \t]*$)|\\?\{#[^{}\n]*\}(?=[ \t]*\n[ \t>]*(?:=+|-+)[ \t]*$)))/;
-const CODE_OR_UNSUPPORTED = new RegExp([FENCED_CODE, CODE_SPAN, HTML_COMMENT, HEADING_ID].map(({ source }) => source).join('|'), 'gm');
+const CODE_OR_UNSUPPORTED = new RegExp([FENCED_CODE, CODE_SPAN, HTML_COMMENT, HEADING_ID, ESCAPE].map(({ source }) => source).join('|'), 'gm');
 
 /**
  * Blanks HTML comments and `{#heading-id}`, which Docusaurus accepts and the MDX parser rejects.

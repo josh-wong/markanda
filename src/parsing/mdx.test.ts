@@ -54,6 +54,19 @@ describe('MDX files', () => {
     expect(words).not.toContain('import');
   });
 
+  test.each([
+    ['an escaped backtick', 'press the \\` key\n<!-- gamma -->\nand `x` here\n'],
+    ['a lone backtick on the line before', 'press the ` key\n<!-- gamma -->\nand `x` here\n'],
+    ['a lone backtick in an earlier list item', '- press ` key\n- <!-- gamma --> and `x`\n'],
+    ['a lone backtick in a heading', '# the ` key\nalpha <!-- gamma --> and `x`\n'],
+  ])('a comment after %s is still blanked', (_, text) => {
+    const words = wordsOf(`import X from './x';\n\n${text}`);
+
+    expect(words).toContain('key');
+    expect(words).not.toContain('gamma');
+    expect(words).not.toContain('import');
+  });
+
   test('headings, links, tags and code inside components are still counted', () => {
     const note = parseMdx(`<Box>\n\n## Setup\n\nSee [guide](./guide.mdx) #howto\n\n\`\`\`sql\nSELECT 1;\n\`\`\`\n\n</Box>\n`);
 
