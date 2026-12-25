@@ -269,6 +269,14 @@ test('when the choice is stored, its announcement stays off screen', async ({ pa
   await expect(bannerStatus(page)).toHaveClass('visually-hidden');
 });
 
+test('answering from the keyboard after scrolling to the banner brings the heading into view', async ({ page }) => {
+  await openFirstScreenAt(page, { width: 390, height: 450, rootFontSize: '200%' });
+
+  await consentPanel(page).getByRole('button', { name: 'Decline' }).press('Enter');
+
+  await expect(page.getByRole('heading', { name: 'Open a folder of Markdown notes' })).toBeInViewport({ ratio: 1 });
+});
+
 test('a choice made in another tab moves focus from the closing banner to the heading', async ({ page, context }) => {
   await recordGoogleRequests(context);
   await page.goto('/');

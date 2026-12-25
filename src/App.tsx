@@ -60,7 +60,13 @@ export function ScanProgress({ scan }: { scan: ScanState }) {
 
 /** The consent banner closes with its focused button, so focus moves to the heading rather than being lost. */
 function focusFirstScreenHeading() {
-  document.querySelector<HTMLElement>('.first-run h1')?.focus({ preventScroll: true });
+  const heading = document.querySelector<HTMLElement>('.first-run h1');
+  heading?.focus({ preventScroll: true });
+  // Scrolling down to a tall banner can leave the heading above the window. Only keyboard focus follows it,
+  // so the page does not jump under a mouse or touch.
+  if (heading?.matches(':focus-visible')) {
+    heading.scrollIntoView({ block: 'nearest' });
+  }
 }
 
 // Firefox and some mice report wheel movement in lines, not pixels. A page-sized notch is treated as a line, because the strip is short.
