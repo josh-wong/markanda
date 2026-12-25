@@ -99,6 +99,11 @@ export function FirstRunScreen() {
         <button type="button" className="primary-button" onClick={() => void chooseFolder()}>
           Choose folder
         </button>
+        {/* The browser's own folder input prompt says "Upload", and a page can't reword it. */}
+        <p className="hint">
+          Your browser may call this an &ldquo;upload&rdquo;. Your files are not sent anywhere: they&rsquo;re read on
+          this device.
+        </p>
         {reopenableFolder && (
           <button type="button" onClick={() => void reopen(reopenableFolder)}>
             Reopen {reopenableFolder.rootName}
