@@ -30,6 +30,8 @@ interface ConsentPanelProps {
   placement: 'first-run' | 'settings' | 'notice';
   /** Keeps the folder open: the privacy link opens a new tab, and a decline that would reload the page asks first. */
   hasOpenFolder?: boolean;
+  /** Keeps edits not yet saved in Settings the same way an open folder is kept. */
+  hasUnsavedSettings?: boolean;
   /** Told when the panel starts or stops waiting for an answer to the reload confirmation. */
   onConfirmingDeclineChange?: (isConfirmingDecline: boolean) => void;
 }
@@ -39,8 +41,14 @@ interface ConsentPanelProps {
  * button for the choice in force is pressed, which is Decline for a visitor whose browser
  * sends an opt-out signal and has not chosen.
  */
-export function ConsentPanel({ placement, hasOpenFolder = false, onConfirmingDeclineChange }: ConsentPanelProps) {
+export function ConsentPanel({
+  placement,
+  hasOpenFolder = false,
+  hasUnsavedSettings = false,
+  onConfirmingDeclineChange,
+}: ConsentPanelProps) {
   const headingId = useId();
+  const wouldLoseWorkOnLeave = hasOpenFolder || hasUnsavedSettings;
   // Settings lists this among its other h3 sections.
   const Heading = placement === 'settings' ? 'h3' : 'h2';
   // Read from analytics.ts rather than kept here, so the first-run panel follows a choice made in Analytics settings.
@@ -56,8 +64,8 @@ export function ConsentPanel({ placement, hasOpenFolder = false, onConfirmingDec
   }, [isConfirmingDecline, onConfirmingDeclineChange]);
 
   function decline() {
-    if (hasOpenFolder && declineReloadsPage()) {
-      // Analytics may already be off, by a choice in another tab, and a reload would close the folder for nothing.
+    if (wouldLoseWorkOnLeave && declineReloadsPage()) {
+      // Analytics may already be off, by a choice in another tab, and a reload would lose work for nothing.
       if (choice !== 'declined') {
         setIsConfirmingDecline(true);
       }
@@ -81,7 +89,7 @@ export function ConsentPanel({ placement, hasOpenFolder = false, onConfirmingDec
         <button type="button" className="consent-button" aria-pressed={choice === 'declined'} onClick={decline}>
           Decline
         </button>
-        {placement !== 'notice' && <PrivacyNoticeLink opensInNewTab={hasOpenFolder} />}
+        {placement !== 'notice' && <PrivacyNoticeLink opensInNewTab={wouldLoseWorkOnLeave} />}
       </div>
       {isConfirmingDecline && (
         <>
@@ -89,6 +97,7 @@ export function ConsentPanel({ placement, hasOpenFolder = false, onConfirmingDec
             Turning analytics off reloads the page so no Google code stays in memory.
             {/* A read can fail while this waits, which leaves no folder to lose. */}
             {hasOpenFolder && " You'll need to open your folder again."}
+            {hasUnsavedSettings && ' Unsaved changes in Settings will be lost.'}
           </p>
           <div ref={scrollIntoNearestView} className="consent-actions decline-confirmation">
             <button type="button" className="consent-button" onClick={() => chooseAnalytics('declined')}>

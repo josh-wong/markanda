@@ -236,7 +236,14 @@ export function SettingsDrawer() {
 
       </form>
       {/* isAnalyticsBuild comes first so an offline build drops the section and its text. */}
-      {isAnalyticsBuild && <ConsentPanel key={closeCount} placement="settings" hasOpenFolder={holdsFolder} />}
+      {isAnalyticsBuild && (
+        <ConsentPanel
+          key={closeCount}
+          placement="settings"
+          hasOpenFolder={holdsFolder}
+          hasUnsavedSettings={hasUnsavedChanges}
+        />
+      )}
       {/* Outside the form so it can stick across the whole drawer, the theme choices above the form included. */}
       <div className="dialog-actions">
         <span role="status" className="hint">

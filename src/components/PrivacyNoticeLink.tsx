@@ -1,7 +1,7 @@
 import { BESIDE_FOLDER_HASH, PRIVACY_NOTICE_URL } from '../siteLinks';
 
 interface PrivacyNoticeLinkProps {
-  /** For a page with an open folder, which leaving the page would lose. */
+  /** For a page with an open folder or unsaved settings, which leaving the page would lose. */
   opensInNewTab: boolean;
 }
 

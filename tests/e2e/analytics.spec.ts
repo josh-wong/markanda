@@ -301,6 +301,28 @@ test('the reload confirmation in Settings scrolls clear of the pinned actions', 
     .toBeGreaterThanOrEqual(0);
 });
 
+test('declining from Settings with unsaved changes and no folder open asks before the reload discards them', async ({ page, context }) => {
+  await openAllowedPage(page, context);
+  const settings = await openSettings(page);
+  const ignoreList = settings.getByRole('textbox', { name: 'Folders to ignore' });
+  await ignoreList.fill('zqmarkdrafts');
+
+  await settings.getByRole('button', { name: 'Decline', exact: true }).click();
+
+  await expect(settings.getByRole('alert')).toContainText('Unsaved changes in Settings will be lost.');
+  await expect(settings.getByRole('alert')).not.toContainText('folder again');
+  await settings.getByRole('button', { name: 'Keep analytics on' }).click();
+  await expect(ignoreList).toHaveValue('zqmarkdrafts');
+});
+
+test('with unsaved changes, the privacy link in Settings opens a new tab so they are kept', async ({ page, context }) => {
+  await openAllowedPage(page, context);
+  const settings = await openSettings(page);
+  await settings.getByRole('textbox', { name: 'Folders to ignore' }).fill('zqmarkdrafts');
+
+  await expect(settings.getByRole('link', { name: 'Privacy notice (opens in new tab)' })).toHaveAttribute('target', '_blank');
+});
+
 test('declining after an allow when storage is full does not start analytics again after the reload', async ({ page, context }) => {
   await recordGoogleRequests(context);
   await storeConsent(page, 'allowed', 0);
