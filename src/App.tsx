@@ -124,16 +124,6 @@ export function App() {
   return (
     <>
       <TopBar openedFolder={folderOnScreen} />
-      {/* Early in the page for keyboard users, and drawn at the bottom by CSS. isAnalyticsBuild comes
-          first so an offline build drops the banner and its text. */}
-      {isAnalyticsBuild && asksForConsent && !folderOnScreen && (
-        <ConsentPanel
-          placement="first-run"
-          hasOpenFolder={holdsFolder}
-          onConfirmingDeclineChange={setIsConfirmingDecline}
-          onChoose={focusFirstScreenHeading}
-        />
-      )}
       {openFolderError && (
         <div role="alert" className="error-banner">
           <span>
@@ -152,6 +142,16 @@ export function App() {
             Dismiss
           </button>
         </div>
+      )}
+      {/* Early in the page for keyboard users, and drawn at the bottom by CSS. isAnalyticsBuild comes
+          first so an offline build drops the banner and its text. */}
+      {isAnalyticsBuild && asksForConsent && !folderOnScreen && (
+        <ConsentPanel
+          placement="first-run"
+          hasOpenFolder={holdsFolder}
+          onConfirmingDeclineChange={setIsConfirmingDecline}
+          onChoose={focusFirstScreenHeading}
+        />
       )}
       {folderOnScreen ? (
         <>

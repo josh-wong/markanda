@@ -365,6 +365,19 @@ for (const size of BANNER_WINDOWS) {
   });
 }
 
+test('when the banner is too tall to pin, a message about the opened link still shows above it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 600 });
+  await page.goto('/#v1.AAAA');
+  await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+  await expect(consentPanel(page)).not.toHaveClass(/consent-banner-pinned/);
+
+  const notice = page.getByRole('status').filter({ hasText: 'That link could not be read' });
+
+  // Only part of it has to fit, because the header is tall at this text size.
+  await expect(notice).toBeInViewport();
+  expect((await notice.boundingBox())!.y).toBeLessThan((await consentPanel(page).boundingBox())!.y);
+});
+
 test('on a tall window the banner sits at the bottom of the first screen', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1400 });
   await page.goto('/');
