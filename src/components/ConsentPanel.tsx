@@ -120,8 +120,9 @@ export function ConsentPanel({
             <div className="consent-banner-content">
               <Heading id={headingId}>Help improve Markanda?</Heading>
               <p>
-                If you allow it, Google Analytics counts anonymous visits, tabs and kinds of filter used, never your
-                notes, file names, tags or search words. You can change this any time in Settings.
+                Nothing is collected unless you choose Allow, which lets Google Analytics count anonymous visits, tabs and
+                kinds of filter used, never your notes, file names, tags or search words. You can change this any time in
+                Settings.
               </p>
               {actions}
               {declineConfirmation}
