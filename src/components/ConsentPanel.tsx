@@ -110,7 +110,10 @@ export function ConsentPanel({
         </>
       )}
       <p role="status">{statusText(choice, isStored)}</p>
-      <p className="hint">A Global Privacy Control or Do Not Track signal from your browser counts as Decline.</p>
+      <p className="hint">
+        {placement === 'settings' && 'Allow and Decline apply at once and are not undone by Cancel. '}A Global Privacy
+        Control or Do Not Track signal from your browser counts as Decline.
+      </p>
     </section>
   );
 }

@@ -459,6 +459,7 @@ test('Settings has a privacy and analytics section with the choice and the priva
   await expect(section.getByRole('button', { name: 'Allow analytics' })).toBeVisible();
   await expect(section.getByRole('button', { name: 'Decline' })).toBeVisible();
   await expect(section.getByRole('link', { name: 'Privacy notice' })).toHaveAttribute('href', 'privacy.html');
+  await expect(section).toContainText('Allow and Decline apply at once and are not undone by Cancel.');
 });
 
 test('the first-run panel says the choice can be changed in Settings', async ({ page }) => {
