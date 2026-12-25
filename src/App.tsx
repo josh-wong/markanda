@@ -150,7 +150,7 @@ export function App() {
           placement="first-run"
           hasOpenFolder={holdsFolder}
           onConfirmingDeclineChange={setIsConfirmingDecline}
-          onChoose={focusFirstScreenHeading}
+          onBannerClosedWithFocus={focusFirstScreenHeading}
         />
       )}
       {folderOnScreen ? (

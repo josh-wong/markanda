@@ -269,6 +269,17 @@ test('when the choice is stored, its announcement stays off screen', async ({ pa
   await expect(bannerStatus(page)).toHaveClass('visually-hidden');
 });
 
+test('a choice made in another tab moves focus from the closing banner to the heading', async ({ page, context }) => {
+  await recordGoogleRequests(context);
+  await page.goto('/');
+  await consentPanel(page).getByRole('button', { name: 'Allow analytics' }).focus();
+
+  await chooseOnNotice(await openNoticeInAnotherTab(context), 'Decline');
+
+  await expect(consentPanel(page)).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Open a folder of Markdown notes' })).toBeFocused();
+});
+
 test('a choice made in Settings closes the banner', async ({ page, context }) => {
   await recordGoogleRequests(context);
   await page.goto('/');

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import {
   chooseAnalytics,
   currentConsentChoice,
@@ -30,8 +30,8 @@ interface ConsentPanelProps {
   hasUnsavedSettings?: boolean;
   /** Told when the panel starts or stops waiting for an answer to the reload confirmation. */
   onConfirmingDeclineChange?: (isConfirmingDecline: boolean) => void;
-  /** Told after a choice made with these buttons, not one made elsewhere. */
-  onChoose?: () => void;
+  /** Told when the first-run banner closes on a choice while focus is inside it, which drops the focus. */
+  onBannerClosedWithFocus?: () => void;
 }
 
 /**
@@ -45,7 +45,7 @@ export function ConsentPanel({
   hasOpenFolder = false,
   hasUnsavedSettings = false,
   onConfirmingDeclineChange,
-  onChoose,
+  onBannerClosedWithFocus,
 }: ConsentPanelProps) {
   const headingId = useId();
   const wouldLoseWorkOnLeave = hasOpenFolder || hasUnsavedSettings;
@@ -57,6 +57,26 @@ export function ConsentPanel({
   const [isConfirmingDecline, setIsConfirmingDecline] = useState(false);
   const { bannerRef, isPinned } = useConsentBannerPinning();
   const confirmationButtonsRef = useRef<HTMLDivElement>(null);
+  const closedWithFocusRef = useRef(false);
+
+  // React runs this cleanup while the banner is still in the page, the last moment to see where focus is.
+  const sectionRef = useCallback(
+    (banner: HTMLElement) => {
+      const stopPinning = bannerRef(banner);
+      return () => {
+        closedWithFocusRef.current = banner.contains(document.activeElement);
+        stopPinning();
+      };
+    },
+    [bannerRef],
+  );
+
+  // Watches the choice rather than the buttons, so a choice made in another tab counts too.
+  useEffect(() => {
+    if (choice === null || !closedWithFocusRef.current) return;
+    closedWithFocusRef.current = false;
+    onBannerClosedWithFocus?.();
+  }, [choice, onBannerClosedWithFocus]);
 
   // The confirmation opens below the button that asked for it. It can also make the banner too tall
   // to pin, which moves it under the header, so this looks for it again when that changes.
@@ -71,11 +91,6 @@ export function ConsentPanel({
     onConfirmingDeclineChange?.(isConfirmingDecline);
   }, [isConfirmingDecline, onConfirmingDeclineChange]);
 
-  function choose(answer: ConsentChoice) {
-    chooseAnalytics(answer);
-    onChoose?.();
-  }
-
   function decline() {
     if (wouldLoseWorkOnLeave && declineReloadsPage()) {
       // Analytics may already be off, by a choice in another tab, and a reload would lose work for nothing.
@@ -84,12 +99,12 @@ export function ConsentPanel({
       }
       return;
     }
-    choose('declined');
+    chooseAnalytics('declined');
   }
 
   const actions = (
     <div className="consent-actions">
-      <button type="button" className="consent-button" aria-pressed={choice === 'allowed'} onClick={() => choose('allowed')}>
+      <button type="button" className="consent-button" aria-pressed={choice === 'allowed'} onClick={() => chooseAnalytics('allowed')}>
         Allow analytics
       </button>
       <button type="button" className="consent-button" aria-pressed={choice === 'declined'} onClick={decline}>
@@ -108,7 +123,7 @@ export function ConsentPanel({
         {hasUnsavedSettings && ' Unsaved changes in Settings will be lost.'}
       </p>
       <div ref={confirmationButtonsRef} className="consent-actions decline-confirmation">
-        <button type="button" className="consent-button" onClick={() => choose('declined')}>
+        <button type="button" className="consent-button" onClick={() => chooseAnalytics('declined')}>
           Decline and reload
         </button>
         <button type="button" className="consent-button" onClick={() => setIsConfirmingDecline(false)}>
@@ -125,7 +140,7 @@ export function ConsentPanel({
       <>
         {choice === null && (
           <section
-            ref={bannerRef}
+            ref={sectionRef}
             className={isPinned ? 'consent-banner consent-banner-pinned' : 'consent-banner'}
             aria-labelledby={headingId}
           >
