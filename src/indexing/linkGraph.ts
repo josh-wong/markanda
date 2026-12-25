@@ -1,5 +1,6 @@
 import { compareStrings } from '../filtering/filterState';
 import { withoutSubpath, type NoteLink } from '../parsing/links';
+import { NOTE_EXTENSION } from '../parsing/parsedNote';
 
 /** What the graph needs of a note, so it can be built without the rest of the record. */
 export interface LinkSource {
@@ -30,7 +31,6 @@ const ATTACHMENT_EXTENSIONS = new Set([
   'png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'bmp', 'avif', 'pdf', 'mp3', 'wav', 'ogg', 'm4a', 'flac',
   'mp4', 'webm', 'mov', 'mkv', 'csv', 'txt', 'json', 'zip', 'docx', 'xlsx', 'pptx', 'canvas', 'base',
 ]);
-const NOTE_EXTENSION = /\.(md|markdown)$/i;
 
 // A Markdown link names a file path, so any extension but a note's means a file the scan never reads
 // (`app.ts`, `deploy.yaml`). Digits-first endings such as `v1.2` are part of a name, not an extension.
@@ -54,10 +54,11 @@ function isAttachmentTarget(target: string): boolean {
 
 /**
  * Resolves every link of every note. Notes must be in id order. A wikilink matches by the shortest
- * unique path (`Garden` or `Projects/Garden`), ignoring case and the `.md` ending; when several
+ * unique path (`Garden` or `Projects/Garden`), ignoring case and the note's extension; when several
  * notes share the name, the one in the linking note's folder wins, then the shortest path, then
  * the first in path order. A Markdown link is relative to the linking note, or to the folder root
- * when it starts with `/`, and also finds `name.md`, `name/index.md` and `name/_index.md`.
+ * when it starts with `/`, and also finds `name.md`, `name/index.md` and `name/_index.md`,
+ * or the same names with another note extension.
  * Links to attachments and web addresses are skipped, and so are links a note makes to itself.
  */
 export function buildLinkGraph(notes: readonly LinkSource[]): LinkGraph {
@@ -146,7 +147,17 @@ function resolveWikilink(
   notes: readonly LinkSource[],
 ): number | undefined {
   const candidateIds = idsByPathSuffix.get(target.replace(NOTE_EXTENSION, '').replace(/^\/+/, '').toLowerCase());
-  return candidateIds && closestNote(candidateIds, fromFolder, notes);
+  return candidateIds && closestNote(preferWrittenExtension(candidateIds, target, notes), fromFolder, notes);
+}
+
+/** Keeps the notes with the extension the link names, or every candidate when it names none or no note has it. */
+function preferWrittenExtension(candidateIds: readonly number[], target: string, notes: readonly LinkSource[]): readonly number[] {
+  const extension = NOTE_EXTENSION.exec(target)?.[0].toLowerCase();
+  if (extension === undefined) {
+    return candidateIds;
+  }
+  const namedIds = candidateIds.filter((id) => (notes[id] as LinkSource).path.toLowerCase().endsWith(extension));
+  return namedIds.length > 0 ? namedIds : candidateIds;
 }
 
 function resolveMarkdownLink(
@@ -156,7 +167,8 @@ function resolveMarkdownLink(
   notes: readonly LinkSource[],
 ): number | undefined {
   const isRootRelative = target.startsWith('/');
-  const withoutExtension = target.replace(/\/+$/, '').replace(NOTE_EXTENSION, '');
+  const writtenTarget = target.replace(/\/+$/, '');
+  const withoutExtension = writtenTarget.replace(NOTE_EXTENSION, '');
   const path = normalizePath(isRootRelative ? withoutExtension : `${fromFolder}/${withoutExtension}`);
   if (path === undefined) {
     return undefined;
@@ -168,7 +180,7 @@ function resolveMarkdownLink(
   for (const candidate of candidates) {
     const matchingIds = exactMatch(candidate);
     if (matchingIds.length > 0) {
-      return closestNote(matchingIds, fromFolder, notes);
+      return closestNote(preferWrittenExtension(matchingIds, writtenTarget, notes), fromFolder, notes);
     }
   }
   if (!isRootRelative) {
@@ -179,7 +191,7 @@ function resolveMarkdownLink(
   for (const candidate of candidates) {
     const suffixIds = idsByPathSuffix.get(candidate);
     if (suffixIds && suffixIds.length > 0) {
-      return closestNote(suffixIds, fromFolder, notes);
+      return closestNote(preferWrittenExtension(suffixIds, writtenTarget, notes), fromFolder, notes);
     }
   }
   return undefined;

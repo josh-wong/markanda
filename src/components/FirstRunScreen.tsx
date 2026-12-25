@@ -120,7 +120,7 @@ export function FirstRunScreen() {
           </button>
         )}
         {isOpeningFolder && <p role="status">Reading the folder…</p>}
-        <p className="hint">Works with Obsidian, VS Code, Logseq, Typora, Hugo and any folder of .md files</p>
+        <p className="hint">Works with Obsidian, VS Code, Logseq, Typora, Hugo and any folder of .md or .mdx files</p>
         {folderInput}
       </section>
 

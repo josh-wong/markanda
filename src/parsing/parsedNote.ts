@@ -96,8 +96,11 @@ export function fileNameOf(path: string): string {
   return path.slice(path.lastIndexOf('/') + 1);
 }
 
+/** The endings of the files the scan reads as notes. */
+export const NOTE_EXTENSION = /\.(md|markdown|mdx)$/i;
+
 export function titleFromFileName(path: string): string {
-  return fileNameOf(path).replace(/\.(md|markdown)$/i, '');
+  return fileNameOf(path).replace(NOTE_EXTENSION, '');
 }
 
 export const MAX_PARSED_FILE_BYTES = 2 * 1024 * 1024;

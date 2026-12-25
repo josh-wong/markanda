@@ -54,6 +54,16 @@ describe('listUnignoredFiles by path with the default settings', () => {
   });
 });
 
+describe('listUnignoredFiles by extension', () => {
+  test.each(['page.md', 'page.markdown', 'page.mdx', 'PAGE.MDX'])('reads %s', async (path) =>
+    expect(await isIgnoredPath(path, DEFAULT_SCAN_SETTINGS)).toBe(false),
+  );
+
+  test.each(['page.txt', 'page.qmd', 'page.mdxx'])('skips %s', async (path) =>
+    expect(await isIgnoredPath(path, DEFAULT_SCAN_SETTINGS)).toBe(true),
+  );
+});
+
 describe('listUnignoredFiles by path with edited settings', () => {
   test('keeps dot-folders when ignoring them is switched off', async () => {
     const settings = { ignoredFolders: [], ignoreDotFolders: false };

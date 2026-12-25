@@ -53,7 +53,10 @@ export function parseNoteText(rawText: string, file: FileDetails, options: Parse
   const text = rawText.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
   const { body, ...frontmatter } = readFrontmatter(text, options);
 
-  const structure = walkMarkdown(body, { singleDollarMath: options.dialect === 'obsidian' });
+  const structure = walkMarkdown(body, {
+    singleDollarMath: options.dialect === 'obsidian',
+    mdx: /\.mdx$/i.test(file.path),
+  });
   const proseText = options.dialect === 'obsidian' ? withoutObsidianSyntax(structure.proseText) : structure.proseText;
   const readableText = wikilinksToDisplayText(proseText);
   const { words, chars, termCounts } = countWords(readableText);

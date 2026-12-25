@@ -1,3 +1,4 @@
+import { NOTE_EXTENSION } from '../parsing/parsedNote';
 import type { FileSource, SourceFile } from './fileSource';
 import type { ScanSettings } from './scanSettings';
 
@@ -29,15 +30,11 @@ export async function listUnignoredFiles(source: FileSource, settings: IgnoreSet
   const matchesIgnoredFolder = createFolderMatcher(settings);
   const shouldSkipFolder = (folderPath: string) => matchesIgnoredFolder(folderPath.split('/'));
   for await (const file of source.list({ shouldSkipFolder })) {
-    if (isMarkdownPath(file.path) && !matchesIgnoredFolder(file.path.split('/').slice(0, -1))) {
+    if (NOTE_EXTENSION.test(file.path) && !matchesIgnoredFolder(file.path.split('/').slice(0, -1))) {
       files.push(file);
     }
   }
   return files;
-}
-
-function isMarkdownPath(path: string): boolean {
-  return /\.(md|markdown)$/i.test(path);
 }
 
 /** Accepts `/` and `\` as separators and drops `.` segments, so `./drafts` means `drafts`. */
